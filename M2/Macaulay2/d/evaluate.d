@@ -1947,7 +1947,7 @@ export scanpairs(f:Expr,obj:HashTable):Expr := (	-- obj is not Mutable
 
 mpre():Expr := buildErrorPacket("applyPairs: expected function to return null, a sequence of length 2, or an option x=>y");
 -- # typical value: applyPairs, HashTable, Function, HashTable
-export mappairs(f:Expr,o:HashTable):Expr := (	-- o is not Mutable
+export mappairs(f:Expr,o:HashTable):Expr := (
      x := newHashTable(o.Class,o.parent);
      x.beingInitialized = true;
      foreach bucket in o.table do (
@@ -1977,7 +1977,7 @@ export mappairs(f:Expr,o:HashTable):Expr := (	-- o is not Mutable
      Expr(sethash(x,o.Mutable)));
 
 -- # typical value: applyKeys, HashTable, Function, HashTable
-export mapkeys(f:Expr,o:HashTable):Expr := (	-- o is not Mutable
+export mapkeys(f:Expr,o:HashTable):Expr := (
      x := newHashTable(o.Class,o.parent);
      x.beingInitialized = true;
      foreach bucket in o.table do (
@@ -1992,7 +1992,7 @@ export mapkeys(f:Expr,o:HashTable):Expr := (	-- o is not Mutable
 	       ));
      Expr(sethash(x,o.Mutable)));
 -- # typical value: applyKeys, HashTable, Function, Function, HashTable
-export mapkeysmerge(f:Expr,o:HashTable,g:Expr):Expr := (	-- o is not Mutable
+export mapkeysmerge(f:Expr,o:HashTable,g:Expr):Expr := (
      x := newHashTable(o.Class,o.parent);
      x.beingInitialized = true;
      foreach bucket in o.table do (
@@ -2022,18 +2022,15 @@ export mapkeysmerge(f:Expr,o:HashTable,g:Expr):Expr := (	-- o is not Mutable
 mapkeysfun(e:Expr):Expr := (
      when      e is a:Sequence do
      if        length(a) == 2 || length(a) == 3
-     then when a.0 is o:HashTable 
-     do        
-     if        o.Mutable
-     then      WrongArgImmutableHashTable()
-     else      if length(a) == 2 then mapkeys(a.1,o) else mapkeysmerge(a.1,o,a.2)
+     then when a.0 is o:HashTable
+     do        if length(a) == 2 then mapkeys(a.1,elements(o)) else mapkeysmerge(a.1,elements(o),a.2)
      else      WrongArgHashTable(1)
      else      WrongNumArgs(2,3)
      else      WrongNumArgs(2,3));
 setupfun("applyKeys",mapkeysfun);
 
 -- # typical value: applyValues, HashTable, Function, HashTable
-export mapvalues(f:Expr,o:HashTable):Expr := (	-- o is not Mutable
+export mapvalues(f:Expr,o:HashTable):Expr := (
      x := newHashTable(o.Class,o.parent);
      x.beingInitialized = true;
      hadError := false;
@@ -2063,10 +2060,7 @@ mapvaluesfun(e:Expr):Expr := (
      when      e is a:Sequence do
      if        length(a) == 2
      then when a.0 is o:HashTable 
-     do        
-     if        o.Mutable
-     then      WrongArgImmutableHashTable()
-     else      mapvalues(a.1,o)
+     do        mapvalues(a.1,elements(o))
      else      WrongArgHashTable(1)
      else      WrongNumArgs(2)
      else      WrongNumArgs(2));
