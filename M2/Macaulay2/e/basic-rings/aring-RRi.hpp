@@ -30,7 +30,7 @@ class ARingRRi : public SimpleARing<ARingRRi>
   typedef __mpfi_struct elem;
   typedef elem ElementType;
 
-  ARingRRi(unsigned long precision) : mPrecision(checkPrecision(precision)) {}
+  ARingRRi(unsigned long precision = 53) : mPrecision(checkPrecision(precision)) {}
 
   // ring informational
   size_t characteristic() const { return 0; }
