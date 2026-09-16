@@ -167,6 +167,90 @@ class ARingRRi : public SimpleARing<ARingRRi>
     return true;
   }
 
+  bool set_left(ElementType &result, ARingRRR::ElementType &a) const
+  {
+      mpfr_set(&(result.left),&a,MPFR_RNDD);
+      return true;
+  }
+
+  bool set_left(ElementType &result, long a) const
+  {
+      mpfr_set_si(&(result.left),a,MPFR_RNDD);
+      return true;
+  }
+
+  bool set_left(ElementType &result, int a) const
+  {
+      set_left(result,(long)a);
+      return true;
+  }
+
+  bool set_left(ElementType &result, mpz_srcptr a) const
+  {
+      mpfr_set_z(&(result.left),a,MPFR_RNDD);
+      return true;
+  }
+
+  bool set_left(ElementType &result, mpq_srcptr a) const
+  {
+      mpfr_set_q(&(result.left),a,MPFR_RNDD);
+      return true;
+  }
+
+  bool set_left(ElementType &result, double a) const
+  {
+      mpfr_set_d(&(result.left),a,MPFR_RNDD);
+      return true;
+  }
+
+  bool set_left(ElementType &result, gmp_RR a) const
+  {
+      mpfr_set(&(result.left),a,MPFR_RNDD);
+      return true;
+  }
+
+  bool set_right(ElementType &result, ARingRRR::ElementType &a) const
+  {
+      mpfr_set(&(result.right),&a,MPFR_RNDU);
+      return true;
+  }
+
+  bool set_right(ElementType &result, long a) const
+  {
+      mpfr_set_si(&(result.right),a,MPFR_RNDU);
+      return true;
+  }
+
+  bool set_right(ElementType &result, int a) const
+  {
+      set_right(result,(long)a);
+      return true;
+  }
+
+  bool set_right(ElementType &result, mpz_srcptr a) const
+  {
+      mpfr_set_z(&(result.right),a,MPFR_RNDU);
+      return true;
+  }
+
+  bool set_right(ElementType &result, mpq_srcptr a) const
+  {
+      mpfr_set_q(&(result.right),a,MPFR_RNDU);
+      return true;
+  }
+
+  bool set_right(ElementType &result, double a) const
+  {
+      mpfr_set_d(&(result.right),a,MPFR_RNDU);
+      return true;
+  }
+
+  bool set_right(ElementType &result, gmp_RR a) const
+  {
+      mpfr_set(&(result.right),a,MPFR_RNDU);
+      return true;
+  }
+
   // arithmetic
   void negate(ElementType &result, const ElementType &a) const
   {
