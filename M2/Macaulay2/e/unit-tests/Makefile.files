@@ -26,24 +26,9 @@ UNITTEST_CCFILES := \
     RingZZpTest \
     RingQQTest \
     RingTowerTest \
-    DMatZZpTest \
+    DMatTest \
     SMatTest \
     SMatZZpTest \
-    DMatZZpFFPACKTest \
-    DMatZZpFlintTest \
-    DMatZZTest \
-    DMatZZGMPTest \
-    DMatQQGMPTest \
-    DMatQQFlintTest \
-    DMatRRTest \
-    DMatRRRTest \
-    DMatRRiTest \
-    DMatCCTest \
-    DMatCCCTest \
-    DMatCCiTest \
-    DMatGFM2Test \
-    DMatGFFlintTest \
-    DMatGFFlintBigTest \
     ResTest \
     SubsetTest \
     PolyRingTest \
