@@ -38,88 +38,125 @@ SheafMap.synonym = "morphism of sheaves"
 importFrom_Core { "isMorphism", "isAbelianCategory" }
 isMorphism SheafMap := isAbelianCategory CoherentSheaf := x -> true
 
+-- A cutoff below all generators leaves the original presentation intact.
+sheafMapMinDegree = (cacheValue symbol sheafMapMinDegree) (M -> min flatten degrees M)
+sheafMapSource = (d, M) -> (
+    if d <= sheafMapMinDegree M then return M;
+    -- Keep the most recent proper truncation, which consecutive maps often share.
+    if M.cache#?(symbol sheafMapSource) then (
+        previous := M.cache#(symbol sheafMapSource);
+        if first previous === d then return last previous);
+    D := truncate(d, M, MinimalGenerators => false);
+    M.cache#(symbol sheafMapSource) = (d, D);
+    D)
+
+-- Different presentations may represent the same truncation in a common ambient module.
+representsSheafMapSource = (D, d, N) -> (
+    E := sheafMapSource(d, N);
+    D == E or (try isIsomorphism inducedMap(E, D) else false))
+
+zeroSheafMapSource = M -> M == 0 or dim M <= 0
+
+-- Matrices with nonfree sources need not respect the relations of their source.
+respectsSheafMapRelations = (cacheValue symbol respectsSheafMapRelations) isWellDefined
+isSheafMapMatrix = phi -> isHomogeneous phi and (isFreeModule source phi or respectsSheafMapRelations phi)
+
+protect lastSheafMap
 -- TODO: if over affine variety, dehomogenize the maps
 map(CoherentSheaf, CoherentSheaf, Matrix) := SheafMap => opts -> (G, F, phi) -> (
+    -- Keep only the most recent construction per source sheaf.
+    supplied := phi;
+    if F.cache#?(symbol lastSheafMap) then (
+        previous := F.cache#(symbol lastSheafMap);
+        if previous#0 === phi and previous#1 === opts.Degree and (previous#2).source === F and (previous#2).target === G
+        then return previous#2);
     if variety G =!= variety F then error "expected sheaves over the same variety";
     if not instance(variety F, ProjectiveVariety) then error "maps of sheaves not yet implemented on other varieties";
-    deg := if opts.Degree =!= null then opts.Degree else min flatten degrees source phi;
-    phi  = if module G =!= target phi then inducedMap(module G, target phi) * phi else phi;
-    new SheafMap from {
+    if ring phi =!= ring variety F then error "expected matrix and sheaves over the same ring";
+    if not isSheafMapMatrix phi then error "expected a well-defined homogeneous matrix";
+    M := module F;
+    N := source phi;
+    deg := if opts.Degree === null or opts.Degree === -infinity then sheafMapMinDegree N else opts.Degree;
+    if not instance(deg, ZZ) and deg =!= infinity then error "expected an integer truncation degree";
+    if deg === infinity and not (zeroSheafMapSource M and (N === M or zeroSheafMapSource N))
+    then error "infinite truncation requires a zero source sheaf";
+    D := sheafMapSource(deg, M);
+    if D =!= N then (
+        if M =!= N and not representsSheafMapSource(D, deg, N)
+        then error "matrix source does not represent the prescribed truncation";
+        phi = if D == 0 then map(target phi, D, 0, Degree => degree phi)
+            else phi * inducedMap(N, D));
+    if module G =!= target phi then (
+        phi = if source phi == 0 or target phi == 0 then map(module G, source phi, 0, Degree => degree phi)
+            else if ambient(module G) === ambient(target phi)
+            then inducedMap(module G, source phi, phi, Degree => degree phi)
+            else error "matrix target and declared target have different ambient modules");
+    f := new SheafMap from {
 	symbol variety => variety F,
         symbol source => F,
         symbol target => G,
         symbol degree => deg,
         symbol map => phi,
         symbol cache => new CacheTable
-        }
-    )
+        };
+    F.cache#(symbol lastSheafMap) = (supplied, opts.Degree, f);
+    f)
 
 map(CoherentSheaf, Nothing, Matrix) := SheafMap => opts -> (F, null, psi) -> map(F, sheaf(variety F, source psi), psi, opts)
 map(Nothing, CoherentSheaf, Matrix) := SheafMap => opts -> (null, G, psi) -> map(sheaf(variety G, target psi), G, psi, opts)
 
 -- TODO: accept a list of lists instead of matrix
 
--- when phi is constructed by truncation >= d
-map(CoherentSheaf, CoherentSheaf, Matrix, ZZ)             := SheafMap => opts -> (G, F, phi, d) -> map(G, F, phi, Degree => d)
-map(CoherentSheaf, CoherentSheaf, Matrix, InfiniteNumber) := SheafMap => opts -> (G, F, phi, d) -> (
-    if d === -infinity then map(G, F, phi) else error "unexpected degree for map of sheaves")
--- TODO: support map(F, F, 1) and map(F, G, 0) for identity and zero maps
-map(CoherentSheaf, CoherentSheaf, ZZ)                     := SheafMap => opts -> (G, F, n)      -> (
-    if n === 0 then sheaf map(module G, module F, 0) else
-    if F === G then n * id_G else
-    error "expected 0 or source and target equal")
-map(CoherentSheaf, CoherentSheaf, SheafMap)               := SheafMap => opts -> (G,F,phi)      -> sheaf map(G,F,matrix phi)
-map(CoherentSheaf, Module, ZZ) := SheafMap => opts -> (F, M, n) -> (
-    if n === 0 then sheaf map(module F, M, 0) else
-    if M === module F then n * id_F else
-    error "expected 0 or source and target equal")
-map(Module, CoherentSheaf, ZZ) := SheafMap => opts -> (M, F, n) -> (
-    if n === 0 then sheaf map(M, module F, 0) else
-    if M === module F then n * id_F else
-    error "expected 0 or source and target equal")
-sheaf SheafMap             := SheafMap =>  phi        -> sheaf matrix phi
+-- The positional degree is the truncation cutoff of the source.
+map(CoherentSheaf, CoherentSheaf, Matrix, ZZ)             :=
+map(CoherentSheaf, CoherentSheaf, Matrix, InfiniteNumber) := SheafMap => opts -> (G, F, phi, d) ->
+    map(G, F, phi, opts ++ {Degree => d})
+
+map(CoherentSheaf, CoherentSheaf, ZZ) := SheafMap => opts -> (G, F, n) -> (
+    assertSameVariety(G, F);
+    phi := if n === 0 then map(module G, module F, 0)
+        else if F === G then n * id_(module F)
+        else error "expected 0 or source and target equal";
+    map(G, F, phi, opts))
+map(CoherentSheaf, Module, ZZ) := SheafMap => opts -> (G, M, n) -> map(G, sheaf(variety G, M), n, opts)
+map(Module, CoherentSheaf, ZZ) := SheafMap => opts -> (N, F, n) -> map(sheaf(variety F, N), F, n, opts)
+
+map(CoherentSheaf, CoherentSheaf, SheafMap) := SheafMap => opts -> (G, F, f) -> (
+    assertSameVariety(G, F, f);
+    d := if opts.Degree === null then f.degree else opts.Degree;
+    if G === target f and F === source f and d === f.degree then f
+    else map(G, F, matrix f, opts ++ {Degree => d}))
+
+sheaf SheafMap             := SheafMap =>  f          -> f
 sheaf Matrix := Matrix^~   := SheafMap =>  phi        -> sheaf(variety ring phi, phi)
 sheaf(Matrix, ZZ)          := SheafMap => (phi, d)    -> sheaf(variety ring phi, phi, d)
 sheaf(Variety, Matrix)     := SheafMap => (X, phi)    -> map(sheaf_X target phi, sheaf_X source phi, phi)
-sheaf(Variety, Matrix, ZZ) := SheafMap => (X, phi, d) -> map(sheaf_X target phi, sheaf_X source phi,
-    truncate(d, phi, MinimalGenerators => false), d)
+sheaf(Variety, Matrix, ZZ) := SheafMap => (X, phi, d) -> map(sheaf_X target phi, sheaf_X source phi, phi, d)
 
-random(CoherentSheaf, CoherentSheaf) := SheafMap => o -> (F, G) -> map(F, G, random(F.module, G.module, o))
+random(CoherentSheaf, CoherentSheaf) := SheafMap => opts -> (G, F) -> (
+    assertSameVariety(G, F);
+    map(G, F, random(module G, module F, opts)))
 
 isWellDefined SheafMap := f -> (
-    (G, F) := (target f, source f);
-    X := variety f;
-    d := f.degree;
-    all({ G, F, matrix f }, isWellDefined)
-    -- data type checks
-    and assert'(set keys f === set {
-	    symbol variety, symbol source, symbol target,
-	    symbol degree,  symbol map,    symbol cache },
-	"the hash table does not have the expected keys")
-    and assert'(
-	instance(f.source, CoherentSheaf) and
-	instance(f.target, CoherentSheaf) and
-	instance(f.cache, CacheTable) and
-	instance(f.map, Matrix) and
-	(instance(f.degree, ZZ) or f.degree == infinity),
-	"the hash table does not have the expected values")
-    -- mathematical checks
-    and assert'(ring matrix f === ring X,
-	"underlying matrix and variety do not have the same ring")
-    and assert'(same {X, variety F, variety G},
-	"underlying variety does not match that of the source and target")
-    and assert'(not isProjective X or isHomogeneous matrix f,
-	"underlying matrix of a map of coherent sheaf on a projective variety should be homogeneous")
-    and assert'(G === sheaf(X, target matrix f),
-	"target of the sheaf map does not match the target of the underlying matrix")
-    and assert'(F  == sheaf(X, source matrix f),
-	"source of the sheaf map does not match the source of the underlying matrix")
-    and assert'(d >= min flatten degrees F, -- maybe not strictly necessary
-	"expected the degree of the sheaf map to be at least as high as the degrees of the source")
-    and assert'(try ( isWellDefined map(module G, F' := truncate(d, module F, MinimalGenerators => false),
-	 -- TODO: should we use F' here or truncation of source matrix f?
-         matrix f * inducedMap(source matrix f, F') ) ) else false,
-	"expected the matrix to induce a map between a truncation of the underlying modules")
+    assert'(set keys f === set {
+            symbol variety, symbol source, symbol target,
+            symbol degree, symbol map, symbol cache },
+        "the hash table does not have the expected keys")
+    and assert'(instance(f.variety, ProjectiveVariety) and
+        instance(f.source, CoherentSheaf) and instance(f.target, CoherentSheaf) and
+        instance(f.cache, CacheTable) and instance(f.map, Matrix) and
+        (instance(f.degree, ZZ) or f.degree === infinity),
+        "the hash table does not have the expected values")
+    and assert'(same {f.variety, variety f.source, variety f.target} and
+        ring f.map === ring f.variety,
+        "underlying variety or ring does not match")
+    and isWellDefined f.source and isWellDefined f.target
+    and assert'(isSheafMapMatrix f.map, "expected a well-defined homogeneous matrix")
+    and assert'(module f.target === target f.map, "matrix target does not match target sheaf")
+    and assert'(f.degree =!= infinity or (zeroSheafMapSource module f.source and zeroSheafMapSource source f.map),
+        "infinite truncation requires a zero source sheaf")
+    and assert'(representsSheafMapSource(sheafMapSource(f.degree, module f.source), f.degree, source f.map),
+        "matrix source does not match the declared truncation")
     )
 
 -- basic methods
@@ -222,16 +259,18 @@ SheafMap * ZZ := SheafMap * RingElement := (f, r) -> r * f
 SheafMap + SheafMap := (f, g) -> map(target f, source f, sum autotruncate {f, g})
 SheafMap - SheafMap := (f, g) -> f + (-g)
 
--- composition
+-- A representative of degree k sends M_{>=e} into N_{>=e+k}.
 SheafMap * SheafMap := SheafMap => (f, g) -> (
-    (d, e) := (f.degree, g.degree);
-    (m, n) := (matrix f, matrix g);
-    if d < e then
-    m = truncate(d, m, MinimalGenerators => false);
-    n = truncate(d, n, MinimalGenerators => false);
-    if d >= e
-    then map(target f, source g, m * inducedMap(source m, target n) * n)
-    else map(target f, source g, m * inducedMap(source m, target n) * n, d))
+    if source f =!= target g and (variety f =!= variety g or source f != target g)
+    then error "expected composable sheaf maps";
+    m := matrix f;
+    n := matrix g;
+    if source m === target n then return map(target f, source g, m * n, g.degree);
+    if f.degree === infinity or g.degree === infinity then return map(target f, source g,
+        map(module target f, module source g, 0, Degree => degree m + degree n));
+    e := max(g.degree, f.degree - first degree n);
+    T := sheafMapSource(e, module source g);
+    map(target f, source g, m * inducedMap(source m, T, n), e))
 
 -- factoring
 -- Note: when f and g are endomorphisms, the sources and targets all agree,
@@ -326,22 +365,46 @@ lift SheafMap := SheafMap => o -> shphi -> (
     )*-
 
 -- TODO: this needs to be improved: there are more inducedMap methods to add
-inducedMap(CoherentSheaf, CoherentSheaf)           := SheafMap => opts -> (G, F) -> inducedMap(G, F, id_(ambient G), opts)
-inducedMap(CoherentSheaf, CoherentSheaf, SheafMap) := SheafMap => opts -> (G, F, f) -> map(G, F,
-    inducedMap(module G, truncate(f.degree, module F), matrix f, opts))
+inducedMap(CoherentSheaf, CoherentSheaf) := SheafMap => opts -> (G, F) -> (
+    assertSameVariety(G, F);
+    map(G, F, inducedMap(module G, module F, opts)))
+inducedMap(CoherentSheaf, CoherentSheaf, SheafMap) := SheafMap => opts -> (G, F, f) -> (
+    assertSameVariety(G, F, f);
+    M := sheafMapSource(f.degree, module F);
+    map(G, F, inducedMap(module G, M, matrix f, opts), f.degree))
 
 -----------------------------------------------------------------------------
 -- Direct sums and components
 -----------------------------------------------------------------------------
---WARNING: the current direct sum of sheaves does not cache components
+-- A full representative imposes no lower bound on the other summands.
+-- A map with empty representative source extends by zero.
+commonSheafMapCutoff = maps -> max apply(maps, f ->
+    if source matrix f === module source f or f.degree === infinity then -infinity else f.degree)
+
+sheafMatrixAtCutoff = (d, f) -> (
+    m := matrix f;
+    M := module source f;
+    if f.degree === infinity and source m =!= M then m = map(module target f, M, 0, Degree => degree m);
+    if d === -infinity then return m;
+    T := sheafMapSource(d, M);
+    if source m === T then m else m * inducedMap(source m, T))
+
+-- Core block assembly assigns degree zero. Preserve the homogeneous
+-- degree of the components; a zero block can be used in any degree.
+gradedSheafBlocks = (m, blocks) -> (
+    if all(blocks, b -> degree b === degree m) then return m;
+    shifts := unique apply(select(blocks, b -> b != 0), degree);
+    if #shifts > 1 then error "expected homogeneous blocks of the same degree";
+    k := if #shifts == 0 then degree blocks#0 else shifts#0;
+    map(target m, source m, m, Degree => k))
+
 SheafMap.directSum = args -> (
     assert(#args>0);
-    X := variety args#0;
-    if not same apply(args, variety) then error "expected maps of sheaves over the same variety";
-    DS := map(
-	directSum apply(args, target),
-	directSum apply(args, source),
-	directSum apply(args, matrix));
+    d := commonSheafMapCutoff args;
+    blocks := if d === -infinity and all(args, f -> source matrix f === module source f)
+        then apply(args, matrix) else apply(args, f -> sheafMatrixAtCutoff(d, f));
+    DS := map(directSum apply(args, target), directSum apply(args, source),
+        gradedSheafBlocks(directSum blocks, blocks), d);
     DS.cache.components = toList args;
     DS)
 
@@ -398,19 +461,13 @@ symmetricPower(ZZ, SheafMap) := SheafMap =>      (d, phi) -> sheaf(phi.variety, 
 -----------------------------------------------------------------------------
 inverse SheafMap := SheafMap => f -> SheafMap.InverseMethod f
 SheafMap.InverseMethod = (cacheValue symbol inverse) (f -> (
-    X := variety f;
     g := matrix f;
     -- truncate the underlying map so it is an isomorphism
     -- TODO: make this more efficient, e.g. look at degrees of ann coker g
     e := max(regularity ker g, regularity coker g);
     -- TODO: this is kludgy, but maybe it works?
     h := try inverse g else inverse truncate(e + 1, g);
-    -- then invert and sheafify the new map
-    -- We want:
-    -- source f ==  target h
-    -- target f === source h
-    map(sheaf_X source g, sheaf_X source h,
-	inducedMap(source g, target h) * h, e + 1))
+    map(source f, target f, inducedMap(source g, target h) * h, e + 1))
     )
 
 SheafMap#1 = f -> (
@@ -685,12 +742,26 @@ prune SheafMap := minimalPresentation SheafMap := SheafMap => opts -> (cacheValu
 -- pullback and pushout and concatenation
 -----------------------------------------------------------------------------
 
-SheafMap |  SheafMap := SheafMap => SheafMap.concatCols = maps -> map(
-    target maps#0, directSum apply(maps, source), concatCols apply(maps, matrix))
-SheafMap || SheafMap := SheafMap => SheafMap.concatRows = maps -> map(
-    directSum apply(maps, target), source maps#0, concatRows autotruncate maps)
+-- Module matrix assembly uses generator coordinates. Each block column
+-- must use one source presentation, and each block row one target.
+SheafMap.concatBlocks = maps -> (
+    rows := apply(toList maps, toList);
+    if not isTable rows or #rows == 0 or #(rows#0) == 0 then error "expected a nonempty rectangular table of sheaf maps";
+    sources := apply(rows#0, source);
+    targets := apply(rows, row -> target row#0);
+    rows = apply(rows, targets, (row, G) -> apply(row, sources, (f, F) -> (
+        if source f === F and target f === G then return f;
+        if variety f =!= variety F or variety f =!= variety G or source f != F or target f != G
+        then error "expected a common source in each block column and a common target in each block row";
+        map(G, F, f))));
+    d := commonSheafMapCutoff flatten rows;
+    blocks := applyTable(rows, f -> sheafMatrixAtCutoff(d, f));
+    m := gradedSheafBlocks(matrix blocks, flatten blocks);
+    map(if #targets == 1 then targets#0 else directSum targets,
+        if #sources == 1 then sources#0 else directSum sources, m, d))
 
-SheafMap.concatBlocks = maps -> SheafMap.concatRows apply(maps, SheafMap.concatCols)
+SheafMap |  SheafMap := SheafMap => SheafMap.concatCols = maps -> SheafMap.concatBlocks {toList maps}
+SheafMap || SheafMap := SheafMap => SheafMap.concatRows = maps -> SheafMap.concatBlocks apply(maps, f -> {f})
 -- Note: this is (symbol matrix, SheafMap), not (matrix, SheafMap)!
 SheafMap.matrix = opts -> SheafMap.concatBlocks
 

@@ -35,11 +35,15 @@ Node
       where $d$ is some truncation degree. This means that in Macaulay2, a morphism of sheaves is
       represented as a morphism from some truncation of the source representative to the target representative.
     Example
-      Q = QQ[x..z]; --Do example of accessing the truncation degree
+      S = QQ[x..z]; X = Proj S;
+      f = sheaf(X, vars S, 3);
+      (f.degree, degree matrix f)
+      (source f, target f)
     Text
-      As illustrated in the above example, the source and target are still represented by the sheaves
-      $\mathcal F$ and $\mathcal G$. The key {\tt degree} accesses the truncation degree needed to represent
-      the map as a morphism of modules. To access the actual matrix representing the map, use {\tt matrix}. 
+      Here the cutoff @TT "f.degree"@ is 3. The matrix is homogeneous of degree
+      @TT "{0}"@, the degree returned by @TT "degree matrix f"@. The source
+      sheaf retains its original presentation even though the matrix is
+      defined on its degree-three truncation.
   Subnodes
     (map, CoherentSheaf, CoherentSheaf, Matrix)
     (random, CoherentSheaf, CoherentSheaf)
@@ -52,8 +56,38 @@ Node
     (map, CoherentSheaf, CoherentSheaf, Matrix, ZZ)
     (map, CoherentSheaf, Nothing,       Matrix)
     (map, Nothing,       CoherentSheaf, Matrix)
+    (map, CoherentSheaf, CoherentSheaf, SheafMap)
+    (map, CoherentSheaf, CoherentSheaf, ZZ)
+    (map, CoherentSheaf, Module, ZZ)
+    (map, Module, CoherentSheaf, ZZ)
   Headline
-    the constructor of morphisms of coherent sheaves
+    construct a morphism with specified target and source sheaves
+  Description
+    Text
+      The order is @TT "map(G,F,phi)"@ for a map from F to G. The sheaves
+      must lie on the same projective variety. An omitted endpoint is inferred
+      from the matrix over the variety of the supplied endpoint. Use
+      @TT "map(G,F,0)"@ for the zero map and @TT "id_F"@ for the identity.
+    Text
+      The matrix must be homogeneous and descend through its source relations.
+      In the standard graded case, @TT "map(G,F,phi,d)"@ and
+      @TT "map(G,F,phi,Degree=>d)"@ use the same source cutoff. A matrix on
+      the full module is restricted when necessary. A matrix supplied on
+      another presentation must agree with the prescribed source truncation
+      through the canonical identification in the common ambient module.
+      The image must descend to the declared target. With no cutoff, the
+      least generator degree of the matrix source is used.
+    Example
+      S = QQ[x,y,z]; X = Proj S; O = OO_X^1;
+      I = module ideal vars S; J = sheaf(X,I);
+      f = map(J,O,id_I,1);
+      (source f === O, target f === J, f.degree, isWellDefined f)
+    Text
+      The last example presents a morphism from the structure sheaf to the
+      sheaf of the irrelevant ideal. Its identity representative on the ideal
+      does not extend to a degree-zero module map from the full polynomial
+      ring to that ideal. Copying with @TT "map(G,F,f)"@ preserves the cutoff
+      unless a new cutoff is supplied.
 
 Node
   Key
@@ -61,8 +95,17 @@ Node
     (sheaf, Matrix, ZZ)
     (sheaf, Variety, Matrix)
     (sheaf, Variety, Matrix, ZZ)
+    (sheaf, SheafMap)
   Headline
-    the sheafification functor for morphisms
+    sheafify a homogeneous matrix
+  Description
+    Text
+      @TT "sheaf(X,phi)"@ uses X for both endpoints. @TT "sheaf(X,phi,d)"@
+      restricts the matrix source at d and keeps the declared target module.
+      These forms explicitly choose the variety when a coordinate ring has
+      been used for both Spec and Proj. With no X, @TT "sheaf phi"@ uses the
+      variety associated to the ring of the matrix. Applying @TO sheaf@ to
+      an existing sheaf map returns that map.
 
 Node
   Key
@@ -70,15 +113,17 @@ Node
   Headline
     generate a random map of coherent sheaves
   Usage
-    random(F, G)
+    random(G, F)
   Inputs
-    F:CoherentSheaf
-    G:CoherentSheaf
+    G:CoherentSheaf -- the target
+    F:CoherentSheaf -- the source
   Outputs
     :SheafMap
---  Description
---    Text
---    Example
+  Description
+    Text
+      The module-level random method supplies the candidate matrix. Options
+      such as @TT "MaximalRank=>true"@ can produce an inhomogeneous module
+      matrix, in which case construction of a sheaf map raises an error.
   SeeAlso
     setRandomSeed
     (random, Module, Module)

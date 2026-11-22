@@ -498,3 +498,84 @@ TEST ///
 	  {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, w, w, w, w, w, y, y+z, x}})
   assert(rank Hom(B, OO_X) == 15)
 ///
+
+TEST /// -- matrix representatives and their canonical source truncations
+    S = QQ[x,y,z]; X = Proj S; O = OO_X^1
+    wrong = f -> try (f(); false) else true
+    assert wrong(() -> map(O,O,id_((QQ[u,v])^1)))
+    bad = map(S^1,comodule ideal x,{{1}})
+    assert(isHomogeneous bad and not isWellDefined bad)
+    assert wrong(() -> map(O,sheaf(X,source bad),bad))
+    assert wrong(() -> map(O,O,map(S^1,S^1,{{1+x}})))
+    assert wrong(() -> map(O,O,inducedMap(S^1,module ideal x),1))
+    assert wrong(() -> map(O,O,id_(S^1),Degree=>infinity))
+    I = module ideal(x); J = module ideal(y)
+    phi = x * id_(S^1)
+    f = map(sheaf(X,I),O,phi)
+    assert(isWellDefined f and degree matrix f === {1})
+    assert(inducedMap(S^1,I)*matrix f == phi)
+    assert wrong(() -> map(sheaf(X,J),O,phi))
+    -- The representative of the identity may have a different generator order.
+    N = image matrix{{z,y,x}}
+    g = map(O,O,inducedMap(S^1,N),1)
+    assert(source g === O and target g === O and isWellDefined g)
+    assert(matrix g == inducedMap(S^1,source matrix g))
+    m = ideal vars S
+    A = S^1/(m * ideal x); B = S^1/ideal x
+    assert isWellDefined map(sheaf(X,A),sheaf(X,B),id_A,2)
+    assert isWellDefined map(sheaf(X,B),sheaf(X,A),id_B,2)
+///
+
+TEST /// -- explicit endpoints survive sheafification, copying and zero maps
+    S = QQ[x,y,z]; X = Proj S; A = Spec S
+    O = OO_X^1; Z = OO_X^0
+    f = sheaf(X,id_(S^1),2)
+    assert(variety S === A and variety f === X and f.degree === 2)
+    assert(sheaf f === f and map(O,O,f) === f)
+    assert(isWellDefined map(O,,id_(S^1),Degree=>2))
+    assert(isWellDefined map(,O,id_(S^1),Degree=>2))
+    assert(source map(O,module Z,0) === Z and target map(module O,Z,0) === O)
+    assert(variety map(module O,O,-2) === X)
+    assert(try (map(O,OO_A^1,0); false) else true)
+    assert(try (random(O,OO_A^1); false) else true)
+    g = map(O,O,f,Degree=>3)
+    assert(g.degree === 3 and matrix g == inducedMap(S^1,source matrix g))
+    assert(f.degree === 2 and isWellDefined f)
+    L = sheaf(X,ideal x); inc = inducedMap(O,L,f)
+    assert(source inc === L and target inc === O and inc.degree === 2)
+    assert(matrix inc == inducedMap(S^1,source matrix inc))
+    assert(isWellDefined id_Z and isWellDefined map(O,Z,0,Degree=>42))
+///
+
+TEST /// -- assembling and composing differentials from distinct cutoffs
+    S = QQ[x,y,z]; X = Proj S; O = OO_X^1; i = id_O
+    t = sheaf(X,id_(S^1),2); u = sheaf(X,id_(S^1),3)
+    matches = (f,m,d) -> (
+        D := truncate(d, source m, MinimalGenerators=>true);
+        source f === sheaf(X,source m) and target f === sheaf(X,target m)
+        and isWellDefined f and matrix f * inducedMap(source matrix f,D) == m * inducedMap(source m,D))
+    assert matches(t++u,id_(S^2),3)
+    assert matches(i*t,id_(S^1),2)
+    assert matches(u*t,id_(S^1),3)
+    assert matches(matrix{{i,t},{u,i}},matrix{{1_S,1_S},{1_S,1_S}},3)
+    a=koszul(1,vars S); b=koszul(2,vars S)
+    assert matches(sheaf(X,a,3)*sheaf(X,b,2),a*b,3)
+    n=map(S^{1},S^1,{{1}},Degree=>{-1})
+    f=sheaf(X,id_(target n),2)*sheaf(X,n,0)
+    assert(degree matrix f === {-1} and matches(f,n,3))
+    h=sheaf(X,x*id_(S^1)); j=sheaf(X,y*id_(S^1))
+    assert matches(h|j,map(S^1,S^2,{{x,y}},Degree=>{1}),2)
+    assert(try (h|i; false) else true)
+    p=map(O,OO_X^2,map(S^1,S^2,{{1,0}}))
+    assert(try (matrix{{i,p},{p,i}}; false) else true)
+    T = sheaf(X,coker vars S)
+    a = sheaf(X,inducedMap(module T,S^1))
+    b = sheaf(X,x*id_(S^1),2)
+    assert(matrix a != 0 and a == 0 and isWellDefined(a++b) and isWellDefined(a||b))
+    -- Inverse of a pruning isomorphism must have the original endpoints.
+    I = sheaf(X,module ideal vars S)
+    j = (prune I).cache.pruningMap
+    v = inverse j
+    assert(source v === target j and target v === source j)
+    assert(v*j - id_(source j) == 0 and j*v - id_(target j) == 0)
+///
