@@ -547,34 +547,99 @@ sheafHom(SheafOfRings, SheafMap)  := SheafMap => o -> (O, phi) -> sheafHom(id_(O
 Hom(SheafOfRings, SheafOfRings)  := Module => opts -> (O, O') -> Hom(O^1, O'^1, opts)
 Hom(SheafOfRings, CoherentSheaf) := Module => opts -> (O, G)  -> Hom(O^1, G, opts)
 Hom(CoherentSheaf, SheafOfRings)  := Module => opts -> (F, O) -> Hom(F, O^1, opts)
-Hom(CoherentSheaf, CoherentSheaf) := Module => opts -> (F, G) -> (
-    -- The previous version simply returned HH^0(X, sheafHom(F, G, DegreeLimit => 0))
-    -- but this version also supports homomorphism.
-    -- TODO: either reduce calls to prunes, or keep
-    -- the previous method as a faster strategy.
-    F' := prune F;
-    G' := prune G;
-    -- TODO: add DegreeLimit => 0 for efficiency again,
-    -- but this causes inverse f to fail in some cases.
-    A := sheafHom(F', G', opts);
+-- Express the global-section basis of the internal Hom in a module Hom
+-- that acts on one common source. Keep the order of the global sections.
+protect sheafHomCoordinates
+sheafHomBasis = (P, Q) -> (
+    M := module P; N := module Q; X := variety P;
+    A := sheafHom(P, Q);
     H := prune A;
-    f := matrix pruningComparison(A, H);
-    -- Note: we prune F and G so that f is an isomorphism of modules,
-    -- otherwise there may be morphisms in H that do not correspond
-    -- to a morphism between the underlying modules of F and G.
-    phi := pruningComparison(F, F');
-    psi := inverse pruningComparison(G, G');
+    u := pruningComparison(A, H);
     B := basis(0, module H);
-    g := inverse f * B;
-    V := part(0, source B);
-    V.cache.homomorphism = h -> psi * sheaf(phi.variety, homomorphism(g * h)) * phi;
-    V.cache.formation = FunctionApplication { Hom, (F, G) };
-    V.cache.Ext = (0, F, G);
-    V)
+    if A === H then return (M, B);
+    if source matrix u === module A then (
+        (C, rem) := quotientRemainder(B, matrix u);
+        if rem == 0 then return (M, C));
+    -- The default pruned target contains all its twisted sections in
+    -- degrees >= 0. Restrict M there so every degree-zero section acts.
+    D := sheafMapSource(0, M);
+    r := Hom(inducedMap(M, D), N);
+    -- B represents sections O^r -> H. Transport them into Hom(D,N);
+    -- each column now has a genuine module representative on D.
+    h := lift(sheaf(X, r) * inverse u * sheaf(X, B));
+    if source matrix h =!= source B then error "could not lift the global Hom basis to its source tail";
+    (D, matrix h))
 
--- Note: homomorphism(Matrix) is defined to use V.cache.homomorphism
--- TODO: target should have Hom info cached
-homomorphism' SheafMap := o -> h -> part(0, homomorphism'(matrix h, o))
+Hom(CoherentSheaf, CoherentSheaf) := Module => opts -> (F, G) -> (
+    Y := youngest((module F).cache.cache, (module G).cache.cache);
+    key := (Hom, F, G, opts);
+    if Y#?key then return Y#key;
+    assertSameVariety(F, G);
+    R := ring variety F;
+    if not (isProjective variety F and isAffineRing R and isField coefficientRing R and isStandardGraded R)
+    then error "global Hom coordinates require a standard graded projective scheme over a field";
+    e := opts.DegreeLimit;
+    if e =!= null and e =!= {} and not (
+        (instance(e, ZZ) and e >= 0) or (instance(e, List) and #e === 1 and instance(e#0, ZZ) and e#0 >= 0))
+    then error "expected a degree limit that includes degree zero";
+    P := prune F; Q := prune G;
+    basisCache := youngest((module P).cache.cache, (module Q).cache.cache);
+    (D, B) := basisCache#(symbol sheafHomBasis, P, Q) ??= sheafHomBasis(P, Q);
+    N := module Q;
+    U := Hom(D, N, opts);
+    if target B =!= U then B = inducedMap(U, source B, B);
+    d := sheafMapMinDegree D;
+    V := (coefficientRing R)^(numColumns B);
+    u := pruningComparison(F, P); v := pruningComparison(G, Q);
+    evaluate := c -> (
+        if c == 0 then return map(G, F, 0);
+        m := map(Q, P, U.cache.homomorphism(B * c), d);
+        if F =!= P then m = m * u;
+        if G =!= Q then m = inverse v * m;
+        m);
+    -- The callback belongs to this ordered pair. Equal-rank free modules over
+    -- the coefficient field can compare equal and still have different callbacks.
+    previous := null;
+    V.cache.homomorphism = c -> (
+        if previous =!= null and previous#0 === c then return previous#1;
+        h := evaluate c;
+        previous = (c, h);
+        h);
+    -- Maps in a complex often share a cutoff. Reuse the restricted basis
+    -- and its division data, retaining only the most recent proper tail.
+    lastTail := null;
+    V.cache#(symbol sheafHomCoordinates) = f -> (
+        if degree f =!= {0} then (
+            if f == 0 then return map(V, (ring V)^1, 0);
+            error "expected a map of degree zero; twist the target to absorb the matrix degree");
+        if G =!= Q then f = v * f;
+        if F =!= P then f = f * inverse u;
+        m := matrix f;
+        if m == 0 then return map(V, (ring V)^1, 0);
+        t := max(f.degree, d);
+        T := sheafMapSource(t, module P);
+        if source m =!= T then m = m * inducedMap(source m, T);
+        basisOnT := if T === D then B else (
+            saved := lastTail;
+            if saved =!= null and saved#0 === T then saved#1 else (
+                restricted := Hom(inducedMap(D, T), N, opts) * B;
+                lastTail = (T, restricted);
+                restricted));
+        w := homomorphism'(m, opts);
+        -- The adjoint and the restricted basis can use different generators
+        -- of the same module Hom, particularly with MinimalGenerators => false.
+        if target w =!= target basisOnT then w = inducedMap(target basisOnT, source w, w);
+        c := quotient(w, basisOnT, Strategy => "Reflexive");
+        if basisOnT * c != w then error "the representative does not lie in the global Hom basis";
+        map(V, (ring V)^1, sub(c, ring V)));
+    V.cache.formation = FunctionApplication {Hom, (F, G)};
+    V.cache.Ext = (0, F, G);
+    Y#key = V)
+
+homomorphism' SheafMap := opts -> f -> (
+    f.cache#(symbol sheafHomCoordinates, f, opts) ??= (
+        V := Hom(source f, target f, opts);
+        V.cache#(symbol sheafHomCoordinates)(f)))
 
 -----------------------------------------------------------------------------
 -- homology

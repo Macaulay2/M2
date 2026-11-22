@@ -271,8 +271,6 @@ Node
 -----------------------------------------------------------------------------
 
 
---TODO: add the fact that we can access the actual morphism of sheaves corresponding
---to a global section?
 Node
   Key
     (Hom, CoherentSheaf, CoherentSheaf)
@@ -295,7 +293,13 @@ Node
     Text
       Both @TT "F"@ and @TT "G"@ must be coherent sheaves on the same projective variety or scheme $X$.
     Text
-      The result is the sheaf associated to the graded module @TT "Hom(module F, module G)"@.
+      The result is the vector space of degree-zero morphisms, with coordinates in
+      the ordered degree-zero basis of the pruned internal Hom of the pruned
+      endpoints. The original endpoints are retained for evaluating its elements.
+      For a column or vector v in this space, @TT "homomorphism v"@ is a map
+      from F to G. The inverse conversion @TT "homomorphism' f"@ returns a
+      one-column matrix with target @TT "Hom(source f, target f)"@. Use that
+      column directly when mapping back, so it retains its Hom space.
     Example
       R = QQ[a..d];
       P3 = Proj R
@@ -303,10 +307,67 @@ Node
       G = sheaf module I
       Hom(OO_P3, G(3))
       HH^0(G(3))
+    Example
+      R=QQ[a..d]; X=Proj R;
+      F=sheaf(X,module ideal(a,b^3*c,b^4)); G=OO_X^1/F;
+      V=Hom(F,G); rank V
+      v=V_{3}+2*V_{12}; f=homomorphism v;
+      (source f === F, target f === G, homomorphism' f == v)
+      h=map(G,F,f,Degree=>4);
+      (homomorphism' h == v, homomorphism(homomorphism' h) == f)
+    Text
+      A representative may need a proper source truncation even after the
+      endpoints have been pruned. On the point at $[0:1]$, a nonzero map from
+      the third twist of the structure sheaf to the point sheaf has this property.
+    Example
+      R=QQ[x,y]; X=Proj R; P=sheaf(X,R^1/ideal x); L=(OO_X^1)(3);
+      V=Hom(L,P); h=homomorphism V_{0};
+      (rank V, source h === L, target h === P, homomorphism' h == V_{0})
   SeeAlso
+    homomorphism
+    (homomorphism', SheafMap)
     sheafHom
     sheafExt
     (Ext, ZZ, CoherentSheaf, CoherentSheaf)
+
+Node
+  Key
+    (homomorphism', SheafMap)
+  Headline
+    recover the coordinates of a sheaf map in global Hom
+  Usage
+    homomorphism' f
+  Inputs
+    f:SheafMap
+  Outputs
+    :Matrix -- a column over the coefficient field
+  Description
+    Text
+      On a standard graded projective scheme over a field, this command
+      transports f to the pruned endpoint presentations and compares its
+      action with the ordered global Hom basis on a common source tail.
+      Its coordinates are independent of a valid truncation cutoff.
+      Applying @TO homomorphism@ to the column reconstructs f as a sheaf map.
+      Pruning f preserves the numerical coefficients and gives a column
+      for the pruned endpoints.
+    Text
+      The matrix of a nonzero f must have graded degree zero. To work with
+      a homogeneous map of degree k, absorb the shift in the target and
+      supply a degree-zero matrix. For example, multiplication by x gives
+      a map from the structure sheaf to its first twist.
+    Example
+      R=QQ[x,y]; X=Proj R; O=OO_X^1;
+      f=map(O(1),O,map(module O(1),module O,{{x}},Degree=>{0}));
+      homomorphism(homomorphism' f) == f
+    Text
+      The cutoff @TT "f.degree"@ and the graded degree of @TT "matrix f"@
+      are independent. A zero sheaf map gives the zero column. The Hom
+      options apply to the module computations. A supplied degree limit
+      must include degree zero.
+  SeeAlso
+    (Hom, CoherentSheaf, CoherentSheaf)
+    homomorphism
+    (prune, SheafMap)
 
 -----------------------------------------------------------------------------
 -- sheafHom

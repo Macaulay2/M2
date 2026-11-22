@@ -261,7 +261,7 @@ TEST ///
   h = homomorphism v
   assert(source h === F)
   assert(target h === G)
-  -- assert(homomorphism' h === v) -- FIXME: why is the matrix reversed?
+  assert(homomorphism' h === v)
 ///
 
 TEST ///
@@ -277,11 +277,11 @@ TEST ///
       assert isWellDefined h;
       assert(source h === F);
       assert(target h === OO_X^1/F);
-      -- FIXME: fails due to the basis/truncate bug below
-      --assert(homomorphism' h === H_{i});
-      -- TODO: remove this when the above works:
-      assert(target homomorphism' h === H);
-      assert(source homomorphism' h === QQ^1);
+      assert(homomorphism' h === H_{i});
+      hp := prune h;
+      vp := homomorphism' hp;
+      assert(vp == H_{i} and homomorphism vp == hp);
+      assert(source homomorphism vp === source hp and target homomorphism vp === target hp);
       )
   scan(15, checkHoms)
   --
@@ -294,7 +294,7 @@ TEST ///
 ///
 
 TEST ///
-  -- this may be the core of the bug mentioned above:
+  -- Two equal graded submodules can have different ordered generators.
   S = QQ[x,y,z]
   A = S^{1}
   B = truncate(0, A, MinimalGenerators => false)
@@ -657,4 +657,54 @@ TEST /// -- homology uses the zero-composite condition on Proj
     assert(try (homology(id_O,id_O); false) else true)
     Y=Proj(QQ[u,v]); N=OO_Y^1
     assert(try (homology(map(O,O,0),map(N,N,0)); false) else true)
+///
+
+TEST /// -- independently constructed sections and different source cutoffs
+  S=QQ[a..d]; X=Proj S; F=sheaf(X,module ideal(a,b^3*c,b^4)); G=OO_X^1/F
+  M=module F; N=module G; D=truncate(4,M,MinimalGenerators=>false)
+  B=basis(0,Hom(D,N))
+  assert(numColumns basis(0,Hom(M,N)) == 14 and numColumns B == 15)
+  assert(apply({2,3},t->numColumns basis(0,Hom(truncate(t,M),N))) == {14,15})
+  checkRoundTrip=f->(
+      c:=homomorphism' f; g:=homomorphism c;
+      T:=truncate(max(5,f.degree,g.degree),M);
+      assert(source g === F and target g === G);
+      assert(matrix g * inducedMap(source matrix g,T) == matrix f * inducedMap(source matrix f,T));
+      assert((homomorphism' map(G,F,f,Degree=>5)) == c);
+      assert((homomorphism' prune f) == c))
+  scan(15,j->checkRoundTrip map(G,F,homomorphism B_{j},4))
+  -- A linear combination containing the section that cannot act on the full source.
+  checkRoundTrip map(G,F,homomorphism(B_{3}+7*B_{12}),4)
+///
+
+TEST /// -- sections of a point, Hom options, and separate coordinate contexts
+  S=QQ[x,y]; X=Proj S; O=OO_X^1; P=sheaf(X,S^1/ideal x)
+  V=Hom(O(3),P)
+  assert(rank V==1 and numColumns basis(0,Hom(module prune O(3),module prune P))==0)
+  h=homomorphism V_{0}
+  assert(source h===O(3) and target h===P and isWellDefined h and homomorphism' h===V_{0})
+  -- A copy can share auxiliary storage and represent a different map.
+  k=new SheafMap from (pairs h / (p->if p#0===symbol map then symbol map=>-matrix h else p))
+  assert(isWellDefined k and k.cache===h.cache and homomorphism' k===-V_{0})
+  -- Both abstract vector spaces have rank one. Each saved column must
+  -- still evaluate between its own sheaves after the other group is used.
+  W=Hom(P,P(-1)); w=W_{0}; z=homomorphism w
+  assert(source z===P and target z===P(-1) and isWellDefined z)
+  assert(source homomorphism(homomorphism' z)===P and target homomorphism V_{0}===P)
+  assert(homomorphism'(z,DegreeLimit=>{0},Strategy=>Syzygies)==w)
+  assert(homomorphism'(z,MinimalGenerators=>false)==w)
+  assert(try (homomorphism'(sheaf(X,x*id_(S^1)));false) else true)
+  Z=Hom(O,O(-1)); c=map(Z,QQ^1,0)
+  assert(rank Z==0 and homomorphism'(homomorphism c)===c)
+///
+
+TEST /// -- coordinate conversion of Koszul differentials and their nonfree factorization
+  S=(ZZ/7)[x,y,z]; X=Proj S; m=koszul_2 vars S; J=image m
+  j=inducedMap(target m,J); q=inducedMap(J,source m,m)
+  replay=f->homomorphism homomorphism' f
+  a=replay sheaf(X,j,3); b=replay sheaf(X,q,4); h=a*b
+  T=truncate(max(5,h.degree),source m)
+  assert(source h===sheaf(X,source m) and target h===sheaf(X,target m))
+  assert(matrix h * inducedMap(source matrix h,T)==m * inducedMap(source m,T))
+  assert((replay sheaf(X,koszul_1 vars S))*h==0)
 ///
