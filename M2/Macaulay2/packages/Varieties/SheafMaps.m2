@@ -61,6 +61,7 @@ respectsSheafMapRelations = (cacheValue symbol respectsSheafMapRelations) isWell
 isSheafMapMatrix = phi -> isHomogeneous phi and (isFreeModule source phi or respectsSheafMapRelations phi)
 
 protect lastSheafMap
+protect fullSheafMapRepresentative
 -- TODO: if over affine variety, dehomogenize the maps
 map(CoherentSheaf, CoherentSheaf, Matrix) := SheafMap => opts -> (G, F, phi) -> (
     -- Keep only the most recent construction per source sheaf.
@@ -98,6 +99,9 @@ map(CoherentSheaf, CoherentSheaf, Matrix) := SheafMap => opts -> (G, F, phi) -> 
         symbol map => phi,
         symbol cache => new CacheTable
         };
+    -- A supplied map on the whole source can be much smaller than its tail.
+    if N === M and target supplied === module G and numcols supplied < numcols phi
+    then f.cache#(symbol fullSheafMapRepresentative, f) = supplied;
     F.cache#(symbol lastSheafMap) = (supplied, opts.Degree, f);
     f)
 
@@ -647,23 +651,51 @@ homomorphism' SheafMap := opts -> f -> (
 -----------------------------------------------------------------------------
 -- homology
 -----------------------------------------------------------------------------
-homology(SheafMap, SheafMap) := CoherentSheaf => opts -> (g, f) -> (
-    -- Identify the middle object before handling zero differentials.
-    if target f =!= source g then f = id_(source g) * f;
-    m := matrix g;
-    n := matrix f;
+homologyRepresentative := f -> f.cache#(symbol fullSheafMapRepresentative, f) ?? matrix f
+
+sheafMapHomology := (g, f) -> (
+    m := homologyRepresentative g;
+    n := homologyRepresentative f;
     if m == 0 then return cokernel f;
     if n == 0 then return kernel g;
-    if source m =!= target n then (
+    X := variety g;
+    -- Over a general base the dimension of a vertex-supported module can
+    -- be positive. Preserve the direct strict-complex test on a common tail.
+    if source m =!= target n and not isField coefficientRing ring m then (
         d := max(f.degree, g.degree - first degree n);
         n = inducedMap(source m, sheafMapSource(d, module source f), n));
-    h := m * n;
-    if h != 0 then (
-        if dim image h > 0 then error "expected consecutive sheaf maps to compose to zero";
-        -- Finite-length image makes the kernel of the composite represent
-        -- the whole source sheaf. Restrict to it to obtain a module complex.
-        n = n * inducedMap(source n, kernel h));
-    sheaf(variety g, homology(m, n, opts)))
+    if source m === target n then (
+        h := m*n;
+        if h == 0 then (
+            -- Core builds the subquotient directly for a new strict pair.
+            -- Reuse the cycle module when varying the incoming differential.
+            if not g.cache.?lastSheafHomology and not m.cache.?kernel
+            then return sheaf(X, homology(m, n)))
+        else (
+            J := image h; R := ring h;
+            vertex := if isField coefficientRing R then dim J <= 0
+                else saturate(annihilator J, ideal vars R) == ideal(1_R);
+            if not vertex then error "expected consecutive sheaf maps to compose to zero"));
+    -- Work inside the named middle module. On Proj the boundaries must
+    -- lie in the cycles. This allows (I+K)/K to have finite length.
+    K := kernel m;
+    I := image n;
+    if source m =!= target n then (
+        if ambient K =!= ambient I or relations K =!= relations I then
+            K = image(inducedMap(target n, source m) * inducedMap(source m, K));
+        if dim(I/K) > 0 then error "expected consecutive sheaf maps to compose to zero");
+    -- Module division represents (K+I)/I, which sheafifies to ker(g)/im(f).
+    sheaf(X, K/I))
+
+protect lastSheafHomology
+homology(SheafMap, SheafMap) := CoherentSheaf => opts -> (g, f) -> (
+    if target f =!= source g then return homology(g, id_(source g)*f, opts);
+    if g.cache.?lastSheafHomology then (
+        lastPair := g.cache.lastSheafHomology;
+        if lastPair#0 === g and lastPair#1 === f then return lastPair#2);
+    H := sheafMapHomology(g, f);
+    g.cache.lastSheafHomology = (g, f, H);
+    H)
 
 -----------------------------------------------------------------------------
 -- Cohomology of sheaf maps

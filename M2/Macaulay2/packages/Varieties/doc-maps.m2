@@ -233,6 +233,31 @@ Node
     (isWellDefined, Variety)
     (isWellDefined, Matrix)
 
+
+Node
+  Key
+    (homology,SheafMap,SheafMap)
+  Headline
+    compute homology at the middle sheaf
+  Usage
+    homology(g,f)
+  Inputs
+    g:SheafMap -- the outgoing differential
+    f:SheafMap -- the incoming differential
+  Outputs
+    :CoherentSheaf
+  Description
+    Text
+      For $A \xrightarrow{f} B \xrightarrow{g} C$ this returns
+      $\ker(g)/\operatorname{im}(f)$ on the projective scheme.
+      The two maps may have different source cutoffs. The product must
+      vanish after sheafification. A nonzero module composite supported
+      at the irrelevant ideal is allowed.
+    Example
+      S=QQ[x,y,z]; X=Proj S; B=S^{-1,-1};
+      g=map(S^1,B,{{x,y}}); f=map(B,S^{-3},{{-y*z},{x*z}});
+      H=homology(sheaf(X,g,6),sheaf(X,f,4));
+      H == sheaf(X,(S^1/ideal z)**S^{-2})
 ///
 
 -----------------------------------------------------------------------------

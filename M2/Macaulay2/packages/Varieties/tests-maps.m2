@@ -763,3 +763,37 @@ TEST /// -- global sections must use their own bases even with alternative pruni
   h=map(O(1),O,map(module O(1),module O,{{x}},Degree=>{0}))
   assert(numcols HH^0 h==1 and numrows HH^0 h==2 and rank HH^0 h==1)
 ///
+
+TEST /// -- homology of genuine tails and of pairs sharing a map cache
+  S=QQ[x,y,z]; X=Proj S; O=OO_X^1; P=sheaf(X,comodule ideal(x,y))
+  B=module P ++ S^1; G=sheaf(X,B); D=truncate(3,B,MinimalGenerators=>false)
+  E=truncate(4,S^1,MinimalGenerators=>false)
+  den=map(module P,module P(-1),{{z}},Degree=>{0})
+  col=map(module P,B,{{1,0}})*inducedMap(B,D)
+  m=col//den
+  assert(den*m==col and numcols basis(0,Hom(B,module P(-1)))==0)
+  g=map(P(-1),G,m,3)
+  n=map(B,S^1,{{0},{x^2}},Degree=>{2}); f=map(G,O,n*inducedMap(S^1,E),4)
+  assert(homology(g,f)==sheaf(X,S^1/ideal(x^2)))
+  A=OO_X^2; f=map(A,O,map(S^2,S^1,{{y},{-x}},Degree=>{1}),3)
+  g=map(O,A,map(S^1,S^2,{{x,y}},Degree=>{1}),4)
+  wrong=map(O,A,map(S^1,S^2,{{x,-y}},Degree=>{1}),4)
+  k=new SheafMap from (pairs g / (p->if p#0===symbol map then symbol map=>matrix wrong else p))
+  assert(homology(g,f)==0 and isWellDefined k and k.cache===g.cache)
+  assert(try (homology(k,f);false) else true)
+///
+
+TEST /// -- vertex support over the integers, including a vertical closed point
+  S=ZZ[x,y]; X=Proj S; O=OO_X^1; G=OO_X^2
+  D=truncate(3,module G,MinimalGenerators=>false)
+  n=map(G,O,map(S^2,S^1,{{0},{1}}))
+  g=map(O,G,map(S^1,S^2,{{1,0}})*inducedMap(S^2,D),3)
+  assert(module homology(g,n)==0)
+  -- The image of the composite may be supported over a single prime.
+  checkJ=J->(
+      Q:=S^1/J; T:=sheaf(X,S^1++Q);
+      h:=map(T,G,map(module T,S^2,{{1,0},{0,1}}));
+      homology(h,n))
+  assert(module checkJ(ideal(2_S)+(ideal vars S)^2)==0)
+  assert(try (checkJ(ideal(2_S,x));false) else true)
+///
