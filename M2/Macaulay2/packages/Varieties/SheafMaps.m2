@@ -2,7 +2,6 @@ export {
     -- Types
     "SheafMap",
     -- Methods
---  "isLiftable",
 --  "yonedaSheafExtension",
 --  "yonedaSheafExtension'",
 --  "cotangentSurjection",
@@ -165,8 +164,7 @@ target  SheafMap := CoherentSheaf => f -> f.target
 variety SheafMap := Variety       => f -> f.variety
 ring    SheafMap := SheafOfRings  => f -> sheaf f.variety
 matrix  SheafMap := Matrix   => o -> f -> f.map
--- TODO: does this make sense, or should all sheaf maps be degree zero?
-degree  SheafMap := ZZ            => f -> degree f.map
+degree  SheafMap := List          => f -> degree f.map
 -- TODO: add a method that returns f.degree
 
 image    SheafMap := CoherentSheaf =>         f -> sheaf(f.variety, image    matrix f)
@@ -174,6 +172,7 @@ kernel   SheafMap := CoherentSheaf => opts -> f -> sheaf(f.variety, kernel   mat
 coimage  SheafMap := CoherentSheaf =>         f -> sheaf(f.variety, coimage  matrix f)
 cokernel SheafMap := CoherentSheaf =>         f -> sheaf(f.variety, cokernel matrix f)
 
+isInjective  SheafMap := Boolean => f -> ker f == 0
 isSurjective SheafMap := Boolean => f -> coker f == 0
 
 -- TODO: is sheaf sufficient here, or should we specify source/target/degree?
@@ -181,23 +180,47 @@ cover   SheafMap := SheafMap => f -> sheaf(f.variety, cover   matrix f)
 ambient SheafMap := SheafMap => f -> sheaf(f.variety, ambient matrix f)
 super   SheafMap := SheafMap => f -> sheaf(f.variety, super   matrix f)
 
-SheafMap == SheafMap := Boolean => (psi, phi) -> psi === phi or (
-    target psi == target phi and source psi == source phi and matrix prune psi == matrix prune phi)
-    -- TODO: this can fails because the truncated source and target modules
-    -- may be only isomorphic. What should we use isIsomorphic in this case?
-    -- What do we expect from == and isIsomorphic for sheaf maps?
-    -- f := if psi.cache.?minimalPresentation then psi.cache.minimalPresentation.map else psi.map;
-    -- g := if phi.cache.?minimalPresentation then phi.cache.minimalPresentation.map else phi.map;
-    -- if f == g then return true;
-    -- r := 1 + max(
-    -- 	regularity target f, regularity source f,
-    -- 	regularity target g, regularity source g);
-    -- truncate(r, f, MinimalGenerators => false) == truncate(r, g, MinimalGenerators => false))
+-- Equality in a fixed Hom group can be checked on any common source tail.
+-- The difference induces zero on Proj precisely when its image has finite length.
+zeroSheafMatrix = m -> m == 0 or dim image m <= 0
 
-SheafMap == ZZ := Boolean => (f, n) -> ( if n === 0 then image f == n else matrix(prune f) == n)
+parallelSheafMaps = (f, g) -> (variety f === variety g
+    and (source f === source g or source f == source g)
+    and (target f === target g or target f == target g))
+
+alignParallelSheafMap = (f, g) -> (
+    if source f =!= source g then g = g * id_(source f);
+    if target f =!= target g then g = id_(target f) * g;
+    g)
+
+sameSheafMap = (f, g) -> (
+    if not parallelSheafMaps(f, g) then return false;
+    g = alignParallelSheafMap(f, g);
+    if degree f =!= degree g then return zeroSheafMatrix matrix f and zeroSheafMatrix matrix g;
+    if matrix f === matrix g then return true;
+    d := commonSheafMapCutoff {f, g};
+    a := sheafMatrixAtCutoff(d, f);
+    b := sheafMatrixAtCutoff(d, g);
+    a == b or zeroSheafMatrix(a - b))
+
+-- Repeated comparisons of the same immutable maps need only one tail calculation.
+-- Retain at most one comparison per map.
+protect lastSheafComparison
+SheafMap == SheafMap := Boolean => (f, g) -> f === g or (
+    -- A change of coordinates can depend on externally supplied pruning hooks.
+    if source f =!= source g or target f =!= target g then return sameSheafMap(f, g);
+    if f.cache.?lastSheafComparison then (
+        previous := f.cache.lastSheafComparison;
+        if previous#0 === g then return previous#1);
+    sameMap := sameSheafMap(f, g);
+    f.cache.lastSheafComparison = (g, sameMap);
+    sameMap)
+
+SheafMap == ZZ := Boolean => (f, n) -> if n === 0 then zeroSheafMatrix matrix f else (
+    (source f === target f or source f == target f) and f == n * id_(source f))
 ZZ == SheafMap := Boolean => (n, f) -> f == n
 
-isIsomorphism SheafMap := Boolean => f -> ker f == 0 and coker f == 0
+isIsomorphism SheafMap := Boolean => f -> isInjective f and isSurjective f
 
 -- TODO: isomorphisms of modules are cached under Y.cache.cache.Isomorphisms,
 -- where Y is the youngest of the modules, but currently isomorphisms of sheaves
@@ -206,68 +229,84 @@ importFrom_Isomorphism "Isomorphisms"
 
 isIsomorphic(CoherentSheaf, CoherentSheaf) := Boolean => o -> (F, G) -> (
     if F === G then return true;
-    if G.cache.?Isomorphisms
-    and G.cache.Isomorphisms#?F then return true;
-    (M, N) := (module prune F, module prune G);
-    if isIsomorphic(M, N, o, Strict => true, Homogeneous => true)
-    then (( G.cache.Isomorphisms ??= new MutableHashTable )#F = (M, N); true)
-    else false)
-
--- TODO: perhaps better would be to construct random
--- maps F --> G and check their kernel and cokernel.
-isIsomorphic(CoherentSheaf, CoherentSheaf) := Boolean => o -> (F, G) -> F === G or (
-    if F === G then return true;
-    if G.cache.?Isomorphisms
-    and G.cache.Isomorphisms#?F then return true;
-    -- Note: sometimes calling isIsomorphic(prune F, prune G) is faster,
-    -- but we will leave it to the user to decide if that is the case.
-    -- Check if F and G are already pruned or if their minimal presentation is cached
-    M := if F.cache.?pruningMap then F.module else try F.cache.minimalPresentation.module;
-    N := if G.cache.?pruningMap then G.module else try G.cache.minimalPresentation.module;
-    -- Otherwise, we will compare truncated modules representing them, which works in general.
-    if M === null or N === null then (M, N) = (
-	-- TODO: using regularity in won't suffice in the multigraded case,
-	-- and multigradedRegularity may not be optimal. What should methods
-	-- that truncate the base module do instead?
-	r := 1 + max(regularity F.module, regularity G.module);
-	truncate(r, F.module, MinimalGenerators => false),
-	truncate(r, G.module, MinimalGenerators => false));
-    -- FIXME: this is incomplete, because we need to store pruning maps or embedding maps
-    -- in order to compose/precompose with the cached isomorphism on the modules.
-    if isIsomorphic(M, N, o, Strict => true, Homogeneous => true)
-    then (( G.cache.Isomorphisms ??= new MutableHashTable )#F = (M, N); true)
-    else false)
+    if variety F =!= variety G then return false;
+    if G.cache.?Isomorphisms and G.cache.Isomorphisms#?F then return true;
+    -- Keep track of which presentations the module isomorphism identifies.
+    key := symbol minimalPresentation => options prune;
+    isoCache := G.cache.Isomorphisms ??= new MutableHashTable;
+    if F.cache#?key and G.cache#?key then (
+        P := module(F.cache#key); Q := module(G.cache#key);
+        if isIsomorphic(P, Q, o, Strict => true, Homogeneous => true) then (
+            isoCache#F = (P, Q, null);
+            return true));
+    d := 1 + max(regularity module F, regularity module G);
+    M := sheafMapSource(d, module F); N := sheafMapSource(d, module G);
+    if not isIsomorphic(M, N, o, Strict => true, Homogeneous => true) then return false;
+    isoCache#F = (M, N, d);
+    true)
 
 isomorphism(CoherentSheaf, CoherentSheaf) := SheafMap => o -> (F, G) -> (
-    if F === G then id_F else if isIsomorphic(F, G, o,
-	Strict => true, Homogeneous => true)
-    -- FIXME: this is probably not correct yet, because we may
-    -- need to compose/precompose with the pruning maps of F and G.
-    then --map(F, G,
-	--inverse (prune F).cache.pruningMap *
-	sheaf isomorphism splice(G.cache.Isomorphisms#F,
-	    Strict => true, Homogeneous => true)
-	--* (prune G).cache.pruningMap)
-    else error "sheaves are not isomorphic")
+    if F === G then return id_F;
+    if not isIsomorphic(F, G, o) then error "could not find an isomorphism of the sheaves";
+    (M, N, d) := G.cache.Isomorphisms#F;
+    h := isomorphism(M, N, o, Strict => true, Homogeneous => true);
+    if d =!= null then return map(F, G, inducedMap(module F, M) * h, d);
+    P := prune F; Q := prune G;
+    inverse pruningComparison(F, P) * map(P, Q, h) * pruningComparison(G, Q))
 
 isIsomorphic(SheafMap, SheafMap) := Boolean => o -> (psi, phi) -> isIsomorphic(coker phi, coker psi, o)
 
 -- arithmetic ops
-- SheafMap := f -> map(target f, source f, -matrix f)
-ZZ * SheafMap := RingElement * SheafMap := (r, f) -> map(target f, source f, r * matrix f)
+- SheafMap := f -> map(target f, source f, -matrix f, f.degree)
+ZZ * SheafMap := RingElement * SheafMap := (r, f) -> map(target f, source f, r * matrix f, f.degree)
 SheafMap * ZZ := SheafMap * RingElement := (f, r) -> r * f
-SheafMap + SheafMap := (f, g) -> map(target f, source f, sum autotruncate {f, g})
+SheafMap + SheafMap := (f, g) -> (
+    if not parallelSheafMaps(f, g) then error "expected parallel sheaf maps";
+    g = alignParallelSheafMap(f, g);
+    if degree f =!= degree g then (
+        if f == 0 then return g;
+        if g == 0 then return f;
+        error "expected homogeneous sheaf maps of the same degree");
+    d := commonSheafMapCutoff {f, g};
+    map(target f, source f, sheafMatrixAtCutoff(d, f) + sheafMatrixAtCutoff(d, g), d))
 SheafMap - SheafMap := (f, g) -> f + (-g)
+
+-- Keep one presentation change per receiving sheaf. A pruning hook may supply
+-- a different comparison, so check the two arrows on a cache hit.
+sheafPresentationMap = (F, G) -> (
+    if F.cache#?(symbol sheafPresentationMap) then (
+        (oldF, oldG, previous) := F.cache#(symbol sheafPresentationMap);
+        if source previous === G and target oldF === prune F and target oldG === prune G
+        and (F === target oldF or matrix oldF === matrix pruningComparison(F, target oldF))
+        and (G === target oldG or matrix oldG === matrix pruningComparison(G, target oldG))
+        then return previous);
+    if variety F =!= variety G or F != G then error "expected composable sheaf maps";
+    P := prune F;
+    Q := prune G;
+    a := pruningComparison(F, P);
+    b := pruningComparison(G, Q);
+    bridge := b;
+    if P =!= Q then bridge = map(P, Q, inducedMap(module P, module Q)) * bridge;
+    if F =!= P then bridge = if G === Q and Q === P then inverse a else inverse a * bridge;
+    F.cache#(symbol sheafPresentationMap) = (a, b, bridge);
+    bridge)
+
+fullSheafIdentity = (cacheValue symbol fullSheafIdentity) (f ->
+    source f === target f and matrix f === id_(module source f))
 
 -- A representative of degree k sends M_{>=e} into N_{>=e+k}.
 SheafMap * SheafMap := SheafMap => (f, g) -> (
-    if source f =!= target g and (variety f =!= variety g or source f != target g)
-    then error "expected composable sheaf maps";
+    F := source f;
+    G := target g;
+    if F =!= G then (
+        bridge := sheafPresentationMap(F, G);
+        f = if fullSheafIdentity f then bridge else f * bridge;
+        if fullSheafIdentity g then return f);
     m := matrix f;
     n := matrix g;
     if source m === target n then return map(target f, source g, m * n, g.degree);
     if f.degree === infinity or g.degree === infinity then return map(target f, source g,
-        map(module target f, module source g, 0, Degree => degree m + degree n));
+        map(module target f, module source g, 0, Degree => degree m + degree n), g.degree);
     e := max(g.degree, f.degree - first degree n);
     T := sheafMapSource(e, module source g);
     map(target f, source g, m * inducedMap(source m, T, n), e))
@@ -308,61 +347,58 @@ toString         SheafMap := toString @@ expression
 toExternalString SheafMap := toString @@ describe
 
 -----------------------------------------------------------------------------
--- isLiftable, lift
+-- Lifting representatives to lower cutoffs
 -----------------------------------------------------------------------------
---general method: checks whether a map phi is in the image of
---the map Hom(eta,target phi)
+-- Find h with h*a=b. Such a factorization is unique when a is an
+-- isomorphism of sheaves and the target of b has no irrelevant torsion.
+-- Module division can leave a remainder, so verify the factorization.
+extendSheafMapMatrix := (b, a) -> (
+    if a === id_(source a) then return b;
+    if target a === target b and a == b and degree a === degree b then return id_(target a);
+    h := quotient'(b, a);
+    h = map(target b, target a, h, Degree => degree b - degree a);
+    if isSheafMapMatrix h and h * a == b then h)
+
+extensionAtCutoff := (f, d) -> (
+    b := matrix f;
+    extendSheafMapMatrix(b, inducedMap(sheafMapSource(d, module source f), source b)))
+
+-- Keep the internal fixed-cutoff queries available for inspecting a particular lift.
 isLiftable = method()
-isLiftable(Matrix, Matrix) := (phi, eta) -> (
-    newPhi := homomorphism' phi;
-    deta := Hom(eta, target phi);
-    (image newPhi / coker deta) == 0)
-
---checks whether a sheaf map represented by a map
---phi : M(\geq e) --> N can be factored through
---a smaller truncation of the module M
-isLiftable(SheafMap, ZZ) := (shphi, d) -> (
-    phi := matrix shphi;
-    M := module source shphi;
-    eta := inducedMap(truncate(d, M, MinimalGenerators => false), source phi);
-    isLiftable(phi, eta))
-
---if phi is in the image of Hom(eta,target phi), this code
---computes the actual lift
+isLiftable(Matrix, Matrix) := (b, a) -> extendSheafMapMatrix(b, a) =!= null
+isLiftable(SheafMap, ZZ) := (f, d) -> d >= f.degree or extensionAtCutoff(f, d) =!= null
 lift' = method()
-lift'(Matrix, Matrix) := Matrix => (phi, eta) -> (
-    newPhi := homomorphism' phi;
-    homomorphism(newPhi // Hom(eta, target phi, MinimalGenerators => true))
-    )
+lift'(Matrix, Matrix) := Matrix => (b, a) -> (
+    h := extendSheafMapMatrix(b, a);
+    if h === null then error "the matrix does not factor through the given map";
+    h)
+lift'(SheafMap, ZZ) := SheafMap => (f, d) -> (
+    if d >= f.degree then return map(target f, source f, f, Degree => d);
+    h := extensionAtCutoff(f, d);
+    if h === null then error "the map does not extend to the requested cutoff";
+    map(target f, source f, h, d))
 
---lifts a sheaf map shphi represented by a module map
---phi : M(\geq d) --> N to a map M(\geq e) --> N that represents
---the same morphism of sheaves, if possible
---WARNING: this method does not actually verify if the lift is possible
-lift'(SheafMap,ZZ) := SheafMap => (shphi,e) -> (
-    d := shphi.degree;
-    phi := matrix shphi;
-    M := module source shphi;
-    eta := inducedMap(truncate(e, M, MinimalGenerators => false), source phi);
-    sheaf(lift'(phi, eta), e))
 
---lifts a sheaf map shphi represented by a module map
---phi : M(\geq d) --> N to a map M(\geq e) --> N that represents
---the same morphism of sheaves, for the smallest possible value of e
---WARNING: this method does not actually verify if the lift is possible
-lift SheafMap := SheafMap => o -> shphi -> (
-    -- TODO: what should happen when shphi is zero?
-    if shphi == 0 then return shphi;
-    d := shphi.degree;
-    M := module source shphi;
-    m := min flatten degrees M;
-    while isLiftable(shphi,d-1) and d > m do d = d-1;
-    lift'(shphi, d))
+-- An extension at d restricts to every larger cutoff. Try the full
+-- module first, then locate the first admissible cutoff by bisection.
+minimalSheafMapLift = f -> (
+    (F, G) := (source f, target f);
+    M := module F;
+    b := matrix f;
+    if source b === M then return map(G, F, b);
+    if b == 0 then return map(G, F, map(module G, M, 0, Degree => degree b));
+    lo := sheafMapMinDegree M;
+    hi := f.degree;
+    e := extensionAtCutoff(f, lo);
+    if e =!= null then return map(G, F, e);
+    result := f;
+    while lo + 1 < hi do (
+        mid := (lo + hi) // 2;
+        e = extensionAtCutoff(f, mid);
+        if e === null then lo = mid else (hi = mid; result = map(G, F, e, mid)));
+    result)
 
--*lift(Matrix,Matrix) := Matrix => opts -> (phi,eta) -> (
-    newPhi := homomorphism'(phi);
-    newPhi//Hom(eta,target phi)
-    )*-
+lift SheafMap := SheafMap => opts -> minimalSheafMapLift
 
 -- TODO: this needs to be improved: there are more inducedMap methods to add
 inducedMap(CoherentSheaf, CoherentSheaf) := SheafMap => opts -> (G, F) -> (
@@ -459,16 +495,38 @@ symmetricPower(ZZ, SheafMap) := SheafMap =>      (d, phi) -> sheaf(phi.variety, 
 -----------------------------------------------------------------------------
 -- inverse
 -----------------------------------------------------------------------------
+-- Core's matrix inverse can return a right inverse of a split surjection.
+twoSidedSheafMatrixInverse = m -> (
+    h := if m.cache.?inverse then m.cache.inverse else if isIsomorphism m then inverse m;
+    if h =!= null and degree h === -degree m and isSheafMapMatrix h
+    and h * m == id_(source m) and m * h == id_(target m) then h)
+
 inverse SheafMap := SheafMap => f -> SheafMap.InverseMethod f
 SheafMap.InverseMethod = (cacheValue symbol inverse) (f -> (
-    g := matrix f;
-    -- truncate the underlying map so it is an isomorphism
-    -- TODO: make this more efficient, e.g. look at degrees of ann coker g
-    e := max(regularity ker g, regularity coker g);
-    -- TODO: this is kludgy, but maybe it works?
-    h := try inverse g else inverse truncate(e + 1, g);
-    map(source f, target f, inducedMap(source g, target h) * h, e + 1))
-    )
+    m := matrix f;
+    t := -infinity;
+    h := twoSidedSheafMatrixInverse m;
+    if h === null then (
+        -- For degree k, m maps source degree j to target degree j + k.
+        -- Restrict past the last nonzero pieces of both kernel and cokernel.
+        -- The finite-length criterion for zero sheaves uses standard Proj over
+        -- a field; an actual module inverse above needs no such criterion.
+        R := ring m;
+        if not (isAffineRing R and isField coefficientRing R and isStandardGraded R)
+        then error "inversion by truncation requires a standard graded coordinate ring over a field";
+        K := ker m;
+        C := coker m;
+        if dim K > 0 or dim C > 0 then error "sheaf map is not an isomorphism";
+        k := first degree m;
+        lastDegree := A -> max flatten exponents numerator hilbertSeries(A, Reduce => true);
+        t = 1 + max(lastDegree K + k, lastDegree C);
+        P := sheafMapSource(t - k, source m);
+        Q := sheafMapSource(t, target m);
+        h = twoSidedSheafMatrixInverse inducedMap(Q, P, m, Degree => degree m);
+        if h === null then error "unable to invert the truncated module map");
+    result := map(source f, target f, h, t);
+    result.cache.inverse ??= f;
+    result))
 
 SheafMap#1 = f -> (
     if source f === target f then id_(target f)
@@ -498,13 +556,14 @@ Hom(CoherentSheaf, CoherentSheaf) := Module => opts -> (F, G) -> (
     G' := prune G;
     -- TODO: add DegreeLimit => 0 for efficiency again,
     -- but this causes inverse f to fail in some cases.
-    H := prune sheafHom(F', G', opts);
-    f := matrix H.cache.pruningMap;
+    A := sheafHom(F', G', opts);
+    H := prune A;
+    f := matrix pruningComparison(A, H);
     -- Note: we prune F and G so that f is an isomorphism of modules,
     -- otherwise there may be morphisms in H that do not correspond
     -- to a morphism between the underlying modules of F and G.
-    phi := F'.cache.pruningMap;
-    psi := G'.cache.pruningMap^-1;
+    phi := pruningComparison(F, F');
+    psi := inverse pruningComparison(G, G');
     B := basis(0, module H);
     g := inverse f * B;
     V := part(0, source B);
@@ -521,23 +580,22 @@ homomorphism' SheafMap := o -> h -> part(0, homomorphism'(matrix h, o))
 -- homology
 -----------------------------------------------------------------------------
 homology(SheafMap, SheafMap) := CoherentSheaf => opts -> (g, f) -> (
-    -- Note: these checks prune the image of f and g only
-    -- TODO: should we check matrix g == 0 to avoid pruning?
-    if g == 0 then return cokernel f;
-    if f == 0 then return kernel g;
-    g = lift g;
-    d := g.degree;
-    M := module source f;
-    N := module target f;
-    X := variety f;
-    if variety g =!= X then error "expected sheaf maps on the same variety";
-    -- Note: we use =!= to avoid pruning the sheaves
-    -- we also don't verify g * f == 0 for the same reason
-    if module source g =!= N then error "expected sheaf maps to be composable";
-    -- not sure why MinimalGenerators => false was relevant in line below, so we took it out
-    -- truncate matrix f to match the degree of the source of g
-    f = inducedMap(truncate(d, N, MinimalGenerators => false), M, matrix f);
-    sheaf(X, homology(matrix g, f, opts)))
+    -- Identify the middle object before handling zero differentials.
+    if target f =!= source g then f = id_(source g) * f;
+    m := matrix g;
+    n := matrix f;
+    if m == 0 then return cokernel f;
+    if n == 0 then return kernel g;
+    if source m =!= target n then (
+        d := max(f.degree, g.degree - first degree n);
+        n = inducedMap(source m, sheafMapSource(d, module source f), n));
+    h := m * n;
+    if h != 0 then (
+        if dim image h > 0 then error "expected consecutive sheaf maps to compose to zero";
+        -- Finite-length image makes the kernel of the composite represent
+        -- the whole source sheaf. Restrict to it to obtain a module complex.
+        n = n * inducedMap(source n, kernel h));
+    sheaf(variety g, homology(m, n, opts)))
 
 -----------------------------------------------------------------------------
 -- Prune
@@ -559,13 +617,6 @@ cohomology(ZZ, ProjectiveVariety, SheafMap) := Matrix => opts -> (p, X, f) -> (
 	transpose part(0, Ext^(n-p)(g, w)))
     )
 
---Some questions:
---Should prune automatically use the lift command to find the
---simplest possible representative? I think this fits with the intent of prune,
---but maybe the user should be the one to decide whether they want the
---simplest representative
---this is code that Devlin wrote based on some discussions
---that he and I had regarding computing the maps on cohomology
 Ext(ZZ, CoherentSheaf, SheafMap) := Matrix => opts -> (m, F, f) -> (
     e := 0; -- this is a sum of twists bound
     if not instance(variety F, ProjectiveVariety)
@@ -720,19 +771,25 @@ yonedaSheafExtension Matrix := Complex => f -> (
 -- Prune
 -----------------------------------------------------------------------------
 
--- Consider the sequence 0 -> m^[p] -> S -> S/m^[p] -> 0 and apply Hom(-,M)
-prune SheafMap := minimalPresentation SheafMap := SheafMap => opts -> (cacheValue symbol minimalPresentation) (f -> (
-    (G, F) := (target f, source f);
-    if f == 0 then return map(prune G, prune F, 0);
-    prune G; prune F; -- these are pruned just to populate cached data
-    -- F.cache.TorsionFree = M/H^0_B(M)
-    g := inducedMap(G.cache.TorsionFree, truncate(f.degree, F.cache.TorsionFree, MinimalGenerators => false), matrix f);
-    -- TODO: verify that f.degree is always sufficient here
-    p := max(G.cache.GlobalSectionLimit, F.cache.GlobalSectionLimit) + max(0, f.degree);
-    -- TODO: substitute with appropriate irrelevant ideal
-    Bp := module (ideal vars ring variety F)^[p];
-    lift sheaf(f.variety, prune Hom(Bp, g)))
-    )
+prune SheafMap := minimalPresentation SheafMap := SheafMap => opts -> f -> (
+    key := symbol minimalPresentation => opts;
+    if f.cache#?key then return f.cache#key;
+    (F, G) := (source f, target f);
+    (P, Q) := (prune(F, opts), prune(G, opts));
+    u := pruningComparison(F, P, opts);
+    v := pruningComparison(G, Q, opts);
+    g := v * f;
+    -- Compare the two maps on the same truncation of the original source.
+    d := commonSheafMapCutoff {g, u};
+    a := sheafMatrixAtCutoff(d, u);
+    b := sheafMatrixAtCutoff(d, g);
+    h := if b == 0 then map(Q, P, map(module Q, module P, 0, Degree => degree b))
+        else (
+        e := extendSheafMapMatrix(b, a);
+        if e =!= null then map(Q, P, e) else minimalSheafMapLift(g * inverse u));
+    f.cache#key = h;
+    h.cache#key = h;
+    h)
 
 -----------------------------------------------------------------------------
 -- Things to move to the Core

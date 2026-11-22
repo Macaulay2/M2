@@ -565,6 +565,8 @@ twistedGlobalSectionsModule = (F, bound) -> (
     iota := inverse G.cache.pruningMap; -- map from Gamma_* F to its minimal presentation
     quot := inducedMap(N, M);           -- map from M to N = M/HH^0_B(M)
     F.cache.SaturationMap = if p <= 0 then iota * quot else iota * phi * quot;
+    -- Other twist bounds can change SaturationMap after this presentation is cached.
+    if bound === 0 then F.cache#(SaturationMap, 0) = F.cache.SaturationMap;
     G)
 
 -----------------------------------------------------------------------------
@@ -620,13 +622,34 @@ cohomology(ZZ, ProjectiveVariety, CoherentSheaf) := Module => opts -> (p, X, F) 
 -- TODO: optimize caching: if HH^0(F>=b) is cached above, does this need to be cached?
 -- TODO: should F>=0 be hardcoded?
 minimalPresentation SheafOfRings  := prune SheafOfRings  := SheafOfRings  => opts -> identity
-minimalPresentation CoherentSheaf := prune CoherentSheaf := CoherentSheaf => opts -> (
-    F -> F.cache#(symbol minimalPresentation => opts) ??= tryHooks(
-	(minimalPresentation, CoherentSheaf), (opts, F), (opts, F) -> (
-	    -- this is the default algorithm
-	    G := sheaf(F.variety, HH^0 F(>=0));
-	    G.cache.pruningMap = sheaf(F.variety, F.cache.SaturationMap);
-	    G)))
+-- Several presentations can share a pruned target and have different maps into it.
+pruningComparison = method(Options => options prune)
+pruningComparison(CoherentSheaf, CoherentSheaf) := opts -> (F, P) -> (
+    if F === P then return id_F;
+    if not F.cache#?(symbol minimalPresentation => opts) then prune(F, opts);
+    if F.cache#?(symbol pruningMap, P, opts) then return F.cache#(symbol pruningMap, P, opts);
+    error "the sheaf pruning method did not provide its comparison map")
+
+minimalPresentation CoherentSheaf := prune CoherentSheaf := CoherentSheaf => opts -> F -> (
+    key := symbol minimalPresentation => opts;
+    if F.cache#?key then return F.cache#key;
+    P := tryHooks((minimalPresentation, CoherentSheaf), (opts, F), (opts, F) -> (
+        HH^0 F(>=0);
+        comparison := F.cache#(SaturationMap, 0);
+        G := sheaf(F.variety, target comparison);
+        if G === F then (
+            -- Keep the incoming comparison published for the original presentation.
+            if not G.cache.?pruningMap then G.cache.pruningMap = id_G;
+            G)
+        else (
+            -- Follow the same normalization as an independent call on G.
+            P := prune(G, opts);
+            u := map(G, F, comparison);
+            P.cache.pruningMap = if P === G then u else pruningComparison(G, P, opts) * u;
+            P)));
+    if P =!= F and P.cache.?pruningMap and source P.cache.pruningMap === F and target P.cache.pruningMap === P
+    then F.cache#(symbol pruningMap, P, opts) = P.cache.pruningMap;
+    F.cache#key = P)
 
 -----------------------------------------------------------------------------
 -- cotangentSheaf, tangentSheaf, and canonicalBundle

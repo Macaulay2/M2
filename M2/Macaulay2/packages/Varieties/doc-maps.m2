@@ -2,7 +2,6 @@ undocumented {
     -- TODO: document some of these
     (symbol SPACE, SheafMap, ZZ),
     (symbol +,   SheafMap, SheafMap),
-    (symbol *,   SheafMap, SheafMap),
     (symbol *,   RingElement, SheafMap), (symbol *, ZZ, SheafMap),
     (symbol -,   SheafMap, SheafMap), (symbol -, SheafMap),
     (symbol **,  SheafMap, SheafMap),
@@ -10,8 +9,6 @@ undocumented {
     (symbol **,  SheafMap, CoherentSheaf), (symbol **, CoherentSheaf, SheafMap),
     (symbol |,   SheafMap, SheafMap),
     (symbol ||,  SheafMap, SheafMap),
-    (symbol ==,  SheafMap, SheafMap),
-    (symbol ==,  SheafMap, ZZ), (symbol ==, ZZ, SheafMap),
     }
 
 -----------------------------------------------------------------------------
@@ -48,6 +45,57 @@ Node
     (map, CoherentSheaf, CoherentSheaf, Matrix)
     (random, CoherentSheaf, CoherentSheaf)
     (inducedMap, CoherentSheaf, CoherentSheaf)
+
+Node
+  Key
+    (inverse, SheafMap)
+  Headline
+    invert an isomorphism of coherent sheaves
+  Usage
+    inverse f
+  Description
+    Text
+      The result has the original endpoints in reverse order and the opposite
+      homogeneous matrix degree. A module isomorphism can be inverted directly.
+      For a standard graded coordinate ring over a field, finite-length kernel
+      and cokernel also give a sheaf isomorphism. In that case the algorithm
+      inverts a module map above the last degrees of both defects. A map
+      with positive-dimensional kernel or cokernel raises an error.
+    Example
+      S=QQ[x,y,z]; X=Proj S; M=truncate(2,S^1);
+      f=sheaf(X,inducedMap(S^1,M)); g=inverse f;
+      (g*f == id_(source f), f*g == id_(target f))
+
+Node
+  Key
+    (symbol *, SheafMap, SheafMap)
+    (symbol ==, SheafMap, SheafMap)
+    (symbol ==, SheafMap, ZZ)
+    (symbol ==, ZZ, SheafMap)
+  Headline
+    compose and compare coherent sheaf maps
+  Description
+    Text
+      In @TT "f*g"@ the map $g$ is applied first. Equal middle sheaves with
+      different module presentations are identified using their maps to the
+      pruned presentations. For parallel maps of the same homogeneous degree,
+      equality is tested on a common source truncation. Their difference is zero
+      on a standard graded projective scheme precisely when its image has finite
+      length. Comparison with a nonzero integer uses the corresponding multiple
+      of the identity. Comparison with zero applies to arbitrary endpoints.
+
+Node
+  Key
+    (isInjective, SheafMap)
+    (isSurjective, SheafMap)
+    (isIsomorphism, SheafMap)
+  Headline
+    test injectivity, surjectivity and invertibility on a projective scheme
+  Description
+    Text
+      These tests use the vanishing of the kernel, the cokernel, or both as
+      coherent sheaves. For example, the inclusion of a power of the irrelevant
+      ideal in its standard graded polynomial ring induces an isomorphism of sheaves.
 
 Node
   Key
@@ -185,8 +233,6 @@ Node
     (isWellDefined, Variety)
     (isWellDefined, Matrix)
 
--- Note: this uses F.cache.TorsionFree and F.cache.GlobalSectionLimit,
--- which are set by twistedGlobalSectionsModule and called by HH^0(SumOfTwists) and prune(CoherentSheaf)
 ///
 
 -----------------------------------------------------------------------------

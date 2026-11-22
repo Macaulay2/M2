@@ -57,7 +57,7 @@ TEST /// -- tests for cached saturation map M --> Gamma_* sheaf M
   assert isIsomorphic(F, G)
   h = G.cache.pruningMap
   assert(inverse h * h === id_F)
-  --assert(h * inverse h === id_G) -- FIXME
+  assert(h * inverse h == id_G)
   assert isIsomorphism h
   assert isIsomorphism inverse h
   assert(prune h === id_G)
@@ -213,13 +213,14 @@ TEST ///
   S = QQ[x,y,z]
   X = Proj S
   g = sheaf(koszul_2 vars S, 4)
-  g == 0 -- FIXME: this doesn't work with something I did
+  assert(g != 0)
   f = sheaf koszul_3 vars S
   assert(0 == prune homology(g, f))
 
   g = sheaf koszul_1 vars S
   f = sheaf koszul_3 vars S * g(-3)
-  assert(0 != prune homology(g(-1), f))
+  -- The product is (2*x*z-y^2) * [x,y,z], so this pair is not a complex.
+  assert(try (homology(g(-1), f); false) else true)
 
   S = QQ[x,y]
   X = Proj S
@@ -287,9 +288,9 @@ TEST ///
   H = prune sheafHom(F, OO_X^1/F)
   f = H.cache.pruningMap
   g = f^-1
-  -- FIXME:
-  prune(g * f) === prune id_(target g)
-  prune(f * g) === prune id_(target f)
+  assert(g * f == id_(target g) and f * g == id_(target f))
+  assert(prune(g * f) === prune id_(target g))
+  assert(prune(f * g) === prune id_(target f))
 ///
 
 TEST ///
@@ -578,4 +579,82 @@ TEST /// -- assembling and composing differentials from distinct cutoffs
     v = inverse j
     assert(source v === target j and target v === source j)
     assert(v*j - id_(source j) == 0 and j*v - id_(target j) == 0)
+///
+
+TEST /// -- two-sided inverses, even when one presentation has finite-length defects
+    S = QQ[x,y,z]; X = Proj S; O = OO_X^1
+    M = S^1; K = M/(ideal vars S)^3
+    epi = sheaf(X,map(M,S^2,{{1,0}}))
+    mono = sheaf(X,map(S^2,M,{{1},{0}}))
+    assert(isSurjective epi and not isInjective epi)
+    assert(isInjective mono and not isSurjective mono)
+    assert all({epi,mono,sheaf(X,x*id_M)}, f -> try (inverse f; false) else true)
+    f = sheaf(X,map(S^{-3},M++K,{{1,0}},Degree=>{3}))
+    g = inverse f
+    assert(source g === target f and target g === source f and degree g === {-3})
+    assert(inverse g === f and g*f == id_(source f) and f*g == id_(target f))
+    -- Verify both products as module maps on a common tail, independently of == on sheaves.
+    checkProduct = (a,b) -> (
+        T := truncate(max(6,b.degree,a.degree-first degree b),module source b);
+        matrix a * inducedMap(source matrix a,T,matrix b,Degree=>degree b) == inducedMap(module source b,T))
+    assert(checkProduct(f,g) and checkProduct(g,f))
+    i = sheaf(X,inducedMap(M,truncate(2,M)))
+    a = isomorphism(O,source i)
+    assert(source a === source i and target a === O and isIsomorphism a)
+    assert(inverse a*a == id_(source i) and a*inverse a == id_O)
+    A = sheaf(X,module ideal x); B = sheaf(X,module ideal y)
+    prune A; prune B
+    b = isomorphism(A,B)
+    assert(source b === B and target b === A and b*inverse b == id_A)
+///
+
+TEST /// -- composition and pruning in different presentations
+    S=QQ[a..d]; X=Proj S
+    A=sheaf(X,module ideal a); B=sheaf(X,module ideal b); C=sheaf(X,module ideal c)
+    h=(id_A*id_B)*id_C; j=id_A*(id_B*id_C)
+    expected=map(module A,module C,{{1_S}})
+    assert(h == j and matrix h == expected*inducedMap(module C,source matrix h))
+    assert(prune h == prune(id_A*id_B)*prune id_C and prune prune h === prune h)
+    O=OO_X^1; U=sheaf(X,truncate(2,S^1)); V=sheaf(X,truncate(3,S^1))
+    pu=prune U; u=pu.cache.pruningMap
+    pv=prune V; v=pv.cache.pruningMap
+    HH^0 U(>=2)
+    assert(pu === O and pv === O and source u === U and source v === V)
+    assert(prune u === id_O and prune v === id_O)
+    assert(id_O*id_U == u and id_O*id_V == v and id_O*id_U == u)
+    K=sheaf(X,coker vars S); M=S^1++module K
+    i=sheaf(X,id_M); e=sheaf(X,map(M,M,{{1,0},{0,0}}))
+    assert(matrix i != matrix e and i == e and e == 1 and i-e == 0)
+    assert(try (map(O,O,0)+map(K,K,0); false) else true)
+    assert(try (id_O+sheaf(X,a*id_(S^1)); false) else true)
+///
+
+TEST /// -- the least cutoff can be strictly between the full module and the supplied tail
+    S=QQ[x,y]; X=Proj S; M=S^1/ideal x; P=sheaf(X,M)
+    T=truncate(1,M,MinimalGenerators=>false)
+    n=map(M,T,inducedMap(M,T) // (y*id_M),Degree=>{-1})
+    f=map(P,P,n,1); high=map(P,P,f,Degree=>4)
+    -- y is invertible on the support [0:1]. Division by y extends to M_{>=1}.
+    assert(degree n === {-1} and y*n == inducedMap(M,T))
+    scan({prune high,lift high}, h -> (
+        assert(h.degree === 1 and degree h === {-1} and isWellDefined h);
+        assert(source h === P and target h === P);
+        assert(matrix h*inducedMap(source matrix h,source matrix high) == matrix high);
+        assert(prune h === h)))
+    -- Rebuild independently at a third cutoff.
+    assert(matrix prune map(P,P,f,Degree=>3) == matrix prune high)
+    z=sheaf(X,map(M,M,0,Degree=>{2}),3)
+    assert(degree prune z === {2} and prune z == 0)
+///
+
+TEST /// -- homology uses the zero-composite condition on Proj
+    S=QQ[x,y,z]; X=Proj S; O=OO_X^1; K=coker vars S
+    m=map(S^1++K,S^3,matrix{{1_S,0,0},{0,1,0}})
+    n=map(S^3,S^1,{{0},{1_S},{0}})
+    assert(m*n != 0 and dim image(m*n) == 0)
+    assert(homology(sheaf(X,m),sheaf(X,n)) == O)
+    assert(homology(sheaf(X,m,3),sheaf(X,n,2)) == O)
+    assert(try (homology(id_O,id_O); false) else true)
+    Y=Proj(QQ[u,v]); N=OO_Y^1
+    assert(try (homology(map(O,O,0),map(N,N,0)); false) else true)
 ///
