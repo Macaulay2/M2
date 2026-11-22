@@ -488,8 +488,8 @@ toString   SumOfTwists := toString @@ expression
 -----------------------------------------------------------------------------
 
 -- TODO: should this also check that the variety is finite type over the field?
-checkVariety := (X, F) -> (
-    if not X === variety F     then error "expected coherent sheaf over the same variety";
+checkVariety = (X, F) -> (
+    if X =!= variety F         then error "expected the same variety";
     if not isAffineRing ring X then error "expected a variety defined over a field";
     )
 
@@ -598,8 +598,10 @@ cohomology(ZZ, ProjectiveVariety, CoherentSheaf) := Module => opts -> (p, X, F) 
     checkVariety(X, F);
     F.cache.HH   ??= new MutableHashTable;
     if F.cache.HH#?p then return F.cache.HH#p;
+    k := coefficientRing ring X;
+    if p < 0 or (p > 0 and p > dim X) then return F.cache.HH#p = k^0;
     -- TODO: only need basis(0, G) in the end, is this too much computation?
-    G := if p == 0 then twistedGlobalSectionsModule(F, 0) -- HH^0 F(>=0)
+    G := if p == 0 then HH^0(F(>=0))
     else (
 	-- pushforward F to PP^n
 	M := flattenModule module F;
@@ -607,11 +609,8 @@ cohomology(ZZ, ProjectiveVariety, CoherentSheaf) := Module => opts -> (p, X, F) 
 	-- TODO: both n and w need to be adjusted for the multigraded case
 	n := dim S-1;
 	w := S^{-n-1};
-	-- using Serre duality for coherent sheaves on schemes with mild
-	-- singularities, Cohen–Macaulay schemes, not just smooth schemes.
-	-- TODO: check that X is proper (or at least finite type)
+	-- Apply graded local duality over the ambient polynomial ring.
 	Ext^(n-p)(M, w));
-    k := coefficientRing ring X;
     F.cache.HH#p = k^(rank source basis(0, G)))
 
 -----------------------------------------------------------------------------

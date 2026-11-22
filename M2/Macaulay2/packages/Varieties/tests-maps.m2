@@ -708,3 +708,58 @@ TEST /// -- coordinate conversion of Koszul differentials and their nonfree fact
   assert(matrix h * inducedMap(source matrix h,T)==m * inducedMap(source m,T))
   assert((replay sheaf(X,koszul_1 vars S))*h==0)
 ///
+
+TEST /// -- cohomology in the bases of the named objects, for full and proper tails
+  S=QQ[x,y,z]; X=Proj S; F=(sheaf ker vars S)(-2); K=HH^2 F
+  assert(rank K==3)
+  scan({0,3,6},d->assert(HH^2(map(F,F,id_(module F),d))==id_K))
+  L=sheaf(X,S^{-4,-5}); M=module L; V=HH^2 L
+  f=map(L,L,map(M,M,{{1,x},{0,2}}))
+  g=map(L,L,map(M,M,{{2,y},{0,1}}))
+  a=map(L,L,f,Degree=>6); b=map(L,L,g,Degree=>7)
+  assert(rank V==9 and HH^2 a==HH^2 f and HH^2 b==HH^2 g)
+  assert(HH^2(a*b)==(HH^2 f)*(HH^2 g) and HH^2(a*b)!=HH^2(b*a))
+  assert(source HH^2 a===V and target HH^2 a===V)
+  Y=Proj(QQ[u,v])
+  assert(try (cohomology(3,Y,f); false) else true)
+  assert(HH^(-1)(a)==map(QQ^0,QQ^0,0) and HH^3(a)==map(QQ^0,QQ^0,0))
+///
+
+TEST /// -- positive cohomology over a quotient, and twists of a representative
+  S=(ZZ/7)[x,y,z]; R=S/ideal(x*y); X=Proj R; O=OO_X^1
+  F=O(-4); G=O(-3); H=O(-2)
+  f=map(G,F,map(module G,module F,{{R_0}},Degree=>{0}),6)
+  g=map(H,G,map(module H,module G,{{R_1}},Degree=>{0}),7)
+  assert(rank HH^1 F==7 and rank HH^1 G==5 and rank HH^1 f>0 and rank HH^1 g>0)
+  assert((HH^1 g)*(HH^1 f)==0 and HH^1(g*f)==0)
+  scan({-2,0,3},t->(
+      h:=f(t); assert(isWellDefined h and source h===F(t) and target h===G(t));
+      assert(h.degree==f.degree-t and h(-t)==f and g(t)*h==(g*f)(t))))
+  assert(f(0)===f)
+///
+
+TEST /// -- cohomology of nonfree summand inclusions and projections
+  S=QQ[x,y,z]; X=Proj S; P=sheaf(X,comodule ideal(x,y)); J=sheaf(X,module ideal(x,y))
+  F=directSum {J,P,P}; q=F^[2]; i=F_[2]
+  assert(source i===P and target q===P and q*i==id_P and q*F_[1]==0)
+  assert(F^[2,0]*F_[2,0]==id_(source F_[2,0]))
+  assert(source F_[]===OO_X^0 and target F^[]===OO_X^0)
+  assert(F_[-1]==i and F^[-1]==q)
+  u=F_[0]*F^[0]+F_[1]*F^[1]+i*q
+  assert(u==id_F and (HH^0 q)*(HH^0 i)==id_(HH^0 P))
+  assert((HH^0 F_[0])*(HH^0 F^[0])+(HH^0 F_[1])*(HH^0 F^[1])+(HH^0 i)*(HH^0 q)==id_(HH^0 F))
+///
+
+TEST /// -- global sections must use their own bases even with alternative pruning
+  debug Core
+  debug Varieties
+  S=QQ[x,y]; X=Proj S; O=OO_X^1; F=sheaf(X,truncate(2,S^1)); f=inducedMap(O,F)
+  addHook((minimalPresentation,CoherentSheaf),Strategy=>symbol NegativeCoordinates,
+    (opts,T)->if T===F then (O.cache.pruningMap= -f; O))
+  assert(prune F===O and matrix prune f == -id_(module O))
+  assert(HH^0 f==id_(QQ^1) and HH^0(-f)==-id_(QQ^1))
+  -- A map of intrinsic degree one needs the target twist.
+  assert(try (HH^0 sheaf(X,x*id_(S^1)); false) else true)
+  h=map(O(1),O,map(module O(1),module O,{{x}},Degree=>{0}))
+  assert(numcols HH^0 h==1 and numrows HH^0 h==2 and rank HH^0 h==1)
+///

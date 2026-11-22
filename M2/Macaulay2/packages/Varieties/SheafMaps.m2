@@ -483,8 +483,11 @@ Matrix  ^** ZZ := Matrix   => (f, n) -> BinaryPowerMethod(f, n, tensor,
     f -> id_(module ring f),
     f -> error "Matrix ^** ZZ: expected non-negative integer")
 
--- twist notation
-SheafMap(ZZ) := SheafMap => (phi, d) -> phi ** OO_(variety phi)^1(d)
+-- Twisting translates the cutoff of a representative as well as its grading.
+SheafMap(ZZ) := SheafMap => (f, d) -> (
+    if d === 0 then return f;
+    L := (ring variety f)^{d};
+    map((target f)(d), (source f)(d), matrix f ** id_L, Degree => f.degree - d))
 
 -- TODO: can we also make the target to be the dual of the original source?
 dual SheafMap := SheafMap => options(dual, Matrix) >> o -> f -> map(null, dual target f, dual(matrix f, o))
@@ -663,24 +666,80 @@ homology(SheafMap, SheafMap) := CoherentSheaf => opts -> (g, f) -> (
     sheaf(variety g, homology(m, n, opts)))
 
 -----------------------------------------------------------------------------
--- Prune
+-- Cohomology of sheaf maps
 -----------------------------------------------------------------------------
+
+-- A degree-zero basis column may contain signs or several terms. Recover the
+-- coefficients in the actual basis, including relations in the graded module.
+coordinatesInDegreeZeroBasis := (images, B) -> (
+    c := quotient(images, B, Strategy => "Reflexive");
+    if B*c != images then error "images do not lie in the specified degree-zero basis";
+    sub(c, coefficientRing ring B))
+
+-- Object cohomology uses the ordered degree-zero basis in the cached section module.
+projectiveGlobalSectionsMap = f -> (
+    (F, G) := (source f, target f);
+    X := variety f;
+    BF := basis(0, HH^0(F(>=0)));
+    BG := basis(0, HH^0(G(>=0)));
+    u := F.cache#(SaturationMap, 0);
+    v := G.cache#(SaturationMap, 0);
+    m := matrix f;
+    -- First express the source sections in the original presentation, then
+    -- transport their images to the target's section module. Those sections
+    -- extend to degree zero even if the given matrix needs a proper truncation.
+    b := if u === id_(source u) and source m === source u then v * m * BF
+    else (
+        toSource := inverse sheaf(X,u);
+        evaluated := lift(sheaf(X,v) * f * toSource * sheaf(X,BF));
+        if source matrix evaluated =!= source BF then error "could not lift the images of the global sections";
+        matrix evaluated);
+    coordinatesInDegreeZeroBasis(b, BG))
+
+-- For p > 0, H^p(F) is the dual of the degree-zero part of
+-- Ext^(n-p)(M, S(-n-1)) over the ambient polynomial ring S.
+projectiveHigherCohomologyMap = (p, f) -> (
+    phi := matrix f;
+    M := module source f;
+    push := h -> (
+        if instance(ring h, PolynomialRing) then return h;
+        D := flattenModule source h;
+        E := flattenModule target h;
+        map(E, D, lift(cover h, ring E), Degree => degree h));
+    g := push phi;
+    S := ring g;
+    n := dim S - 1;
+    w := S^{-n-1};
+    -- Keep the Ext presentations used for the two object bases.
+    action := h -> (
+        e := Ext^(n-p)(h, w, MinimalGenerators => false);
+        B := basis(0, target e);
+        v := e * basis(0, source e);
+        transpose coordinatesInDegreeZeroBasis(v, B));
+    a := action g;
+    if source phi === M then a else (
+        -- The inclusion of the representing source tail induces an isomorphism.
+        D := source phi;
+        key := (symbol projectiveHigherCohomologyMap, p);
+        if not M.cache#?key or M.cache#key#0 =!= M or M.cache#key#1 =!= D then (
+            i := push inducedMap(M, D);
+            t := action i;
+            if numrows t != numcols t then error "the source truncation changed the cohomology dimension";
+            M.cache#key = (M, D, inverse t));
+        a * M.cache#key#2))
 
 cohomology(ZZ,                    SheafMap) := Matrix => opts -> (p,    f) -> cohomology(p, variety f, f, opts)
 cohomology(ZZ, ProjectiveVariety, SheafMap) := Matrix => opts -> (p, X, f) -> (
-    -- TODO: need to base change to the base field
-    if p == 0 then part(0, matrix prune f) else (
-	-- pushforward F to a projective space first
-	g := flattenMorphism matrix f;
-	A := ring g;
-	-- TODO: both n and w need to be adjusted for the multigraded case
-	n := dim A-1;
-	w := A^{-n-1};
-	-- using Serre duality for coherent sheaves on schemes with mild
-	-- singularities, Cohen–Macaulay schemes, not just smooth schemes.
-	-- TODO: check that X is proper (or at least finite type)
-	transpose part(0, Ext^(n-p)(g, w)))
-    )
+    checkVariety(X, f);
+    R := ring X;
+    if not (isStandardGraded R and isField coefficientRing R)
+    then error "cohomology of a sheaf map requires a standard graded projective scheme over a field";
+    f.cache#(cohomology, p, f) ??= (
+        shifted := degree f =!= {0};
+        if shifted and f != 0 then error "expected a degree-zero sheaf map; twist the target to absorb the matrix degree";
+        U := HH^p(source f); V := HH^p(target f);
+        if shifted or rank U == 0 or rank V == 0 or matrix f == 0 then map(V, U, 0)
+        else map(V, U, if p == 0 then projectiveGlobalSectionsMap f else projectiveHigherCohomologyMap(p, f))))
 
 Ext(ZZ, CoherentSheaf, SheafMap) := Matrix => opts -> (m, F, f) -> (
     e := 0; -- this is a sum of twists bound
@@ -921,15 +980,23 @@ trans := (C,v) -> (
 	apply(w, i -> if Ci#?i then Ci#i else error "expected an index of a component of the direct sum"))
     else try C.cache.components_w then v else error "expected an index of a component of the direct sum")
 
+sheafComponentBlocks := (F, v) -> (
+    indices := toList trans(F, v);
+    summands := components F;
+    if #indices == 0 then return (sheaf(variety F, (ring variety F)^0), {});
+    starts := prepend(0, accumulate(plus, 0, apply(summands, numgens)));
+    blocks := apply(#summands, j -> starts#j .. (starts#(j+1)-1));
+    (directSum summands_indices, flatten apply(indices, j -> toList blocks#j)))
+
 CoherentSheaf _ Array := SheafMap => (F, v) -> (
-    v = trans(F,v);
-    G := directSum apply(toList v, j -> F.cache.components#j);
-    map(F, G, (cover module F)_v))
+    (G, cols) := sheafComponentBlocks(F, v);
+    M := module F;
+    map(F, G, map(M, module G, (cover M)_cols)))
 
 CoherentSheaf ^ Array := SheafMap => (F, v) -> (
-    v = trans(F,v);
-    G := directSum apply(toList v, j -> F.cache.components#j);
-    map(G, F, (cover module F)^v))
+    (G, rows) := sheafComponentBlocks(F, v);
+    M := module F;
+    map(G, F, map(module G, M, (cover M)^rows)))
 
 -----------------------------------------------------------------------------
 -- Common maps and complexes of sheaves

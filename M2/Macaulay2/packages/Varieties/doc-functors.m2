@@ -137,16 +137,13 @@ Node
     Text
       The command computes the $i$-th cohomology group of @TT "F"@
       as a vector space over the coefficient field of @TT "X"@.
-      For $i>0$ this is currently done via local duality. More precisely, the code takes advantage of
-      the isomorphism
-      $$H^i (X, \mathcal{F}) = ( H_{\mathfrak{m}}^i ( M) )_0,$$
-      where the notation $(-)_0$ denotes the degree $0$ part of a module, and $M$ is any module representing $\mathcal F$.
-      Combining this with the local duality isomorphism for the graded polynomial ring $S$ yields
-      $$H_{\mathfrak{m}}^i (M) \cong \operatorname{Ext}^{d-i}_S (M, S(-n-1)),$$
-      where we are viewing $X$ as being embedded into $\mathbb{P}^n$ via some affine morphism.
-      For $i=0$, things are not as simple since there is not a direct isomorphism between the global
-      sections of a sheaf and the degree 0 part of the $0$th local cohomology. Thus it is instead computed
-      as a limit of @TO2 {(Hom, Module, Module), "Hom"}@s.
+      For $i>0$, let $S=k[x_0,\ldots,x_n]$ be the homogeneous coordinate ring of the ambient projective space,
+      and regard a module $M$ representing the sheaf as an $S$-module. Then
+      $$H^i(X,\mathcal F) \cong H^{i+1}_{\mathfrak m}(M)_0
+        \cong \operatorname{Hom}_k(\operatorname{Ext}^{n-i}_S(M,S(-n-1))_0,k).$$
+      The subscript $0$ denotes the degree-zero part. For $i=0$ the code takes
+      this part of the module of twisted global sections computed via
+      @TO2 {(Hom, Module, Module), "Hom"}@.
     Text
       See @TO "BGG::cohomologyTable"@ and @TO "TateOnProducts::cohomologyHashTable"@ for
       alternative sheaf cohomology algorithms via the Bernstein-Gelfand-Gelfand correspondence.
@@ -229,6 +226,44 @@ Node
   Key
     (cohomology, ZZ, ProjectiveVariety, SheafMap)
     (cohomology, ZZ,                    SheafMap)
+  Headline
+    compute the linear map induced by a sheaf morphism on cohomology
+  Usage
+    HH^i f
+    cohomology(i,X,f)
+  Inputs
+    i:ZZ
+    X:ProjectiveVariety
+    f:SheafMap
+  Outputs
+    :Matrix -- from the cohomology of the source to the cohomology of the target
+  Description
+    Text
+      For a degree-zero morphism on a standard graded projective scheme over a field,
+      the matrix uses the bases of @TT "HH^i(source f)"@ and @TT "HH^i(target f)"@.
+      Changing the source cutoff of a representative gives the same matrix.
+      Pruning an endpoint can change its basis. The map induced by its pruning
+      comparison identifies the two bases.
+    Example
+      R=QQ[x,y,z]; X=Proj R; F=sheaf(X,R^{-4,-5});
+      f=map(F,F,id_(module F),6);
+      (rank HH^2 F, HH^2 f == id_(HH^2 F))
+    Text
+      In degree zero, the map acts on the global sections of the two sheaves.
+      In positive cohomological degree it is dual to the contravariant map on
+      degree-zero ambient Ext. A truncated source is identified with the named
+      source using the map induced by the inclusion of the truncation.
+    Text
+      For a morphism with twisted target, put the twist in the target and
+      construct a degree-zero matrix. To twist both endpoints of an existing
+      morphism by t, use @TT "f(t)"@.
+    Example
+      R=QQ[x,y]; X=Proj R; O=OO_X^1;
+      f=map(O(1),O,map(module O(1),module O,{{x}},Degree=>{0}));
+      (rank HH^0 f, rank HH^0(f(1)), rank HH^1(f(-4)))
+  SeeAlso
+    (cohomology, ZZ, CoherentSheaf)
+    (prune, SheafMap)
 
 -----------------------------------------------------------------------------
 -- hh
