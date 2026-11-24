@@ -739,6 +739,18 @@ sheafExt(ZZ, CoherentSheaf, CoherentSheaf) := CoherentSheaf => options Ext.argum
 -----------------------------------------------------------------------------
 
 protect TruncateDegree
+-- Smith's bound for the source truncation in graded module Ext.
+globalExtCutoff := (m, N, e) -> (
+    l := min(dim N, m);
+    P := resolution flattenModule N;
+    p := length P;
+    n := dim ring P - 1;
+    if p < n-l then -infinity
+    else e-m+1 + max apply(n-l..p, j -> (max degrees P_j)#0-j))
+
+-- This order is also used by sheafHomBasis to evaluate global Hom columns.
+globalHomSectionBasis = M -> M.cache#(symbol globalHomSectionBasis, M) ??= basis(0, M)
+
 -- TODO: implement Ext with DegreeLimit as an optimization
 Ext(ZZ, SheafOfRings,  SumOfTwists) :=
 Ext(ZZ, CoherentSheaf, SumOfTwists) := Module => opts -> (m,F,G') -> (
@@ -753,17 +765,8 @@ Ext(ZZ, CoherentSheaf, SumOfTwists) := Module => opts -> (m,F,G') -> (
      R := ring M;
     r := -infinity;
     E := if dim M === 0 or m < 0 then R^0 else (
-          l := min(dim N, m);
-	  P := resolution flattenModule N;
-	  p := length P;
-	  n := dim ring P - 1;
-	  -- global Ext is composition of sheaf Ext and cohomology
-	  -- so we compute it as a Grothendieck spectral sequence
-	  -- in this case, it degenerates
-	if p < n-l then Ext^m(M, N, opts) else (
-	       a := max apply(n-l..p,j -> (max degrees P_j)#0-j);
-	    r = a+e-m+1;
-	    Ext^m(truncate(r, M), N, opts)));
+        r = globalExtCutoff(m, N, e);
+        Ext^m(if r === -infinity then M else truncate(r, M), N, opts));
     -- When MinimalGenerators => false is given, we don't truncate
     -- or prune E because the majority of uses of this function are
     -- for computing Ext of sheaves, in which case only basis(0, E)
@@ -778,6 +781,24 @@ Ext(ZZ, SheafOfRings, SheafOfRings)  :=
 Ext(ZZ, SheafOfRings, CoherentSheaf) :=
 Ext(ZZ, CoherentSheaf, SheafOfRings)  :=
 Ext(ZZ, CoherentSheaf, CoherentSheaf) := Module => opts -> (n,F,G) -> (
+    if n === 0 and isStandardGraded ring variety F then (
+        assertSameVariety(F, G);
+        checkProjective variety F;
+        checkVariety(variety F, F);
+        Y := youngest((module F).cache.cache, (module G).cache.cache);
+        key := (Ext, 0, F, G, opts);
+        if Y#?key then return Y#key;
+        P := if instance(F, SheafOfRings) then F^1 else F;
+        Q := if instance(G, SheafOfRings) then G^1 else G;
+        B := globalHomSectionBasis module prune sheafHom(prune P, prune Q);
+        -- Keep Ext formation and the module truncation bound on a separate
+        -- space, with the same ordered coordinates and evaluation as Hom.
+        H0 := (coefficientRing ring B)^(numcols B);
+        H0.cache#(symbol globalHomSectionBasis) = B;
+        H0.cache.homomorphism = c -> (Hom(P, Q, opts)).cache.homomorphism(c);
+        H0.cache.formation = FunctionApplication { Ext, (0, F, G) };
+        H0.cache.TruncateDegree = if dim module F === 0 then -infinity else globalExtCutoff(0, module G, 0);
+        return Y#key = H0);
     E := Ext^n(F, G(>=0), opts ++ { MinimalGenerators => false });
     k := coefficientRing ring E;
     V := k^(rank source basis(0, E));

@@ -34,7 +34,7 @@ SheafMap = new Type of HashTable
 SheafMap.synonym = "morphism of sheaves"
 
 -- Temporarily moved here
-importFrom_Core { "isMorphism", "isAbelianCategory" }
+importFrom_Core { "isMorphism", "isAbelianCategory", "raw" }
 isMorphism SheafMap := isAbelianCategory CoherentSheaf := x -> true
 
 -- A cutoff below all generators leaves the original presentation intact.
@@ -625,7 +625,7 @@ sheafHomBasis = (P, Q) -> (
     A := sheafHom(P, Q);
     H := prune A;
     u := pruningComparison(A, H);
-    B := basis(0, module H);
+    B := globalHomSectionBasis module H;
     if A === H then return (M, B);
     if source matrix u === module A then (
         (C, rem) := quotientRemainder(B, matrix u);
@@ -834,7 +834,40 @@ cohomology(ZZ, ProjectiveVariety, SheafMap) := Matrix => opts -> (p, X, f) -> (
         if shifted or rank U == 0 or rank V == 0 or matrix f == 0 then map(V, U, 0)
         else map(V, U, if p == 0 then projectiveGlobalSectionsMap f else projectiveHigherCohomologyMap(p, f))))
 
+-- Global Hom coordinates are the degree-zero basis of the pruned internal
+-- Hom of the two pruned sheaves (see sheafHomBasis). Apply the induced
+-- map to all basis columns together, in precisely those presentations.
+globalExtZeroMap := (f, g, opts) -> (
+    assertSameVariety(f, g);
+    if not isStandardGraded ring variety f then error "global Ext^0 on maps requires a standard graded coordinate ring";
+    pre := instance(f, SheafMap); post := instance(g, SheafMap);
+    U := Ext^0(if pre then target f else f, if post then source g else g, opts);
+    V := Ext^0(if pre then source f else f, if post then target g else g, opts);
+    h := sheafHom(prune f, prune g);
+    if degree h =!= {0} and h != 0 then error "expected total map degree zero (twist the endpoints to absorb the matrix degree)";
+    if rank U == 0 or rank V == 0 or degree h =!= {0} or matrix h == 0 then return map(V, U, 0);
+    -- Equal-rank spaces can have different Ext formations and evaluators.
+    if fullSheafIdentity h then return map(V, U, raw id_U);
+    B := U.cache#(symbol globalHomSectionBasis);
+    C := V.cache#(symbol globalHomSectionBasis);
+    if module source h =!= target B or module target h =!= target C then h = prune h;
+    m := matrix h;
+    images := if source m === target B then m*B
+        else if h.degree <= 0 then m * inducedMap(source m, source B, B) else (
+        sections := lift(h * sheaf(variety h, B));
+        if source matrix sections =!= source B then error "could not lift the images of the global Hom basis";
+        matrix sections);
+    map(V, U, coordinatesInDegreeZeroBasis(images, C)))
+
+Ext(ZZ, SheafMap, CoherentSheaf) :=
+Ext(ZZ, SheafMap, SheafOfRings) :=
+Ext(ZZ, SheafMap, SheafMap) := Matrix => opts -> (m, f, g) -> (
+    if m =!= 0 then error "global Ext on a map in the first argument is implemented only in degree zero";
+    globalExtZeroMap(f, g, opts))
+Ext(ZZ, SheafOfRings, SheafMap) := Matrix => opts -> (m, O, g) -> (
+    if m === 0 then globalExtZeroMap(O, g, opts) else Ext^m(O^1, g, opts))
 Ext(ZZ, CoherentSheaf, SheafMap) := Matrix => opts -> (m, F, f) -> (
+    if m === 0 then return globalExtZeroMap(F, f, opts);
     e := 0; -- this is a sum of twists bound
     if not instance(variety F, ProjectiveVariety)
     then error "expected sheaves on a projective variety";
@@ -990,9 +1023,13 @@ yonedaSheafExtension Matrix := Complex => f -> (
 
 prune SheafMap := minimalPresentation SheafMap := SheafMap => opts -> f -> (
     key := symbol minimalPresentation => opts;
-    if f.cache#?key then return f.cache#key;
+    if f.cache#?(key, f) then return f.cache#(key, f);
     (F, G) := (source f, target f);
+    m := preferredSheafMatrix f;
+    if m =!= matrix f then return f.cache#(key, f) = prune(map(G, F, m), opts);
     (P, Q) := (prune(F, opts), prune(G, opts));
+    if P === F and Q === G and source m === module F and f.degree === sheafMapMinDegree module F
+    then return f.cache#(key, f) = f;
     u := pruningComparison(F, P, opts);
     v := pruningComparison(G, Q, opts);
     g := v * f;
@@ -1004,8 +1041,8 @@ prune SheafMap := minimalPresentation SheafMap := SheafMap => opts -> f -> (
         else (
         e := extendSheafMapMatrix(b, a);
         if e =!= null then map(Q, P, e) else minimalSheafMapLift(g * inverse u));
-    f.cache#key = h;
-    h.cache#key = h;
+    f.cache#(key, f) = h;
+    h.cache#(key, h) = h;
     h)
 
 -----------------------------------------------------------------------------

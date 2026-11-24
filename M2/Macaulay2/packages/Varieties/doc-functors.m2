@@ -559,6 +559,9 @@ Node
       $$0 \to \mathcal{G} \to \mathcal{C}_i \to \mathcal{C}_{i-1} \to \cdots \to \mathcal{C}_1 \to \mathcal{F} \to 0.$$
       These representatives can be accessed using the --put in yonedaSheafExt command
     Text
+      In degree zero, @TT "Ext^0(F,G)"@ uses the ordered basis of @TT "Hom(F,G)"@.
+      Applying @TO homomorphism@ to a basis column recovers the corresponding sheaf map.
+    Text
       Of course, in Macaulay2 these vector spaces are not computed using injective resolutions of sheaves.
       Instead, a result of Greg Smith is used that shows that if $\mathca{F}$ and $\mathcal{G}$ are sheaves
       represented by modules $M$ and $N$, respectively, then there exists an integer $d$ (depending on $M$, $N$, and $i$)
@@ -603,13 +606,14 @@ Node
 Node
   Key
     (Ext, ZZ, CoherentSheaf, SheafMap)
+    (Ext, ZZ, SheafOfRings, SheafMap)
   Headline
     maps on global Ext induced by a sheaf map
   Usage
     Ext^i(F, g)
   Inputs
     i:ZZ
-    F:{CoherentSheaf}
+    F:{CoherentSheaf,SheafOfRings}
     g:{SheafMap}
   Outputs
     :Matrix
@@ -621,8 +625,10 @@ Node
       In particular, this implies that for any morphism of sheaves $g : \mathcal{G} \to \mathcal{G}'$ there is an induced map
       $$\operatorname{Ext}^i_X (\mathcal F , g) : \operatorname{Ext}^i_X (\mathcal F , \mathcal G) \to \operatorname{Ext}^i_X (\mathcal F , \mathcal{G}').$$
     Text
-      In Macaulay2, these vector spaces are not computed using injective resolutions of sheaves.
-      Instead, a result of Greg Smith is used that shows that if $\mathca{F}$ and $\mathcal{G}$ are sheaves
+      In degree zero the map is postcomposition. In the ordered global Hom bases
+      the image of the column representing $u$ has coordinates @TT "homomorphism'(g*u)"@.
+    Text
+      In positive degrees, a result of Greg Smith is used that shows that if $\mathcal{F}$ and $\mathcal{G}$ are sheaves
       represented by modules $M$ and $N$, respectively, then there exists an integer $d$ (depending on $M$, $N$, and $i$)
       such that
       $$\operatorname{Ext}^i_X (\mathcal F, \mathcal G) = \operatorname{Ext}^i_S (M_{\geq d} , N)_0,$$
@@ -639,6 +645,7 @@ Node
       In particular, if $\mathcal{F} = \mathcal{O}_X$ then the map being computed is just the induced map
       on cohomology
       $$H^i (g) : H^i (\mathcal{G}) \to H^i (\mathcal{G}').$$
+      In degree zero the global Hom and cohomology routines can express this map in different bases.
     Text
       Both @TT "F"@ and @TT "G"@ must be coherent sheaves on the same projective variety or scheme $X$.
     Text
@@ -668,6 +675,42 @@ Node
     Hom
     HH
     sheafExt
+
+Node
+  Key
+    (Ext, ZZ, SheafMap, CoherentSheaf)
+    (Ext, ZZ, SheafMap, SheafOfRings)
+    (Ext, ZZ, SheafMap, SheafMap)
+  Headline
+    precomposition and postcomposition on global Hom
+  Usage
+    Ext^0(f, g)
+  Inputs
+    i:ZZ
+      the cohomological degree, zero
+    f:SheafMap
+      from $A'$ to $A$
+    g:{CoherentSheaf,SheafOfRings,SheafMap}
+      a sheaf $B$ or a map from $B$ to $B'$
+  Outputs
+    :Matrix
+      in the ordered global Hom bases of the source and target Ext groups
+  Description
+    Text
+      @TT "Ext^0(f,B)"@ sends $u$ to $u\circ f$. Using two maps gives
+      $\operatorname{Hom}_X(A,B)\to\operatorname{Hom}_X(A',B')$
+      by $u\mapsto g\circ u\circ f$. The total degree of the two homogeneous
+      maps must be zero for a nonzero action on these spaces.
+    Example
+      S = QQ[x,y]; X = Proj S; A = OO_X^2; M = module A;
+      f = sheaf(X, map(M,M,{{1,1},{0,1}}));
+      g = sheaf(X, map(M,M,{{1,0},{2,1}}));
+      E = Ext^0(A,A); h = Ext^0(f,g);
+      h_{0} == homomorphism'(g * homomorphism(E_{0}) * f)
+  SeeAlso
+    (Ext, ZZ, CoherentSheaf, SheafMap)
+    (Hom, CoherentSheaf, CoherentSheaf)
+    (sheafHom, SheafMap, SheafMap)
 
 -- Node
 --   Key

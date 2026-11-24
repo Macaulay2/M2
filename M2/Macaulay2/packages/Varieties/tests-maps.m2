@@ -875,3 +875,78 @@ TEST /// -- a tail comparison over the integers and a noninvertible vertical map
     assert(sheaf(X,homomorphism b)==y^e*f)
     assert(try (inverse (2*id_P); false) else true)
 ///
+
+TEST /// -- global Ext zero preserves the cutoff identity and both composition orders
+    S=QQ[x,y,z]; X=Proj S; O=OO_X^1; A=OO_X^2; M=module A
+    scan({0,1,2},d->assert(Ext^0(O,sheaf(X,id_(module O),d))==id_(QQ^1)))
+    m=map(M,M,{{1,1},{0,1}}); n=map(M,M,{{1,0},{2,1}})
+    onTail=(a,d)->(D:=truncate(d,M,MinimalGenerators=>false); map(A,A,a*inducedMap(M,D),d))
+    f=onTail(m,1); g=onTail(n,2); E=Ext^0(A,A); H=Hom(A,A)
+    pre=Ext^0(f,A); post=Ext^0(A,g); both=Ext^0(f,g)
+    scan(4,j->(u:=homomorphism H_{j};
+        assert(homomorphism E_{j}==u and pre_{j}==homomorphism'(u*f));
+        assert(post_{j}==homomorphism'(g*u) and both_{j}==homomorphism'(g*u*f));
+        assert(homomorphism both_{j}==g*u*f)))
+    assert(m*n!=n*m and both==post*pre and both==Ext^0(prune f,prune g))
+    assert(Ext^0(f*g,A)==Ext^0(g,A)*pre and Ext^0(A,f*g)==Ext^0(A,f)*post)
+    assert(Ext^0(g,A)*pre!=pre*Ext^0(g,A))
+    -- Distinct maps may share auxiliary storage, including a pruning cache.
+    k=new SheafMap from (pairs g / (p->if p#0===symbol map then symbol map=>-matrix g else p))
+    assert(k.cache===g.cache and Ext^0(A,k)==-post)
+///
+
+TEST /// -- global Ext zero on nonextendible point maps and rectangular evaluation
+    S=QQ[x,y]; X=Proj S; O=OO_X^1; P=sheaf(X,comodule ideal x); Q=P(-1); T=P(-2)
+    divide=(F,G,d)->(D:=truncate(d,module F,MinimalGenerators=>false);
+        j:=inducedMap(module F,D); den:=map(module F,module G,{{y}},Degree=>{0});
+        map(G,F,j//den,d))
+    action=(f,g)->(
+        A:=target f; B:=source g; C:=source f; D:=target g;
+        a:=Ext^0(f,g); u:=homomorphism (Hom(A,B))_{0};
+        assert(last formation source a===(0,A,B) and last formation target a===(0,C,D));
+        assert(homomorphism (source a)_{0}==u and a_{0}==homomorphism'(g*u*f));
+        assert(rank a==1 and homomorphism a_{0}==g*u*f); a)
+    f=divide(P,Q,1); g=divide(Q,T,2); a=action(f,g)
+    assert(a==action(divide(P,Q,2),divide(Q,T,3)) and a==action(prune f,prune g))
+    b=Ext^0(OO_X,g,MinimalGenerators=>false); E=Hom(OO_X,Q,MinimalGenerators=>false)
+    assert(b_{0}==homomorphism'(g*homomorphism E_{0}) and last formation source b===(0,OO_X,Q))
+    assert(last formation target Ext^0(f,OO_X)===(0,P,OO_X))
+    L=O(2); h=homomorphism (Hom(L,P))_{0}; b=Ext^0(O,h)
+    assert(numcols basis(0,Hom(module L,module P))==0 and b==matrix(QQ,{{0,0,1}}))
+    assert(b==Ext^0(O,map(P,L,h,Degree=>2)))
+///
+
+TEST /// -- global Ext zero distinguishes Hom coordinates from cohomology coordinates
+    debug Core
+    debug Varieties
+    S=QQ[x,y]; X=Proj S; O=OO_X^1; F=sheaf(X,truncate(2,S^1)); g=inducedMap(O,F)
+    addHook((minimalPresentation,CoherentSheaf),Strategy=>symbol ExtNegativeCoordinates,
+        (opts,T)->if T===F then (O.cache.pruningMap= -g; O))
+    h=Ext^0(O,g); E=Ext^0(O,F)
+    assert(h==-id_(QQ^1) and Ext^0(g,O)==h and Ext^0(g,g)==id_(QQ^1))
+    assert(HH^0 g==id_(QQ^1) and h_{0}==homomorphism'(g*homomorphism E_{0}))
+    assert(E.cache.TruncateDegree==(Ext^0(O,F(>=0),MinimalGenerators=>false)).cache.TruncateDegree)
+///
+
+TEST /// -- global Ext zero respects shifts, empty groups, and the base variety
+    S=(ZZ/7)[x,y,z]; R=S/ideal(x*y); X=Proj R; O=OO_X^1; Z=OO_X^0
+    P=sheaf(X,comodule ideal(R_0,R_1)); u=R_2*id_P; v=inverse u
+    assert(degree u=={1} and degree v=={-1} and Ext^0(u,v)==id_(Ext^0(P,P)))
+    assert(try (Ext^0(u,P);false) else true)
+    assert(try (Ext^0(P,u);false) else true)
+    zeroMap=sheaf(X,map(module P,module P,0,Degree=>{2}))
+    assert(Ext^0(P,zeroMap)==0)
+    a=Ext^0(O,map(Z,O,0)); b=Ext^0(O,map(O,Z,0))
+    assert((numrows a,numcols a)==(0,1) and (numrows b,numcols b)==(1,0))
+    assert(last formation source b===(0,O,Z) and last formation target b===(0,O,O))
+    assert(try (Ext^0(OO_(Proj S)^1,id_O);false) else true)
+///
+
+TEST /// -- global Ext zero in the fifteen-dimensional Hom example
+    S=QQ[a..d]; X=Proj S; F=sheaf(X,module ideal(a,b^3*c,b^4)); G=OO_X^1/F
+    H=Hom(F,G); E=Ext^0(F,G); c=H_{3}+7*H_{12}; g=homomorphism c
+    h=Ext^0(F,g); i=homomorphism' id_F
+    assert(rank E==15 and h*i==c and homomorphism(h*i)==g)
+    assert(Ext^0(F,map(G,F,g,Degree=>4))==h)
+    assert(Ext^0(F,2*id_G)==2*id_E)
+///
