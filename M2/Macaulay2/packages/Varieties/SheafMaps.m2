@@ -837,12 +837,7 @@ cohomology(ZZ, ProjectiveVariety, SheafMap) := Matrix => opts -> (p, X, f) -> (
 -- Global Hom coordinates are the degree-zero basis of the pruned internal
 -- Hom of the two pruned sheaves (see sheafHomBasis). Apply the induced
 -- map to all basis columns together, in precisely those presentations.
-globalExtZeroMap := (f, g, opts) -> (
-    assertSameVariety(f, g);
-    if not isStandardGraded ring variety f then error "global Ext^0 on maps requires a standard graded coordinate ring";
-    pre := instance(f, SheafMap); post := instance(g, SheafMap);
-    U := Ext^0(if pre then target f else f, if post then source g else g, opts);
-    V := Ext^0(if pre then source f else f, if post then target g else g, opts);
+globalExtZeroMap := (f, g, U, V) -> (
     h := sheafHom(prune f, prune g);
     if degree h =!= {0} and h != 0 then error "expected total map degree zero (twist the endpoints to absorb the matrix degree)";
     if rank U == 0 or rank V == 0 or degree h =!= {0} or matrix h == 0 then return map(V, U, 0);
@@ -859,43 +854,79 @@ globalExtZeroMap := (f, g, opts) -> (
         matrix sections);
     map(V, U, coordinatesInDegreeZeroBasis(images, C)))
 
+-- Restrict the named basis along a change of Smith cutoff in the first
+-- variable. These are degree-zero columns of the graded module Ext.
+workingExtBasis := (i, V, D, N, T) -> (
+    (M, B) := V.cache.globalExtBasis;
+    if D === M and T === N then return B;
+    -- Endomorphisms can need two comparisons on the same group. Retain
+    -- the last ordinary restriction and the last lift through a target tail.
+    key := (symbol workingExtBasis, T === N);
+    if V.cache#?key then (
+        old := V.cache#key;
+        if old#0 === D and old#1 === T then return old#2);
+    images := if D === M then B else Ext^i(inducedMap(M, D), N, MinimalGenerators => false) * B;
+    if T =!= N then (
+        inc := Ext^i(D, inducedMap(N, T), MinimalGenerators => false);
+        C := basis(0, source inc);
+        images = C * coordinatesInDegreeZeroBasis(images, inc*C));
+    V.cache#key = (D, T, images);
+    images)
+
+-- Chain lifts can be reused when only the other arrow changes. Keep one
+-- graded action per variance on the original representative.
+gradedExtAction := (i, representative, a, b) -> (
+    key := (symbol gradedExtAction, instance(a, Matrix));
+    context := (i, a, b);
+    if representative.cache#?key then (
+        old := representative.cache#key;
+        if first old === context then return last old);
+    h := Ext^i(a, b, MinimalGenerators => false);
+    representative.cache#key = (context, h);
+    h)
+
 Ext(ZZ, SheafMap, CoherentSheaf) :=
 Ext(ZZ, SheafMap, SheafOfRings) :=
-Ext(ZZ, SheafMap, SheafMap) := Matrix => opts -> (m, f, g) -> (
-    if m =!= 0 then error "global Ext on a map in the first argument is implemented only in degree zero";
-    globalExtZeroMap(f, g, opts))
-Ext(ZZ, SheafOfRings, SheafMap) := Matrix => opts -> (m, O, g) -> (
-    if m === 0 then globalExtZeroMap(O, g, opts) else Ext^m(O^1, g, opts))
-Ext(ZZ, CoherentSheaf, SheafMap) := Matrix => opts -> (m, F, f) -> (
-    if m === 0 then return globalExtZeroMap(F, f, opts);
-    e := 0; -- this is a sum of twists bound
-    if not instance(variety F, ProjectiveVariety)
-    then error "expected sheaves on a projective variety";
-    M := module F;
-    N1 := module source f;
-    N2 := module target f;
-    R := ring M;
-    if not isAffineRing R
-    then error "expected sheaves on a variety over a field";
-    l := max(
-	l1 := min(dim N1, m),
-	l2 := min(dim N2, m));
-    -- TODO: confirm that these length limits are correct
-    S := ring presentation R;
-    P1 := resolution(flattenModule N1, LengthLimit => dim S);
-    P2 := resolution(flattenModule N2, LengthLimit => dim S);
-    p := max(
-	p1 := length P1,
-	p2 := length P2);
-    n := dim ring P1 - 1;
-    -- in the first case the spectral sequence degenerates
-    if p >= n-l then (
-	-- the "regularity" between n-l and p indices
-	a1 := max apply(n - l1 .. p1, j -> (max degrees P1_j)#0 - j);
-	a2 := max apply(n - l2 .. p2, j -> (max degrees P2_j)#0 - j);
-	r := max(a1, a2) - e - m + 1;
-	M = truncate(r, M));
-    part(0, Ext^m(M, matrix f, opts)))
+Ext(ZZ, SheafMap, SheafMap) :=
+Ext(ZZ, SheafOfRings, SheafMap) :=
+Ext(ZZ, CoherentSheaf, SheafMap) := Matrix => opts -> (i, f, g) -> (
+    assertSameVariety(f, g);
+    if not isStandardGraded ring variety f then error "global Ext on maps requires a standard graded coordinate ring";
+    pre := instance(f, SheafMap); post := instance(g, SheafMap);
+    A := if pre then target f else f; A' := if pre then source f else f;
+    B := if post then source g else g; B' := if post then target g else g;
+    U := Ext^i(A, B, opts); V := Ext^i(A', B', opts);
+    if i === 0 then return globalExtZeroMap(f, g, U, V);
+    if i < 0 then return map(V, U, 0);
+    m := if pre then preferredSheafMatrix f else id_(module A);
+    n := if post then preferredSheafMatrix g else id_(module B);
+    if degree m + degree n =!= {0} then (
+        if zeroSheafMatrix m or zeroSheafMatrix n then return map(V, U, 0);
+        error "expected total map degree zero (twist the endpoints to absorb the matrix degree)");
+    if rank U == 0 or rank V == 0 or m == 0 or n == 0 then return map(V, U, 0);
+    fixedSource := source m === module A' and m === id_(module A);
+    postIdentity := n === id_(source n);
+    if fixedSource and source n === module B and postIdentity then return map(V, U, raw id_U);
+
+    -- For s >= the cutoff of g, a minimal resolution of A_{>=s} has
+    -- generator degrees >= s throughout. Replacing B by the source tail
+    -- of n induces an isomorphism on the degree-zero Hom cochain spaces.
+    s := U.cache.TruncateDegree;
+    if source n =!= module B then s = max(s, g.degree);
+    if fixedSource then s = max(s, V.cache.TruncateDegree);
+    t := max(V.cache.TruncateDegree, s - first degree m);
+    if source m =!= module A' then t = max(t, f.degree);
+    D := if s === U.cache.TruncateDegree then first U.cache.globalExtBasis else globalExtSourceAt(s, module A);
+    D' := if fixedSource then D else if t === V.cache.TruncateDegree then first V.cache.globalExtBasis else globalExtSourceAt(t, module A');
+    images := workingExtBasis(i, U, D, module B, source n);
+    -- Compose on graded Ext before extracting coordinates. The two
+    -- internal degrees may cancel, even when neither is zero.
+    if not fixedSource then (
+        a := if target m === D and source m === D' then m else inducedMap(D, D', m, Degree => degree m);
+        images = gradedExtAction(i, m, a, source n) * images);
+    if not postIdentity then images = gradedExtAction(i, n, D', n) * images;
+    columns := workingExtBasis(i, V, D', module B', module B');
+    map(V, U, raw coordinatesInDegreeZeroBasis(images, columns)))
 
 -*
 -- internal method for modules only

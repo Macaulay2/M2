@@ -950,3 +950,84 @@ TEST /// -- global Ext zero in the fifteen-dimensional Hom example
     assert(Ext^0(F,map(G,F,g,Degree=>4))==h)
     assert(Ext^0(F,2*id_G)==2*id_E)
 ///
+
+TEST /// -- higher global Ext uses the named groups for an identity on a proper tail
+    scan({QQ[x,y],QQ[u,v,w]},S->(
+        i:=numgens S-1; X:=Proj S; O:=OO_X^1; L:=O(-i-1); M:=module L;
+        D:=truncate(i+2,M,MinimalGenerators=>false); g:=map(L,L,inducedMap(M,D),i+2);
+        h:=Ext^i(OO_X,g); V:=Ext^i(OO_X,L);
+        assert(rank V==1 and h==id_V and h==HH^i g);
+        assert(last formation source h===(i,OO_X,L) and last formation target h===(i,OO_X,L));
+        assert(Ext^i(OO_X,prune g)==id_V);
+        assert(Ext^(i+2)(id_O,OO_X)==0 and Ext^(-1)(g,g)==0)))
+    S=QQ[x,y,z]; X=Proj S; O=OO_X^1; K=sheaf(X,comodule ideal x)
+    -- The extra generator is killed by a unit relation.
+    L=sheaf(X,coker matrix{{1_S,0},{0,x}})
+    j=sheaf(X,map(module L,module K,{{1},{1}})); q=sheaf(X,map(module K,module L,{{0,1}}))
+    a=Ext^1(q,O); b=Ext^1(j,O); assert(rank a==2 and a*b==id_(target a) and b*a==id_(target b))
+    assert(try (Ext^1(id_K,OO_(Proj(QQ[s,t])));false) else true)
+///
+
+TEST /// -- six degree-two global Ext functionals from the Serre duality pairing
+    S=QQ[x,y,z]; X=Proj S; O=OO_X^1; A=O(2); D=O(1); B=O(-3); E=O(-2)
+    mul=(F,G,v)->map(G,F,map(module G,module F,{{v}},Degree=>{0}))
+    fs=apply({x,y,z},v->mul(D,A,v)); gs=apply({x,y,z},v->mul(B,E,v))
+    assert(rank Ext^2(A,B)==6 and rank Ext^2(D,E)==1)
+    rows=flatten apply(3,j->apply(toList(j..2),k->(
+        f:=fs#j; g:=gs#k; h:=Ext^2(f,g);
+        assert(h==Ext^2(D,g)*Ext^2(f,B) and h==Ext^2(f,E)*Ext^2(A,g));
+        assert(h==Ext^2(fs#k,gs#j)); h)))
+    -- The dual maps send 1 to the six quadratic monomials.
+    assert(rank fold((a,b)->a||b,rows)==6)
+///
+
+TEST /// -- periodic global Ext on a double point acts on every matrix unit
+    S=QQ[x,t]; R=S/ideal(x^2); X=Proj R; K=sheaf(X,comodule ideal R_0)
+    E=directSum(K,K); M=module E; P=matrix(QQ,{{1,1},{0,1}}); Q=matrix(QQ,{{1,0},{2,1}})
+    f=sheaf(X,map(M,M,sub(P,R))); g=sheaf(X,map(M,M,sub(Q,R))); F=QQ^2
+    scan({1,2,5},i->(
+        h:=Ext^i(f,g); assert(rank Ext^i(K,K)==1 and rank Ext^i(E,E)==4);
+        C:=fold((a,b)->a|b,apply(4,j->Ext^i(E^[j%2],E_[j//2])));
+        assert(rank C==4);
+        scan(4,j->(u:=F_{j//2}*F^{j%2}; w:=transpose matrix{flatten entries(Q*u*P)};
+            assert(h*C_{j}==C*w)));
+        assert(Ext^i(f*g,E)==Ext^i(g,E)*Ext^i(f,E) and Ext^i(E,f*g)==Ext^i(E,f)*Ext^i(E,g));
+        d:=Ext^i(E,E_[0]*E^[1]); assert(rank d==2 and d*d==0)))
+///
+
+TEST /// -- higher global Ext on nonextendible tails and opposite internal degrees
+    debug Varieties
+    k=GF 4; S=k[x,t]; R=S/ideal(x^2); X=Proj R; K=sheaf(X,comodule ideal R_0); L=K(-1); N=K(-2)
+    divide=(F,G,d)->(D:=truncate(d,module F,MinimalGenerators=>false);
+        j:=inducedMap(module F,D); den:=map(module F,module G,{{R_1}},Degree=>{0});
+        map(G,F,j//den,d))
+    f=divide(K,L,1); g=divide(L,N,2); u=R_1*id_K; v=inverse u
+    assert(numcols basis(0,Hom(module K,module L))==0)
+    compare=F->pruningComparison(F,prune F)
+    scan({1,4,6},i->(
+        h:=Ext^i(f,g); assert(rank h==1 and h==Ext^i(divide(K,L,2),divide(L,N,3)));
+        a:=Ext^i(inverse compare K,compare N); b:=Ext^i(inverse compare L,compare L);
+        assert(a*h==Ext^i(prune f,prune g)*b);
+        assert(last formation source h===(i,L,L) and last formation target h===(i,K,N));
+        assert(Ext^i(f,g,MinimalGenerators=>false)==h);
+        assert(Ext^i(u,v)==id_(Ext^i(K,K)) and Ext^i(v,u)==Ext^i(u,v));
+        c:=promote(k_0,R); assert(Ext^i(c*u,c*v)==matrix(k,{{k_0^2}}))))
+    assert(try (Ext^2(u,K);false) else true)
+    O=OO_X^1; a=Ext^1(K,map(O,K,0)); b=Ext^1(K,map(K,O,0))
+    assert((numrows a,numcols a)==(0,1) and (numrows b,numcols b)==(1,0))
+///
+
+TEST /// -- higher global Ext distinguishes nonzero maps on a nodal conic
+    S=(ZZ/7)[x,y,z]; R=S/ideal(x*y); X=Proj R; A=sheaf(X,comodule ideal R_0); B=sheaf(X,comodule ideal R_1)
+    mul=(F,G,v)->map(G,F,map(module G,module F,{{v}},Degree=>{0}))
+    onTail=(f,d)->(M:=module source f; T:=truncate(d,M,MinimalGenerators=>false);
+        map(target f,source f,matrix f*inducedMap(M,T),d))
+    -- The alternating x,y resolution gives even self-Ext and odd Ext to B.
+    assert(rank Ext^4(A,A)==1 and rank Ext^5(A,A)==0 and rank Ext^5(A,B)==1)
+    scan({R_2,R_1},v->(
+        f:=mul(A(-1),A,v); g:=mul(A,A(1),v);
+        pre:=Ext^4(onTail(f,2),A); post:=Ext^4(A,onTail(g,2));
+        both:=Ext^4(onTail(f,2),onTail(g,3)); expected:=if v===R_2 then 1 else 0;
+        assert(f!=0 and g!=0 and rank pre==expected and rank post==expected and rank both==expected);
+        assert(pre==Ext^4(f,A) and post==Ext^4(A,g) and both==Ext^4(f,g))))
+///

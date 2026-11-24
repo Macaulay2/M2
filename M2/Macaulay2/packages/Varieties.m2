@@ -745,8 +745,22 @@ globalExtCutoff := (m, N, e) -> (
     P := resolution flattenModule N;
     p := length P;
     n := dim ring P - 1;
-    if p < n-l then -infinity
-    else e-m+1 + max apply(n-l..p, j -> (max degrees P_j)#0-j))
+    lo := max(0, n-l);
+    if p < lo then -infinity
+    else e-m+1 + max apply(lo..p, j -> (max degrees P_j)#0-j))
+
+-- Keep the presentation used by the object calculation, including its
+-- choice of generators. Consecutive maps often use the same cutoff.
+globalExtSourceAt = (r, M) -> (
+    if r === -infinity then return M;
+    key := symbol globalExtSourceAt;
+    if M.cache#?key then (
+        old := M.cache#key;
+        if old#0 === M and old#1 === r then return old#2);
+    D := truncate(r, M);
+    M.cache#key = (M, r, D);
+    D)
+protect globalExtBasis
 
 -- This order is also used by sheafHomBasis to evaluate global Hom columns.
 globalHomSectionBasis = M -> M.cache#(symbol globalHomSectionBasis, M) ??= basis(0, M)
@@ -766,7 +780,7 @@ Ext(ZZ, CoherentSheaf, SumOfTwists) := Module => opts -> (m,F,G') -> (
     r := -infinity;
     E := if dim M === 0 or m < 0 then R^0 else (
         r = globalExtCutoff(m, N, e);
-        Ext^m(if r === -infinity then M else truncate(r, M), N, opts));
+        Ext^m(globalExtSourceAt(r, M), N, opts));
     -- When MinimalGenerators => false is given, we don't truncate
     -- or prune E because the majority of uses of this function are
     -- for computing Ext of sheaves, in which case only basis(0, E)
@@ -781,13 +795,13 @@ Ext(ZZ, SheafOfRings, SheafOfRings)  :=
 Ext(ZZ, SheafOfRings, CoherentSheaf) :=
 Ext(ZZ, CoherentSheaf, SheafOfRings)  :=
 Ext(ZZ, CoherentSheaf, CoherentSheaf) := Module => opts -> (n,F,G) -> (
+    Y := youngest((module F).cache.cache, (module G).cache.cache);
+    key := (Ext, n, F, G, opts);
+    if Y#?key then return Y#key;
     if n === 0 and isStandardGraded ring variety F then (
         assertSameVariety(F, G);
         checkProjective variety F;
         checkVariety(variety F, F);
-        Y := youngest((module F).cache.cache, (module G).cache.cache);
-        key := (Ext, 0, F, G, opts);
-        if Y#?key then return Y#key;
         P := if instance(F, SheafOfRings) then F^1 else F;
         Q := if instance(G, SheafOfRings) then G^1 else G;
         B := globalHomSectionBasis module prune sheafHom(prune P, prune Q);
@@ -801,10 +815,12 @@ Ext(ZZ, CoherentSheaf, CoherentSheaf) := Module => opts -> (n,F,G) -> (
         return Y#key = H0);
     E := Ext^n(F, G(>=0), opts ++ { MinimalGenerators => false });
     k := coefficientRing ring E;
-    V := k^(rank source basis(0, E));
+    Bn := basis(0, E);
+    V := k^(numcols Bn);
     V.cache.formation = FunctionApplication { Ext, (n, F, G) };
     V.cache.TruncateDegree = E.cache.TruncateDegree;
-    V)
+    V.cache.globalExtBasis = (globalExtSourceAt(E.cache.TruncateDegree, module F), Bn);
+    Y#key = V)
 
 -----------------------------------------------------------------------------
 -- hh: Hodge decomposition

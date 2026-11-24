@@ -562,15 +562,12 @@ Node
       In degree zero, @TT "Ext^0(F,G)"@ uses the ordered basis of @TT "Hom(F,G)"@.
       Applying @TO homomorphism@ to a basis column recovers the corresponding sheaf map.
     Text
-      Of course, in Macaulay2 these vector spaces are not computed using injective resolutions of sheaves.
-      Instead, a result of Greg Smith is used that shows that if $\mathca{F}$ and $\mathcal{G}$ are sheaves
-      represented by modules $M$ and $N$, respectively, then there exists an integer $d$ (depending on $M$, $N$, and $i$)
-      such that
-      $$\operatorname{Ext}^i_X (\mathcal F, \mathcal G) = \operatorname{Ext}^i_S (M_{\geq d} , N)_0,$$
-      where in the above $S$ is some polynomial ring over a field, $M_{\geq d}$ denotes truncation,
-      and $(-)_0$ denotes the degree $0$ part of a graded module. Moreover, the modules $M$ and $N$ are being
-      viewed as modules over the polynomial ring $S$ via restriction of scalars along the canonical
-      surjection $S \to R$, where $X = \operatorname{Proj} (R)$. 
+      Let $R$ be the standard graded coordinate ring of $X$, and write
+      $F=\widetilde M$ and $G=\widetilde N$. For sufficiently large $d$,
+      Smith's theorem identifies
+      $$\operatorname{Ext}^i_X(F,G) \cong \operatorname{Ext}^i_R(M_{\ge d},N)_0.$$
+      A resolution of $N$ over the ambient polynomial ring gives a bound for $d$.
+      The module Ext on the right is computed over $R$.
     Text
       If @TT "F"@ or @TT "G"@ is a @syn SheafOfRings@, it is regarded as a sheaf of modules in the evident way.
     Text
@@ -628,41 +625,21 @@ Node
       In degree zero the map is postcomposition. In the ordered global Hom bases
       the image of the column representing $u$ has coordinates @TT "homomorphism'(g*u)"@.
     Text
-      In positive degrees, a result of Greg Smith is used that shows that if $\mathcal{F}$ and $\mathcal{G}$ are sheaves
-      represented by modules $M$ and $N$, respectively, then there exists an integer $d$ (depending on $M$, $N$, and $i$)
-      such that
-      $$\operatorname{Ext}^i_X (\mathcal F, \mathcal G) = \operatorname{Ext}^i_S (M_{\geq d} , N)_0,$$
-      where in the above $S$ is some polynomial ring over a field, $M_{\geq d}$ denotes truncation,
-      and $(-)_0$ denotes the degree $0$ part of a graded module. Moreover, the modules $M$ and $N$ are being
-      viewed as modules over the polynomial ring $S$ via restriction of scalars along the canonical
-      surjection $S \to R$, where $X = \operatorname{Proj} (R)$. In particular, if $\mathcal{G}'$ is represented by some module $N'$,
-      then after taking $d$ to be the maximum of the integers required to satisfy the assumptions of G. Smith's
-      result, the induced map on global Ext may be computed as
-      $$\operatorname{Ext}^i_X (\mathcal F , g) = \operatorname{Ext}_S^i (M_{\geq d} , \widehat{g} )_0,$$
-      where $\widetilde{g}$ is some map of modules whose associated sheaf is equal to $g$. 
+      In positive degrees the method uses graded Ext over the homogeneous
+      coordinate ring. If $g$ is represented on a truncation, the method
+      restricts the first module far enough to use that representative.
+      It expresses the answer in the bases of the two named global Ext groups.
     Text
       If @TT "F"@ or @TT "G"@ is a @syn SheafOfRings@, it is regarded as a free $\mathcal{O}_X$-module of rank $1$.
       In particular, if $\mathcal{F} = \mathcal{O}_X$ then the map being computed is just the induced map
       on cohomology
       $$H^i (g) : H^i (\mathcal{G}) \to H^i (\mathcal{G}').$$
-      In degree zero the global Hom and cohomology routines can express this map in different bases.
-    Text
-      Both @TT "F"@ and @TT "G"@ must be coherent sheaves on the same projective variety or scheme $X$.
-    Text
-      As an example, we compute $\mathrm{Hom}_X(\mathcal I_X,\mathcal O_X)$ and $\mathrm{Ext}^1_X(\mathcal I_X,\mathcal O_X)$,
-      for the rational quartic curve in $\PP^3$.
+      Global Ext and cohomology can express this map in different bases.
     Example
-      S = QQ[a..d]; --KELLER: need to add examples here
-      I = monomialCurveIdeal(S,{1,3,4})
-      R = S/I
-      X = Proj R
-      IX = sheaf (module I ** R)
-      Hom(IX, OO_X)
-      Ext^1(IX, OO_X)
-    Text
-      The $\mathrm{Ext}^1$ being zero says that the point corresponding to $I$
-      on the Hilbert scheme is smooth (unobstructed), and vector space dimension
-      of $\mathrm{Hom}$ tells us that the dimension of the component at the point $I$ is 16.
+      S = QQ[x,y]; X = Proj S; O = OO_X^1; L = O(-2);
+      D = truncate(3,module L,MinimalGenerators=>false);
+      g = map(L,L,inducedMap(module L,D),3);
+      Ext^1(O,g) == id_(Ext^1(O,L))
     Text
       The algorithm used may be found in:
     Code
@@ -682,31 +659,45 @@ Node
     (Ext, ZZ, SheafMap, SheafOfRings)
     (Ext, ZZ, SheafMap, SheafMap)
   Headline
-    precomposition and postcomposition on global Hom
+    pullback and pushforward on global Ext
   Usage
-    Ext^0(f, g)
+    Ext^i(f, g)
   Inputs
     i:ZZ
-      the cohomological degree, zero
+      the cohomological degree
     f:SheafMap
       from $A'$ to $A$
     g:{CoherentSheaf,SheafOfRings,SheafMap}
       a sheaf $B$ or a map from $B$ to $B'$
   Outputs
     :Matrix
-      in the ordered global Hom bases of the source and target Ext groups
+      from $\operatorname{Ext}^i_X(A,B)$ to $\operatorname{Ext}^i_X(A',B')$
   Description
     Text
-      @TT "Ext^0(f,B)"@ sends $u$ to $u\circ f$. Using two maps gives
-      $\operatorname{Hom}_X(A,B)\to\operatorname{Hom}_X(A',B')$
-      by $u\mapsto g\circ u\circ f$. The total degree of the two homogeneous
-      maps must be zero for a nonzero action on these spaces.
+      @TT "Ext^i(f,B)"@ pulls back extension classes along $f$.
+      With two maps, @TT "Ext^i(f,g)"@ also pushes forward along $g$.
+      Pullback reverses the order of composition, and pushforward preserves it.
+      In degree zero the action sends $u$ to $g\circ u\circ f$.
+    Text
+      The input maps may be supplied at different cutoffs. For maps of
+      total internal degree zero, the intermediate graded Ext class can
+      have nonzero internal degree. The method composes the graded actions
+      before taking the degree-zero part. Negative cohomological degrees
+      give zero groups.
     Example
       S = QQ[x,y]; X = Proj S; A = OO_X^2; M = module A;
       f = sheaf(X, map(M,M,{{1,1},{0,1}}));
       g = sheaf(X, map(M,M,{{1,0},{2,1}}));
       E = Ext^0(A,A); h = Ext^0(f,g);
       h_{0} == homomorphism'(g * homomorphism(E_{0}) * f)
+    Text
+      On a singular scheme higher Ext can persist above the dimension of the
+      scheme. On this double point the residue sheaf has a periodic resolution.
+    Example
+      S = QQ[x,t]; R = S/ideal(x^2); X = Proj R;
+      K = sheaf(X,comodule ideal R_0);
+      rank Ext^5(K,K)
+      Ext^5(2*id_K,3*id_K) == 6*id_(Ext^5(K,K))
   SeeAlso
     (Ext, ZZ, CoherentSheaf, SheafMap)
     (Hom, CoherentSheaf, CoherentSheaf)
