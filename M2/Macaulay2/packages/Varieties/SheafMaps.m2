@@ -508,6 +508,24 @@ twoSidedSheafMatrixInverse = m -> (
     if h =!= null and degree h === -degree m and isSheafMapMatrix h
     and h * m == id_(source m) and m * h == id_(target m) then h)
 
+-- For a standard graded algebra over a general base, vertex support need
+-- not have dimension zero. Find an exponent of the irrelevant ideal that
+-- kills M. If J^e M = 0 and M is generated in degrees <= d, then
+-- M vanishes in degrees >= d+e. Return infinity if M has support on Proj.
+vertexDegreeBound := M -> (
+    if M == 0 then return -infinity;
+    R := ring M;
+    if isField coefficientRing R then return (
+        if dim M > 0 then infinity else max flatten exponents numerator hilbertSeries(M, Reduce => true));
+    J := ideal vars R; I := annihilator M;
+    d := max flatten degrees M;
+    while I != ideal(1_R) do (
+        nextI := I : J;
+        if nextI == I then return infinity;
+        I = nextI;
+        d = d + 1);
+    d - 1)
+
 inverse SheafMap := SheafMap => f -> SheafMap.InverseMethod f
 SheafMap.InverseMethod = (cacheValue symbol inverse) (f -> (
     m := matrix f;
@@ -516,17 +534,14 @@ SheafMap.InverseMethod = (cacheValue symbol inverse) (f -> (
     if h === null then (
         -- For degree k, m maps source degree j to target degree j + k.
         -- Restrict past the last nonzero pieces of both kernel and cokernel.
-        -- The finite-length criterion for zero sheaves uses standard Proj over
-        -- a field; an actual module inverse above needs no such criterion.
         R := ring m;
-        if not (isAffineRing R and isField coefficientRing R and isStandardGraded R)
-        then error "inversion by truncation requires a standard graded coordinate ring over a field";
+        if not isStandardGraded R
+        then error "inversion by truncation requires a standard graded coordinate ring";
         K := ker m;
         C := coker m;
-        if dim K > 0 or dim C > 0 then error "sheaf map is not an isomorphism";
         k := first degree m;
-        lastDegree := A -> max flatten exponents numerator hilbertSeries(A, Reduce => true);
-        t = 1 + max(lastDegree K + k, lastDegree C);
+        t = 1 + max(vertexDegreeBound K + k, vertexDegreeBound C);
+        if t === infinity then error "sheaf map is not an isomorphism";
         P := sheafMapSource(t - k, source m);
         Q := sheafMapSource(t, target m);
         h = twoSidedSheafMatrixInverse inducedMap(Q, P, m, Degree => degree m);
@@ -543,11 +558,59 @@ SheafMap^ZZ := SheafMap => BinaryPowerMethod
 -----------------------------------------------------------------------------
 -- sheafHom and Hom
 -----------------------------------------------------------------------------
-sheafHom(SheafMap, SheafMap)      := SheafMap => o -> (phi, psi) -> (dual phi) ** psi
-sheafHom(SheafMap, CoherentSheaf) := SheafMap => o -> (phi, F) -> sheafHom(phi, id_F)
-sheafHom(CoherentSheaf, SheafMap) := SheafMap => o -> (F, phi) -> sheafHom(id_F, phi)
-sheafHom(SheafMap, SheafOfRings)  := SheafMap => o -> (phi, O) -> sheafHom(phi, id_(O^1))
-sheafHom(SheafOfRings, SheafMap)  := SheafMap => o -> (O, phi) -> sheafHom(id_(O^1), phi)
+preferredSheafMatrix := f -> f.cache#(symbol fullSheafMapRepresentative, f) ?? matrix f
+
+-- Maps with the same source tail share this comparison even when their
+-- matrices differ. Keep only the latest comparison in each variance.
+inverseHomTail := (X, M, T, N, precompose, opts) -> (
+    key := (symbol inverseHomTail, precompose);
+    context := (X, M, T, N, opts);
+    if T.cache#?key then (
+        old := T.cache#key;
+        if first old === context then return last old);
+    i := inducedMap(M, T);
+    comparison := if precompose then Hom(i, N, opts) else Hom(N, i, opts);
+    h := inverse sheaf(X, comparison);
+    T.cache#key = (context, h);
+    h)
+
+internalHomAction := (f, g, opts) -> (
+    X := variety f;
+    m := preferredSheafMatrix f; n := preferredSheafMatrix g;
+    H := Hom(target m, source n, opts);
+    -- On presentations the two module Hom actions compose to this single
+    -- tensor matrix. Its restriction acts on every Hom generator at once.
+    h := if m === id_(source m) and n === id_(source n) then id_(sheaf(X, H))
+        else sheaf(X, inducedMap(Hom(source m, target n, opts), H, transpose cover m ** n, Verify => false));
+    -- Each tail inclusion becomes an isomorphism on Proj. Transport the
+    -- module action u |-> n*u*m back to the Hom sheaves of the named objects.
+    B := module source g;
+    if source n =!= B then h = h * inverseHomTail(X, B, source n, target m, false, opts);
+    A' := module source f;
+    if source m =!= A' then h = inverseHomTail(X, A', source m, target n, true, opts) * h;
+    h)
+
+sheafHom(SheafMap, SheafMap) := SheafMap => opts -> (f, g) -> (
+    assertSameVariety(f, g);
+    if opts.DegreeLimit === null or opts.DegreeLimit === {} then return internalHomAction(f, g, opts);
+    -- A degree limit can omit generators of an intermediate Hom even when
+    -- both endpoints are complete. Apply the limit only at the named ends.
+    h := internalHomAction(f, g, options Hom ++ {MinimalGenerators => opts.MinimalGenerators});
+    H := sheafHom(target f, source g, opts); K := sheafHom(source f, target g, opts);
+    if source h =!= H then h = h * inducedMap(source h, H);
+    if target h === K then return h;
+    B := module target h;
+    q := inducedMap(B / image inducedMap(B, module K), B);
+    obstruction := image(q * matrix h);
+    if obstruction != 0 then (
+        d := vertexDegreeBound obstruction;
+        if d === infinity then error "sheafHom: increase DegreeLimit to include the image in the target";
+        h = map(target h, H, h, Degree => max(h.degree, 1 + d - first degree h)));
+    map(K, H, inducedMap(module K, source matrix h, matrix h), h.degree))
+sheafHom(SheafMap, CoherentSheaf) := SheafMap => o -> (phi, F) -> sheafHom(phi, id_F, o)
+sheafHom(CoherentSheaf, SheafMap) := SheafMap => o -> (F, phi) -> sheafHom(id_F, phi, o)
+sheafHom(SheafMap, SheafOfRings)  := SheafMap => o -> (phi, O) -> sheafHom(phi, id_(O^1), o)
+sheafHom(SheafOfRings, SheafMap)  := SheafMap => o -> (O, phi) -> sheafHom(id_(O^1), phi, o)
 
 -- See [Hartshorne, Ch. III Exercise 6.1, pp. 237]
 -- TODO: these three calls could be simpler, but F^1 erases cached info of F
@@ -651,11 +714,9 @@ homomorphism' SheafMap := opts -> f -> (
 -----------------------------------------------------------------------------
 -- homology
 -----------------------------------------------------------------------------
-homologyRepresentative := f -> f.cache#(symbol fullSheafMapRepresentative, f) ?? matrix f
-
 sheafMapHomology := (g, f) -> (
-    m := homologyRepresentative g;
-    n := homologyRepresentative f;
+    m := preferredSheafMatrix g;
+    n := preferredSheafMatrix f;
     if m == 0 then return cokernel f;
     if n == 0 then return kernel g;
     X := variety g;

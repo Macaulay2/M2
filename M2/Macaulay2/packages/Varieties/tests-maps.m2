@@ -797,3 +797,81 @@ TEST /// -- vertex support over the integers, including a vertical closed point
   assert(module checkJ(ideal(2_S)+(ideal vars S)^2)==0)
   assert(try (checkJ(ideal(2_S,x));false) else true)
 ///
+
+TEST /// -- the identity on a point and the two variances on matrix units
+    S=QQ[x,y,z]; X=Proj S; P=sheaf(X,comodule ideal(x,y)); H=sheafHom(P,P)
+    h=sheafHom(id_P,id_P)
+    assert(source h===H and target h===H and h==id_H and HH^0 h==id_(QQ^1))
+    A=OO_X^2; M=module A; m=map(M,M,{{1,1},{0,1}}); n=map(M,M,{{1,0},{2,1}})
+    section=u->sheaf(X,homomorphism' u)
+    onTail=(v,d)->(D:=truncate(d,M,MinimalGenerators=>false); map(A,A,v*inducedMap(M,D),d))
+    full=sheafHom(sheaf(X,m),sheaf(X,n)); f=onTail(m,1); g=onTail(n,2)
+    h=sheafHom(f,g)
+    assert(n*m!=m*n and h==full and sheafHom(prune f,prune g)==full)
+    assert(isWellDefined h and source h===sheafHom(A,A) and target h===source h)
+    scan(4,j->(u:=M_{j//2}*M^{j%2}; assert(h*section u==section(n*u*m))))
+    assert(sheafHom(g,f)*h==sheafHom(f*g,f*g))
+    assert(sheafHom(f,OO_X)==sheafHom(f,OO_X^1) and sheafHom(OO_X,g)==sheafHom(OO_X^1,g))
+    Z=OO_X^0; zeroMap=map(A,Z,map(M,module Z,0,Degree=>{3}))
+    zeroAction=sheafHom(zeroMap,A); assert(zeroAction==0 and degree zeroAction=={3})
+///
+
+TEST /// -- evaluate on every graded Hom generator of a nonfree direct sum
+    S=QQ[x,y,z]; X=Proj S; A=module ideal(x,y) ++ comodule ideal(x,y)
+    m=map(A,A,{{1,0,0},{0,1,0},{z,0,1}},Degree=>{0})
+    n=map(A,A,{{2,0,0},{0,2,0},{0,z,1}},Degree=>{0})
+    h=sheafHom(sheaf(X,m),sheaf(X,n)); H=Hom(A,A)
+    scan(numgens H,j->(v:=H_{j}; assert(homomorphism(matrix h*v)==n*(homomorphism v)*m)))
+///
+
+TEST /// -- division by y in both arguments, with no full module representatives
+    S=QQ[x,y]; X=Proj S; P=sheaf(X,comodule ideal x); Q=P(-1); T=P(-2)
+    divide=(F,G,d)->(
+        D:=truncate(d,module F,MinimalGenerators=>false);
+        den:=map(module F,module G,{{y}},Degree=>{0});
+        inc:=inducedMap(module F,D); b:=inc//den; assert(den*b==inc);
+        map(G,F,b,d))
+    checkAction=(f,g)->(
+        A:=target f; H:=sheafHom(A,A); K:=sheafHom(source f,target g);
+        s:=sheaf(X,homomorphism' id_(module A));
+        h:=sheafHom(f,g); assert(source h===H and target h===K and isWellDefined h);
+        -- y is a unit on the support. Evaluate the image of the identity
+        -- section after clearing its denominator, then compare actual maps.
+        scan({h,id_K*(prune h)*id_H},k->(
+            v:=k*s; e:=max(0,v.degree);
+            b:=matrix v*inducedMap(source matrix v,S^1,y^e*id_(S^1));
+            assert(sheaf(X,homomorphism b)==y^e*(g*id_A*f))));
+        h)
+    assert(numcols basis(0,Hom(module P,module Q))==0 and numcols basis(0,Hom(module Q,module T))==0)
+    f=divide(P,Q,1); g=divide(Q,T,2); h=checkAction(f,g)
+    assert(h==checkAction(divide(P,Q,2),divide(Q,T,3)))
+    assert(target prune f=!=target f); checkAction(prune f,prune g);
+///
+
+TEST /// -- a missing intermediate generator must not erase a bounded Hom action
+    S=QQ[x,y,z]; X=Proj S; M=comodule ideal(x^2,y^2); N=comodule ideal(x^3,y^3)
+    A=sheaf(X,N); B=sheaf(X,M)
+    f=map(A,B,map(N,M,{{x*y}},Degree=>{2})); g=map(B,A,map(M,N,{{1}},Degree=>{0}))
+    opts=options Hom ++ {DegreeLimit=>0,Strategy=>Syzygies}
+    assert(Hom(M,N,opts)==0)
+    h=sheafHom(f,g,opts); s=sheaf(X,homomorphism'(id_N,opts))
+    expected=sheaf(X,homomorphism'(matrix(g*f),opts))
+    assert(expected!=0 and h*s==expected and degree h=={2})
+    assert(try (sheafHom(f,A,opts); false) else true)
+    assert(sheafHom(f,A,DegreeLimit=>2,Strategy=>Syzygies)==sheafHom(f,A))
+    -- The same omitted generator on a module supported only at the vertex
+    -- contributes zero on Proj, even though it is nonzero before truncation.
+    M=comodule ideal(x^2,y^2,z); N=comodule ideal(x^3,y^3,z); A=sheaf(X,N); B=sheaf(X,M)
+    f=map(A,B,map(N,M,{{x*y}},Degree=>{2})); h=sheafHom(f,A,opts)
+    assert(isWellDefined h and h==0 and degree h=={2})
+///
+
+TEST /// -- a tail comparison over the integers and a noninvertible vertical map
+    S=ZZ[x,y]; X=Proj S; P=sheaf(X,comodule ideal x); M=module P; Q=P(-1)
+    j=inducedMap(M,truncate(1,M,MinimalGenerators=>false))
+    den=map(M,module Q,{{y}},Degree=>{0}); f=map(Q,P,j//den,1)
+    h=sheafHom(P,f); s=sheaf(X,homomorphism' id_M); v=h*s; e=max(1,v.degree)
+    b=matrix v*inducedMap(source matrix v,S^1,y^e*id_(S^1))
+    assert(sheaf(X,homomorphism b)==y^e*f)
+    assert(try (inverse (2*id_P); false) else true)
+///

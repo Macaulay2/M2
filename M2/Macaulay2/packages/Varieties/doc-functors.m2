@@ -456,7 +456,31 @@ Node
     (sheafHom, CoherentSheaf, SheafMap)
     (sheafHom, SheafOfRings,  SheafMap)
   Headline
-    functor of sheaf Hom
+    induced map on the sheaf of homomorphisms
+  Usage
+    sheafHom(f, g)
+  Inputs
+    f:SheafMap
+      from $A'$ to $A$
+    g:SheafMap
+      from $B$ to $B'$
+  Outputs
+    :SheafMap
+      from $\mathcal{H}om(A,B)$ to $\mathcal{H}om(A',B')$
+  Description
+    Text
+      On local sections the map sends $u$ to $g \circ u \circ f$.
+      A sheaf in either argument stands for its identity map.
+      Each map can be given on a different truncation of its source module.
+      For homogeneous matrix representatives the degree of the result is the sum of their degrees.
+    Example
+      S = QQ[x,y,z]; X = Proj S;
+      P = sheaf(X, comodule ideal(x,y));
+      H = sheafHom(P,P);
+      sheafHom(id_P,id_P) == id_H
+    Text
+      @TO [sheafHom, DegreeLimit]@ limits the generators computed for the two
+      endpoint Hom modules. The target must contain the image after sheafification.
 
 -----------------------------------------------------------------------------
 -- Ext
