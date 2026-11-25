@@ -586,10 +586,17 @@ Matrix  ^** ZZ := Matrix   => (f, n) -> BinaryPowerMethod(f, n, tensor,
     f -> error "Matrix ^** ZZ: expected non-negative integer")
 
 -- Twisting translates the cutoff of a representative as well as its grading.
+protect lastSheafTwist
 SheafMap(ZZ) := SheafMap => (f, d) -> (
     if d === 0 then return f;
+    key := (symbol lastSheafTwist, f);
+    if f.cache#?key then (
+        (shift, previous) := f.cache#key;
+        if shift === d then return previous);
     L := (ring variety f)^{d};
-    map((target f)(d), (source f)(d), matrix f ** id_L, Degree => f.degree - d))
+    h := map((target f)(d), (source f)(d), matrix f ** id_L, Degree => f.degree - d);
+    f.cache#key = (d,h);
+    h)
 
 -- A functional on the target pulls back by the transpose on the free covers.
 -- For a presented module its dual consists of the functionals killing its relations.

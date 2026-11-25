@@ -1189,4 +1189,5 @@ TEST /// -- pruning commutes with the multilinear operations via the pruning com
     scan({exteriorPower,symmetricPower},op->assert(op(2,g)*op(2,p)==op(2,q)*op(2,f)));
     assert(dual p*dual g==dual f*dual q);
     assert((f(2))(-1)==f(1) and (f**OO_X^1(2))==f(2));
+    scan({1,1,-2,1},k->assert(f(k)*den(k)==id_(G(k)) and (f(k)).degree==f.degree-k))
 ///
