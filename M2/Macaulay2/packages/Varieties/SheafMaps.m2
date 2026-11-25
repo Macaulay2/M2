@@ -19,13 +19,6 @@ export {
 -- and return the inclusion composed with the map
 subtruncate = { MinimalGenerators => false } >> opts -> (degs, f) -> truncate(, degs, f, opts)
 
--- given a list of sheaf maps with matching targets,
--- truncate only the sources of the corresponding
--- matrices until they all have the same source
-autotruncate = { MinimalGenerators => false } >> opts -> L -> (
-    deg := max apply(L, f -> f.degree);
-    apply(L, f -> subtruncate(deg, f.map, opts)))
-
 -----------------------------------------------------------------------------
 -- SheafHom type declarations and basic constructors
 -----------------------------------------------------------------------------
@@ -54,7 +47,8 @@ representsSheafMapSource = (D, d, N) -> (
     E := sheafMapSource(d, N);
     D == E or (try isIsomorphism inducedMap(E, D) else false))
 
-zeroSheafMapSource = M -> M == 0 or dim M <= 0
+zeroSheafMapSource = M -> M == 0 or (if isField coefficientRing ring M then dim M <= 0
+    else vertexDegreeBound M < infinity)
 
 -- Matrices with nonfree sources need not respect the relations of their source.
 respectsSheafMapRelations = (cacheValue symbol respectsSheafMapRelations) isWellDefined
@@ -185,8 +179,8 @@ ambient SheafMap := SheafMap => f -> sheaf(f.variety, ambient matrix f)
 super   SheafMap := SheafMap => f -> sheaf(f.variety, super   matrix f)
 
 -- Equality in a fixed Hom group can be checked on any common source tail.
--- The difference induces zero on Proj precisely when its image has finite length.
-zeroSheafMatrix = m -> m == 0 or dim image m <= 0
+-- The difference vanishes on Proj when the irrelevant ideal kills its image to some power.
+zeroSheafMatrix = m -> m == 0 or zeroSheafMapSource image m
 
 parallelSheafMaps = (f, g) -> (variety f === variety g
     and (source f === source g or source f == source g)
@@ -278,6 +272,7 @@ SheafMap - SheafMap := (f, g) -> f + (-g)
 -- Keep one presentation change per receiving sheaf. A pruning hook may supply
 -- a different comparison, so check the two arrows on a cache hit.
 sheafPresentationMap = (F, G) -> (
+    if variety F === variety G and module F === module G then return map(F, G, id_(module F));
     if F.cache#?(symbol sheafPresentationMap) then (
         (oldF, oldG, previous) := F.cache#(symbol sheafPresentationMap);
         if source previous === G and target oldF === prune F and target oldG === prune G
@@ -315,25 +310,86 @@ SheafMap * SheafMap := SheafMap => (f, g) -> (
     T := sheafMapSource(e, module source g);
     map(target f, source g, m * inducedMap(source m, T, n), e))
 
+preferredSheafMatrix := f -> f.cache#(symbol fullSheafMapRepresentative, f) ?? matrix f
+
 -- factoring
 -- Note: when f and g are endomorphisms, the sources and targets all agree,
 -- so we need quotient and quotient' to distinguish them.
 SheafMap // SheafMap := SheafMap => (f, g) -> quotient(f, g)
 SheafMap \\ SheafMap := SheafMap => (g, f) -> quotient'(f, g)
 
--- TODO: should we replace quotient with factor instead?
--- TODO: add assertLevel which causes these assertions to run
+-- The degree -s identification F -> F(s) lets the global Hom solver work
+-- in degree zero even when the desired factor has nonzero matrix degree.
+sheafFactorTwist := (F, s) -> (
+    if s === 0 then return id_F;
+    G := F(s);
+    map(G, F, map(module G, module F, id_(module F), Degree => {-s})))
+
+-- A factor may only exist on Proj. Work with degree-zero arrows there.
+globalSheafFactor := (f, g, post) -> (
+    -- Several arrows in a complex can factor through the same map. Only
+    -- the right-hand side changes for fixed endpoints and homogeneous degree.
+    key := (symbol globalSheafFactor, g, post);
+    context := (source f, target f, degree f);
+    if g.cache#?key then (
+        saved := g.cache#key;
+        if first saved === context then return (last saved) f);
+    -- Division by a sheaf isomorphism needs only its inverse on a tail.
+    inv := try inverse g;
+    if inv =!= null then return if post then inv*f else f*inv;
+    p := first degree f; q := first degree g;
+    t := sheafFactorTwist(target f, p);
+    b := if post then sheafFactorTwist(source g, p-q) else sheafFactorTwist(target g, q);
+    g0 := if post then t*g*inverse b else b*g;
+    -- Over a general base a lift through a mono exists iff the first
+    -- projection of the pullback is invertible. Descent along an epi is dual.
+    if not isField coefficientRing ring variety f then (
+        f0 := t*f;
+        legs := if post then (pullback(f0, g0)).cache.pullbackMaps
+            else (pushout(f0, g0)).cache.pushoutMaps;
+        j := try inverse first legs;
+        if j === null then error "could not factor the representatives; a general global Hom solve requires a field";
+        return if post then inverse b * last legs * j else inverse t * j * last legs * b);
+    action := if post then Ext^0(source f, g0) else Ext^0(g0, target t);
+    solveFactor := rhs -> (
+        v := homomorphism'(t*rhs);
+        (c, rem) := quotientRemainder(map(target action, source v, raw v), action);
+        if rem != 0 then error "no sheaf map satisfies the requested factorization";
+        h := homomorphism c;
+        if post then inverse b*h else inverse t*h*b);
+    g.cache#key = (context, solveFactor);
+    solveFactor f)
+
 quotient(SheafMap, SheafMap) := SheafMap => opts -> (f, g) -> (
-    -- given f: A-->C and g: B-->C, then find (f//g): A-->B such that g o (f//g) = f
-    --if target f =!= target g then error "quotient: expected sheaf maps with the same target";
-    --assert(homomorphism' f % image Hom(source f, g) == 0)
-    map(source g, source f, quotient(matrix f, matrix g, opts)))
+    -- Solve g*h = f, transporting g to the common target first.
+    if target g =!= target f then g = id_(target f) * g;
+    B := module source g;
+    m := matrix f; n := preferredSheafMatrix g;
+    if f == 0 then return map(source g, source f,
+        map(B, module source f, 0, Degree => degree f - degree g));
+    h := try (
+        q := if opts.Strategy =!= null then quotient(m, n, opts) else (
+            (lifted, rem) := quotientRemainder(m, n);
+            if rem == 0 and isSheafMapMatrix lifted then lifted else quotient(m, n, opts));
+        if source n =!= B then q = inducedMap(B, source n) * q;
+        map(source g, source f, q, f.degree));
+    if h =!= null and g*h == f then return h;
+    h = globalSheafFactor(f, g, true);
+    if g*h != f then error "could not verify the sheaf factorization";
+    h)
 
 quotient'(SheafMap, SheafMap) := SheafMap => opts -> (f, g) -> (
-    -- given f: A-->C and g: A-->B, then find (g\\f): B-->C such that (g\\f) o g = f
-    --if source f != source g then error "quotient': expected sheaf maps with the same source";
-    --assert(homomorphism' f % image Hom(g, target f) == 0)
-    map(target f, target g, quotient'(autotruncate(f, g), opts)))
+    -- Solve h*g = f on a common source tail.
+    if source g =!= source f then g = g * id_(source f);
+    if f == 0 then return map(target f, target g,
+        map(module target f, module target g, 0, Degree => degree f - degree g));
+    d := commonSheafMapCutoff {f, g};
+    h := try map(target f, target g,
+        quotient'(sheafMatrixAtCutoff(d, f), sheafMatrixAtCutoff(d, g), opts));
+    if h =!= null and h*g == f then return h;
+    h = globalSheafFactor(f, g, false);
+    if h*g != f then error "could not verify the sheaf factorization";
+    h)
 
 -- base change
 -- FIXME: this is a kludge; should we define Section as the parent of SheafOfRings?
@@ -512,7 +568,7 @@ twoSidedSheafMatrixInverse = m -> (
 -- not have dimension zero. Find an exponent of the irrelevant ideal that
 -- kills M. If J^e M = 0 and M is generated in degrees <= d, then
 -- M vanishes in degrees >= d+e. Return infinity if M has support on Proj.
-vertexDegreeBound := M -> (
+vertexDegreeBound = M -> (
     if M == 0 then return -infinity;
     R := ring M;
     if isField coefficientRing R then return (
@@ -558,8 +614,6 @@ SheafMap^ZZ := SheafMap => BinaryPowerMethod
 -----------------------------------------------------------------------------
 -- sheafHom and Hom
 -----------------------------------------------------------------------------
-preferredSheafMatrix := f -> f.cache#(symbol fullSheafMapRepresentative, f) ?? matrix f
-
 -- Maps with the same source tail share this comparison even when their
 -- matrices differ. Keep only the latest comparison in each variance.
 inverseHomTail := (X, M, T, N, precompose, opts) -> (
@@ -1092,10 +1146,8 @@ SheafMap.concatBlocks = maps -> (
     sources := apply(rows#0, source);
     targets := apply(rows, row -> target row#0);
     rows = apply(rows, targets, (row, G) -> apply(row, sources, (f, F) -> (
-        if source f === F and target f === G then return f;
-        if variety f =!= variety F or variety f =!= variety G or source f != F or target f != G
-        then error "expected a common source in each block column and a common target in each block row";
-        map(G, F, f))));
+        if source f =!= F then f = f * id_F;
+        if target f === G then f else id_G * f)));
     d := commonSheafMapCutoff flatten rows;
     blocks := applyTable(rows, f -> sheafMatrixAtCutoff(d, f));
     m := gradedSheafBlocks(matrix blocks, flatten blocks);
@@ -1107,30 +1159,107 @@ SheafMap || SheafMap := SheafMap => SheafMap.concatRows = maps -> SheafMap.conca
 -- Note: this is (symbol matrix, SheafMap), not (matrix, SheafMap)!
 SheafMap.matrix = opts -> SheafMap.concatBlocks
 
--- TODO: the code for pullback and pushout of matrices is categorical,
--- so we should use e.g. lookup(pullback, Matrix, Matrix) here verbatim
+-- Core's uniform-list dispatcher caches mutable inputs. Sheaf maps are
+-- immutable. Keep only the last diagram of each kind on its first arrow.
+cachedSheafDiagram := (op, endpoint, build) -> args -> (
+    f := first args;
+    key := (op, f);
+    if f.cache#?key then (
+        previous := f.cache#key;
+        if first previous === args then return last previous);
+    result := build args;
+    -- A change of presentation can depend on an externally supplied pruning map.
+    if same apply(args, endpoint) then f.cache#key = (args, result);
+    result)
+
+-- Each diagram owns its formation and its legs, even when another diagram
+-- gives the same module (in particular for singletons and zero objects).
+diagramSheaf := (X, M, op, args) -> (
+    form := FunctionApplication(op, args);
+    F := new CoherentSheaf from {
+        symbol variety => X, symbol module => M,
+        symbol formation => form, symbol cache => new CacheTable};
+    F.cache.formation = form;
+    F)
+
+-- The i-th projection/inclusion of the actual direct sum presentations.
+-- Keep generator coordinates even when a summand is a subquotient or zero.
+diagramSummands := (modules, sumModule, projections) -> (
+    start := 0;
+    apply(modules, M -> (
+        next := start + numgens M;
+        cols := toList(start .. next - 1);
+        start = next;
+        if projections then map(M, sumModule, (cover sumModule)^cols)
+        else map(sumModule, M, (cover sumModule)_cols))))
+
+diagramMatrices := maps -> (
+    if same apply(maps, degree) then return maps;
+    shifts := unique apply(select(maps, m -> m != 0), degree);
+    if #shifts > 1 then (
+        -- An arrow supported only at the irrelevant ideal is zero on Proj.
+        maps = apply(maps, m -> if m != 0 and zeroSheafMatrix m then map(target m, source m, 0) else m);
+        shifts = unique apply(select(maps, m -> m != 0), degree);
+        if #shifts > 1 then error "expected a common homogeneous degree; twist the endpoints first");
+    k := if #shifts === 0 then degree first maps else first shifts;
+    apply(maps, m -> if degree m === k then m else map(target m, source m, 0, Degree => k)))
 
 pullback(SheafMap, SheafMap) := CoherentSheaf => {} >> o -> (f, g) -> pullback {f, g}
-SheafMap.pullback = args -> (
-    -- TODO: use != instead
-    if not same apply(args, target) then error "expected morphisms with the same target";
-    h := map(target args#0, directSum apply(args, source), concatCols apply(args, matrix));
-    P := ker h;
-    S := source h;
-    P.cache.formation = FunctionApplication (pullback, args);
-    P.cache.pullbackMaps = apply(#args, i -> S^[i] * inducedMap(S, P));
-    P)
+SheafMap.pullback = cachedSheafDiagram(pullback, target, args -> (
+    X := variety first args;
+    C := target first args;
+    if #args === 1 then (
+        A := source first args;
+        one := diagramSheaf(X, module A, pullback, args);
+        one.cache.pullbackMaps = {map(A, one, id_(module A))};
+        return one);
+    fs := apply(args, f -> if target f === C then f else id_C * f);
+    ms := diagramMatrices apply(fs, preferredSheafMatrix);
+    -- Each source tail sheafifies to its own named summand. No common
+    -- cutoff across unrelated source modules is needed.
+    domains := apply(ms, source);
+    S := directSum domains;
+    projections := diagramSummands(domains, S, true);
+    h := if #ms === 2 then concatCols {ms#0, -ms#1} else (
+        fsOnSum := apply(ms, projections, times);
+        concatRows apply(#ms-1, i -> fsOnSum#i - fsOnSum#(i+1)));
+    h = gradedSheafBlocks(h, ms);
+    K := ker h;
+    P := diagramSheaf(X, K, pullback, args);
+    inc := inducedMap(source h, K);
+    P.cache.pullbackMaps = apply(#ms, i -> (
+        F := source args#i;
+        leg := projections#i * inc;
+        if domains#i =!= module F then leg = inducedMap(module F, domains#i) * leg;
+        map(F, P, leg)));
+    P))
 
 pushout(SheafMap, SheafMap) := CoherentSheaf => (f, g) -> pushout {f, g}
-SheafMap.pushout = args -> (
-    -- TODO: use != here instead
-    if not same apply(args, source) then error "expected morphisms with the same source";
-    h := map(directSum apply(args, target), source args#0, concatRows autotruncate args);
-    P := coker h;
-    T := target h;
-    P.cache.formation = FunctionApplication (pushout, args);
-    P.cache.pushoutMaps = apply(#args, i -> inducedMap(P, T) * T_[i]);
-    P)
+SheafMap.pushout = cachedSheafDiagram(pushout, source, args -> (
+    X := variety first args;
+    A := source first args;
+    if #args === 1 then (
+        B := target first args;
+        one := diagramSheaf(X, module B, pushout, args);
+        one.cache.pushoutMaps = {map(one, B, id_(module B))};
+        return one);
+    gs := apply(args, g -> if source g === A then g else g * id_A);
+    ms := apply(gs, preferredSheafMatrix);
+    if not same apply(ms, source) then (
+        d := commonSheafMapCutoff gs;
+        ms = apply(gs, g -> sheafMatrixAtCutoff(d, g)));
+    ms = diagramMatrices ms;
+    codomains := apply(ms, target);
+    T := directSum codomains;
+    inclusions := diagramSummands(codomains, T, false);
+    h := if #ms === 2 then concatRows {ms#0, -ms#1} else (
+        gsToSum := apply(inclusions, ms, times);
+        concatCols apply(#ms-1, i -> gsToSum#i - gsToSum#(i+1)));
+    h = gradedSheafBlocks(h, ms);
+    Q := diagramSheaf(X, coker h, pushout, args);
+    proj := inducedMap(module Q, target h);
+    Q.cache.pushoutMaps = apply(#ms, i -> map(Q, target args#i, proj * inclusions#i));
+    Q))
 
 trans := (C,v) -> (
     -- TODO: should C_[0] (or C_[0,0], etc.) always work, even if the object isn't a direct sum?

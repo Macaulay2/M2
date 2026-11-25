@@ -1031,3 +1031,95 @@ TEST /// -- higher global Ext distinguishes nonzero maps on a nodal conic
         assert(f!=0 and g!=0 and rank pre==expected and rank post==expected and rank both==expected);
         assert(pre==Ext^4(f,A) and post==Ext^4(A,g) and both==Ext^4(f,g))))
 ///
+
+TEST /// -- universal factorizations for the graph of a point map and its pushout
+    S=QQ[x,y]; X=Proj S; P=sheaf(X,comodule ideal x); L=P(-1)
+    timesY=map(P,L,map(module P,module L,{{y}},Degree=>{0})); divide=inverse timesY
+    assert(numcols basis(0,Hom(module P,module L))==0 and timesY*divide==id_P)
+    checkGraph=h->(
+        F:=source h; G:=target h;
+        U:=pullback(h,id_G); (p,q):=toSequence U.cache.pullbackMaps;
+        assert(source p===U and target p===F and source q===U and target q===G and h*p==q);
+        -- The cone (id_F,h) has a unique map to U, with p as its inverse.
+        u:=(id_F || h) // (p || q);
+        assert(source u===F and target u===U and p*u==id_F and q*u==h and u*p==id_U);
+        V:=pushout(id_F,h); (i,j):=toSequence V.cache.pushoutMaps;
+        assert(source i===F and target i===V and source j===G and target j===V and i==j*h);
+        -- The cocone (h,id_G) has a unique map from V, with j as its inverse.
+        v:=quotient'(h | id_G,i | j);
+        assert(source v===V and target v===G and v*i==h and v*j==id_G and j*v==id_V))
+    scan({divide,map(L,P,divide,Degree=>3),prune divide},checkGraph)
+    E=P++P
+    assert(try (quotient(E_[1],E_[0]);false) else true)
+    assert(try (quotient'(E^[1],E^[0]);false) else true)
+///
+
+TEST /// -- pullback and pushout diagrams retain their legs and impose every equality
+    S=QQ[x,y]; X=Proj S; O=OO_X^1; Z=OO_X^0; E=O++O
+    f=E_[0]; g=E^[1]; U=pullback {f}; V=pushout {g}
+    f2=2*f; g2=2*g; U2=pullback {f2}; V2=pushout {g2}
+    assert(last U.cache.formation==={f} and last V.cache.formation==={g})
+    assert(last U2.cache.formation==={f2} and last V2.cache.formation==={g2})
+    assert(last (source first U2.cache.pullbackMaps).cache.formation==={f2})
+    assert(last (target first V2.cache.pushoutMaps).cache.formation==={g2})
+    p=first U.cache.pullbackMaps; j=first V.cache.pushoutMaps
+    assert(source p===U and target p===source f and matrix p==id_(module O))
+    assert(source j===target g and target j===V and matrix j==id_(module O))
+    scan({2,3},n->(
+        maps:=toList(n:id_O); P:=pullback maps; Q:=pushout maps;
+        ps:=P.cache.pullbackMaps; js:=Q.cache.pushoutMaps;
+        assert(#ps==n and #js==n and rank HH^0 P==1 and rank HH^0 Q==1);
+        assert(all(ps,t->t==first ps) and rank HH^0 first ps==1);
+        assert(all(js,t->t==first js) and rank HH^0 first js==1)))
+    -- The two coordinate lines meet in zero. Only the O summand with zero map survives.
+    ps=(pullback {E_[0],map(E,Z,0),E_[1],map(E,O,0)}).cache.pullbackMaps
+    js=(pushout {E^[0],map(Z,E,0),E^[1],map(O,E,0)}).cache.pushoutMaps
+    assert(all(take(ps,3),t->t==0) and isIsomorphism last ps)
+    assert(all(take(js,3),t->t==0) and isIsomorphism last js)
+    a=x*id_O; b=y*id_O; (p,q)=toSequence (pullback(a,b)).cache.pullbackMaps
+    (i,j)=toSequence (pushout(a,b)).cache.pushoutMaps
+    assert(p!=0 and j!=0 and degree p=={0} and degree j=={0} and a*p==b*q and i*a==j*b)
+    assert(try (pullback(a,id_O);false) else true)
+    assert(try (pushout(id_O,b);false) else true)
+///
+
+TEST /// -- homogeneous factors existing only on Proj and changes of common endpoint
+    S=QQ[x,t]; X=Proj S; P=sheaf(X,comodule ideal x)
+    T=sheaf(X,truncate(2,module P,MinimalGenerators=>false)); c=inducedMap(P,T)
+    assert(T=!=P and T==P)
+    f=t*id_P; g=t^3*id_T; u=f//g; v=quotient'(f,g)
+    assert(source u===P and target u===T and source v===T and target v===P)
+    assert(degree u=={-2} and degree v=={-2} and c*g*u==f and v*g==f*c)
+    B=P(-3); a=map(P,B,map(module P,module B,{{t^4}},Degree=>{1}))
+    assert(numcols basis(1,Hom(module P,module B))==0)
+    u=quotient(t^2*id_P,a); v=quotient'(t^2*id_B,a)
+    assert(degree u=={1} and degree v=={1} and a*u==t^2*id_P and v*a==t^2*id_B)
+    E=P++P; e=t^3*E^[0]; i=t^3*E_[0]; w=inverse(t^2*id_P)
+    u=f//e; v=quotient'(f,i)
+    assert(e*u==f and v*i==f and e*(u+E_[1]*w)==f and (v+w*E^[1])*i==f)
+    scan({2*f,t*f,f},rhs->assert(e*(rhs//e)==rhs and quotient'(rhs,i)*i==rhs))
+    a=t*E^[1]; b=t*E_[1]; assert(e*(a//e)==a and quotient'(b,i)*i==b)
+    column=id_P || id_T; row=id_P | id_T
+    assert((target column)^[1]*column==inverse c and row*(source row)_[1]==c)
+    maps={id_P,id_T,2*id_P}
+    (p,q,r)=toSequence (pullback maps).cache.pullbackMaps
+    (i,j,k)=toSequence (pushout maps).cache.pushoutMaps
+    assert(p==c*q and p==2*r and isIsomorphism p)
+    assert(i*c==j and i==2*k and isIsomorphism i)
+///
+
+TEST /// -- sheaf-zero graded blocks and factorizations over the integers
+    S=QQ[x,t]; X=Proj S; O=OO_X^1; Z=sheaf(X,S^1/ideal(x,t)); E=O++Z
+    a=x*E_[0]; b=E_[1]
+    assert(b==0 and matrix b!=0)
+    (p,q)=toSequence (pullback(a,b)).cache.pullbackMaps
+    assert(p==0 and q==0)
+    a=x*E^[0]; b=E^[1]
+    (i,j)=toSequence (pushout(a,b)).cache.pushoutMaps
+    assert(j==0 and i*a==0 and rank HH^0 target i==1)
+    S=ZZ[x,t]; X=Proj S; P=sheaf(X,comodule ideal x); E=P++P
+    g=t^2*E_[0]; f=t*E_[0]; u=f//g
+    assert(g*u==f and degree u=={-1})
+    g=t^2*E^[1]; f=t*E^[1]; v=quotient'(f,g)
+    assert(v*g==f and degree v=={-1})
+///

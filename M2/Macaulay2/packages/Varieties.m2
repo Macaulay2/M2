@@ -314,11 +314,12 @@ isWellDefined CoherentSheaf := F -> (
     true -- TODO: isWellDefined M
     and isWellDefined X
     -- data type checks
-    and assert'(set keys F === set { symbol variety, symbol module, symbol cache },
+    and assert'(set keys F - set {symbol formation} === set { symbol variety, symbol module, symbol cache },
 	"the hash table does not have the expected keys")
     and assert'(
 	instance(F.variety, Variety) and
 	instance(F.module, Module)   and
+        (not F.?formation or instance(F.formation, FunctionApplication)) and
 	instance(F.cache, CacheTable),
 	"the hash table does not have the expected values")
     -- mathematical checks

@@ -45,6 +45,8 @@ Node
     (map, CoherentSheaf, CoherentSheaf, Matrix)
     (random, CoherentSheaf, CoherentSheaf)
     (inducedMap, CoherentSheaf, CoherentSheaf)
+    (pullback, SheafMap, SheafMap)
+    (quotient, SheafMap, SheafMap)
 
 Node
   Key
@@ -236,6 +238,44 @@ Node
 
 Node
   Key
+    (pullback, SheafMap, SheafMap)
+    (pushout, SheafMap, SheafMap)
+  Headline
+    construct a pullback or pushout of coherent sheaves
+  Usage
+    P = pullback(f,g)
+    Q = pushout(f,g)
+  Description
+    Text
+      For maps $f:A\to C$ and $g:B\to C$, the entries of
+      @TT "P.cache.pullbackMaps"@ are the projections $p:P\to A$ and
+      $q:P\to B$, in input order. They satisfy $fp=gq$.
+      For maps $f:C\to A$ and $g:C\to B$, the entries of
+      @TT "Q.cache.pushoutMaps"@ are the maps $i:A\to Q$ and $j:B\to Q$,
+      with $if=jg$.
+    Text
+      Both constructors also accept a nonempty list of sheaf maps.
+      The pullback equalizes all composites into the common target.
+      The pushout identifies all composites out of the common source.
+      Nonzero sheaf maps must have the same homogeneous degree, and
+      each returned leg has degree zero. For a
+      singleton, the sole leg identifies the result with the source
+      (pullback) or the target (pushout) by the identity matrix.
+    Example
+      S=QQ[x,y]; O=OO_(Proj S)^1; f=2*id_O; g=3*id_O;
+      P=pullback(f,g); (p,q)=toSequence P.cache.pullbackMaps;
+      Q=pushout(f,g); (i,j)=toSequence Q.cache.pushoutMaps;
+      (f*p == g*q, i*f == j*g)
+    Text
+      If $u:D\to A$ and $v:D\to B$ satisfy $fu=gv$, then
+      @TT "quotient(u||v,p||q)"@ gives the unique map from $D$ to $P$.
+      Dually, if $u:A\to D$ and $v:B\to D$ satisfy $uf=vg$, then
+      @TT "quotient'(u|v,i|j)"@ gives the unique map from $Q$ to $D$.
+  SeeAlso
+    (quotient, SheafMap, SheafMap)
+
+Node
+  Key
     (homology,SheafMap,SheafMap)
   Headline
     compute homology at the middle sheaf
@@ -272,7 +312,29 @@ Node
     (symbol //, SheafMap, SheafMap)
     (symbol \\, SheafMap, SheafMap)
   Headline
-    factoring a morphism of coherent sheaves through another
+    factor a morphism of coherent sheaves through another
+  Usage
+    h = quotient(f,g)
+    h = f // g
+    h = quotient'(f,g)
+    h = g \\ f
+  Description
+    Text
+      For maps with a common target, @TT "quotient(f,g)"@ returns a map $h$
+      satisfying $gh=f$. For maps with a common source, @TT "quotient'(f,g)"@
+      returns a map $h$ satisfying $hg=f$. The homogeneous degree of $h$
+      is the degree of $f$ minus the degree of $g$. When several solutions
+      exist, either method returns one of them.
+    Text
+      The methods first try to factor the module representatives and check
+      the resulting equality on the projective scheme. Over a standard graded
+      coordinate ring over a field, they can also solve the equation in
+      the global Hom space. Over a general base, a pullback projection
+      tests for a lift through a monomorphism. Dually, a pushout inclusion
+      tests for descent along an epimorphism. An unresolved factorization
+      raises an error.
+  SeeAlso
+    (pullback, SheafMap, SheafMap)
 
 Node
   Key
