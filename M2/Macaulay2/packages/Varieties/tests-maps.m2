@@ -548,6 +548,56 @@ TEST /// -- explicit endpoints survive sheafification, copying and zero maps
     assert(isWellDefined id_Z and isWellDefined map(O,Z,0,Degree=>42))
 ///
 
+TEST /// -- induced inclusions, projections and descent in the named presentations
+    S=QQ[x,y]; X=Proj S; O=OO_X^1; P=sheaf(X,S^1/ideal x); I=sheaf(X,ideal x);
+    i=inducedMap(O,I); q=inducedMap(P,O);
+    assert(matrix i==map(S^1,module I,{{x}}) and source i===I and target i===O)
+    assert(matrix q==map(module P,S^1,{{1}}) and q*i==0)
+    assert(inducedMap(P,O,id_P)==q and inducedMap(P,P,q)==id_P)
+    J=sheaf(X,ideal(x^2)); j=inducedMap(O,J);
+    f=sheaf(X,map(S^1,S^1,{{x}},Degree=>{1}),2);
+    h=inducedMap(J,I,f);
+    assert(source h===I and target h===J and degree h==={1} and h.degree===2 and j*h==f*i)
+    assert(inducedMap(O,O,f)===f)
+    -- The old target has an extra relation in the second coordinate.
+    -- It creates no ambiguity in lifting into the first summand.
+    B=S^2/image matrix{{0},{x}}; U=image (S^2)_{0}; V=sheaf(X,U)
+    n=sheaf(X,map(B,S^1,{{y},{0}},Degree=>{1})); a=inducedMap(V,O,n)
+    assert(matrix a==map(U,S^1,{{y}},Degree=>{1}) and inducedMap(target n,V)*a==n)
+    fail=n->try(n();false) else true
+    assert(fail(()->inducedMap(O,P,id_P)) and fail(()->inducedMap(O,P,id_O)))
+    assert(fail(()->inducedMap(sheaf(X,ideal y),O,f)))
+    assert(fail(()->inducedMap(O(1),O,id_O)) and fail(()->inducedMap(O,OO_(Spec S)^1)))
+///
+TEST /// -- inducedMap verifies sheaf containment and descent beyond the module cutoff
+    S=QQ[x,y]; X=Proj S; O=OO_X^1; T=sheaf(X,truncate(3,S^1)); j=inducedMap(O,T)
+    h=inducedMap(T,O); assert(source h===O and target h===T and h.degree===3)
+    assert(j*h==id_O and h*j==id_T and h==inducedMap(T,O,Verify=>false))
+    assert(inducedMap(T,O,id_O)==h and isWellDefined h)
+    P=sheaf(X,S^1/ideal x); m=ideal vars S; A=sheaf(X,S^1/(m*ideal x));
+    q=inducedMap(P,A); u=inducedMap(A,P,id_O); v=inducedMap(A,P,id_P);
+    assert(q*u==id_P and u*q==id_A and v==u and inducedMap(A,P)==u)
+    c=prune u; assert(c==u and inducedMap(target c,source c,c)===c)
+    -- Division by y has degree -1 on the point, so landing in target
+    -- degrees >=3 requires source degrees >=4.
+    M=module P; D=truncate(1,M); inc=inducedMap(M,D);
+    f=map(P,P,map(M,D,inc // (y*id_M),Degree=>{-1}),1)
+    L=sheaf(X,truncate(3,M)); a=inducedMap(L,P,f); b=inducedMap(P,L)
+    assert(source a===P and target a===L and a.degree===4 and degree a==={-1})
+    assert(b*a==f and (y*b)*a==id_P and isWellDefined a)
+    assert(b*inducedMap(L,P,2*f)==2*f and inducedMap(L,P,f)==a)
+    K=sheaf(X,S^1/ideal(x,y)); z=map(O,K,0,Degree=>infinity)
+    assert(inducedMap(O,O,z)==0 and inducedMap(P,K,z)==0)
+    w=inducedMap(O,K,z,Degree=>{3})
+    assert(w==0 and degree w==={3} and isWellDefined w)
+///
+TEST /// -- induced maps on Proj over the integers distinguish vertex and vertical support
+    S=ZZ[x,y]; X=Proj S; O=OO_X^1; P=sheaf(X,S^1/ideal(2,x))
+    L=sheaf(X,truncate(2,module P)); i=inducedMap(P,L); j=inducedMap(L,P)
+    assert(i*j==id_P and j*i==id_L and isWellDefined j)
+    T=sheaf(X,ideal(2,x)); assert(try (inducedMap(T,O); false) else true)
+///
+
 TEST /// -- assembling and composing differentials from distinct cutoffs
     S = QQ[x,y,z]; X = Proj S; O = OO_X^1; i = id_O
     t = sheaf(X,id_(S^1),2); u = sheaf(X,id_(S^1),3)
@@ -1190,4 +1240,43 @@ TEST /// -- pruning commutes with the multilinear operations via the pruning com
     assert(dual p*dual g==dual f*dual q);
     assert((f(2))(-1)==f(1) and (f**OO_X^1(2))==f(2));
     scan({1,1,-2,1},k->assert(f(k)*den(k)==id_(G(k)) and (f(k)).degree==f.degree-k))
+///
+
+TEST /// -- validate the stored representative, including copies sharing auxiliary data
+    S=QQ[x,y]; X=Proj S; O=OO_X^1; P=sheaf(X,comodule ideal x)
+    replaceField=(h,k,v)->new SheafMap from (pairs h / (p->if p#0===k then k=>v else p))
+    i=id_O; h=map(O,O,i,Degree=>2)
+    assert(isWellDefined i and isWellDefined h and h==i)
+    assert(not isWellDefined replaceField(i,symbol degree,2))
+    assert(not isWellDefined replaceField(h,symbol degree,1))
+    -- The same degree-two tail is allowed with a different set of generators.
+    T=image matrix{{y^2,x*y,x^2}}
+    assert isWellDefined replaceField(h,symbol map,inducedMap(S^1,T))
+    wrong=replaceField(h,symbol map,matrix i)
+    assert(isWellDefined h and not isWellDefined wrong and isWellDefined h and not isWellDefined wrong)
+    -- These quotient presentations differ in degree one and agree from degree two on.
+    A=S^1/ideal(x^2,x*y); F=sheaf(X,A); q=map(P,F,0,Degree=>2)
+    T=truncate(2,module P)
+    assert(source matrix q!=T and isWellDefined replaceField(q,symbol map,map(module P,T,0)))
+    scan({{symbol source,new CoherentSheaf from {}},{symbol target,P},{symbol cache,0},
+          {symbol map,new Matrix from {}},{symbol map,0},{symbol variety,Spec S},
+          {symbol degree,infinity},{symbol degree,{2}}}, kv->
+        assert(not isWellDefined replaceField(h,kv#0,kv#1)))
+    assert(not isWellDefined new SheafMap from {})
+    rawKey=first select(keys matrix i,k->toString k=="RawMatrix")
+    replaceEntries=(m,b)->new Matrix from (pairs m / (p->
+        if p#0===rawKey then rawKey=>b#rawKey else p))
+    -- A valid zero map and an invalid nonzero matrix share covers and cache.
+    z=map(O,P,0); m=matrix z; b=map(S^1,module P,{{1}})
+    assert(isWellDefined z and isHomogeneous b and not isWellDefined b)
+    bad=replaceEntries(m,b)
+    assert(bad#rawKey===b#rawKey and bad.cache===m.cache and not isWellDefined bad)
+    assert(not isWellDefined replaceField(z,symbol map,bad))
+    scan({map(S^1,S^1,{{1+x}}),id_(S^2)}, b->
+        assert(not isWellDefined replaceField(i,symbol map,replaceEntries(matrix i,b))))
+    K=sheaf(X,comodule ideal(x,y)); k=map(O,K,0,Degree=>infinity)
+    assert(isWellDefined k and source matrix k==0)
+    T0=subquotient(matrix{{x}},matrix{{x}})
+    assert(T0==0 and isWellDefined replaceField(k,symbol map,map(S^1,T0,0)))
+    assert(not isWellDefined replaceField(map(O,K,0),symbol degree,infinity))
 ///

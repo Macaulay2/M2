@@ -134,7 +134,24 @@ random(CoherentSheaf, CoherentSheaf) := SheafMap => opts -> (G, F) -> (
     assertSameVariety(G, F);
     map(G, F, random(module G, module F, opts)))
 
-isWellDefined SheafMap := f -> (
+-- Validate the stored domain independently of the constructor's truncation cache.
+-- Keep one computed tail and one alternate presentation already checked against it.
+validStoredSheafMapSource := (F, d, N) -> (
+    M := module F;
+    if d === infinity then return (N == 0 and zeroSheafMapSource M);
+    previous := F.cache#(symbol validStoredSheafMapSource) ?? null;
+    known := previous =!= null and previous#0 === M and previous#1 === d;
+    if known and (N === previous#2 or N === previous#3) then return true;
+    -- Construction can accept a fuller domain and restrict it. The stored
+    -- domain itself must already represent the cutoff.
+    D := if known then previous#2 else if d <= min flatten degrees M then M
+        else truncate(d, M, MinimalGenerators => false);
+    if N =!= D and N != D and not (N == 0 and D == 0) and
+        not (try isIsomorphism inducedMap(N, D) else false) then return false;
+    F.cache#(symbol validStoredSheafMapSource) = (M, d, D, N);
+    true)
+
+isWellDefined SheafMap := f -> try (
     assert'(set keys f === set {
             symbol variety, symbol source, symbol target,
             symbol degree, symbol map, symbol cache },
@@ -144,17 +161,23 @@ isWellDefined SheafMap := f -> (
         instance(f.cache, CacheTable) and instance(f.map, Matrix) and
         (instance(f.degree, ZZ) or f.degree === infinity),
         "the hash table does not have the expected values")
-    and assert'(same {f.variety, variety f.source, variety f.target} and
+    and isWellDefined f.source and (f.source === f.target or isWellDefined f.target)
+    and assert'(f.variety === variety f.source and f.variety === variety f.target and
         ring f.map === ring f.variety,
         "underlying variety or ring does not match")
-    and isWellDefined f.source and isWellDefined f.target
-    and assert'(isSheafMapMatrix f.map, "expected a well-defined homogeneous matrix")
     and assert'(module f.target === target f.map, "matrix target does not match target sheaf")
-    and assert'(f.degree =!= infinity or (zeroSheafMapSource module f.source and zeroSheafMapSource source f.map),
-        "infinite truncation requires a zero source sheaf")
-    and assert'(representsSheafMapSource(sheafMapSource(f.degree, module f.source), f.degree, source f.map),
-        "matrix source does not match the declared truncation")
-    )
+    and (
+        m := f.map;
+        N := source m;
+        a := raw m;
+        assert'(instance(m.cache, CacheTable) and source a === raw cover N and
+            target a === raw cover target m, "matrix does not match its free covers")
+        -- Matrix copies may share a cache. Check the actual entries and source relations.
+        and assert'(isHomogeneous a and isHomogeneous N and (isFreeModule N or isWellDefined m),
+            "expected a well-defined homogeneous matrix")
+        and assert'(validStoredSheafMapSource(f.source, f.degree, N),
+            "matrix source does not match the declared truncation"))
+    ) else assert'(false, "malformed sheaf map data")
 
 -- basic methods
 source  SheafMap := CoherentSheaf => f -> f.source
@@ -460,14 +483,84 @@ minimalSheafMapLift = f -> (
 
 lift SheafMap := SheafMap => opts -> minimalSheafMapLift
 
--- TODO: this needs to be improved: there are more inducedMap methods to add
+-- If the module map fails, test the obstructions on Proj. Each bound is in
+-- source degrees: an obstruction in degree j to a degree-k map disappears
+-- from the source in degrees strictly greater than j-k.
+inducedMapBound := (obstruction, k, message) -> (
+    bound := vertexDegreeBound image obstruction;
+    if bound === infinity then error("inducedMap: " | message);
+    1 + bound - k)
+
+inducedMapOnTail := (G, F, m, d, requestedDegree) -> (
+    N := module G; M := module F;
+    A := source m; B := target m;
+    k := first degree m;
+    -- Lift the new source generators modulo the old source relations. The
+    -- targets compare in the quotient by both sets of ambient relations.
+    -- A value in the requested target is unique on Proj precisely when
+    -- its map to this common quotient has kernel supported at the vertex.
+    U := coker relations A; V := coker(relations B | relations N);
+    i := map(U,A,generators A);
+    j := map(V,N,generators N);
+    modA := inducedMap(coker i,U);
+    modN := inducedMap(coker j,V);
+    ambiguity := vertexDegreeBound ker j;
+    if ambiguity === infinity then error "inducedMap: target coordinates are ambiguous on Proj";
+    d = max(d, 1 + ambiguity - k, inducedMapBound(modA * map(U,cover M,generators M), 0,
+            "new source does not lie in the original source on Proj"));
+    while true do (
+        T := sheafMapSource(d,M);
+        a := map(U,cover T,generators T);
+        u := a // i;
+        if i*u != a then error "inducedMap: could not lift the source generators";
+        values := map(V,cover T,generators B * cover(m*u),Degree => degree m);
+        e := inducedMapBound(modN * values, k, "image does not lie in the target on Proj");
+        if e <= d then (
+            h := map(N,cover T,values // j,Degree => degree m);
+            if j*h != values then error "inducedMap: could not recover the target coordinates";
+            e = inducedMapBound(h * presentation T, k, "map does not descend through the source relations on Proj");
+            if e <= d then (
+                deg := if requestedDegree === null then degree m else requestedDegree;
+                return map(G,F,map(N,T,h,Degree => deg),d)));
+        d = e))
+
+-- Keep the last induced map for a named source. Compare the
+-- input map itself: distinct maps may share endpoints and even a cache.
+protect lastInducedSheafMap
+induceOnSheaves := (G, F, f, deg) -> (
+    M := module F; N := module G;
+    if F.cache.?lastInducedSheafMap then (
+        (oldMap, oldDegree, previous) := F.cache.lastInducedSheafMap;
+        if oldMap === f and oldDegree === deg and source previous === F and target previous === G then return previous);
+    m := if f === null then id_(ambient M) else matrix f;
+    -- A zero tail can be the rank-zero free module, which has lost the
+    -- ambient presentation needed to induce a map from another source.
+    if f =!= null and source m =!= module source f and source m == 0 then
+        m = map(target m,module source f,0,Degree => degree m);
+    d := if f === null or f.degree === infinity then sheafMapMinDegree M else f.degree;
+    h := if f === null then (
+        if ambient M =!= ambient N then error "inducedMap: expected the same ambient free module";
+        if M === N and deg === null then id_M else try inducedMap(N,M,Degree => deg) else null)
+    else (
+        if ambient M =!= ambient module source f or ambient N =!= ambient target m
+        then error "inducedMap: expected compatible ambient free modules";
+        try inducedMap(N,sheafMapSource(d,M),m,Degree => deg) else null);
+    -- Even with Verify=>false, unchecked module division can discard a
+    -- remainder that vanishes only after restricting to a higher degree.
+    result := if h =!= null then map(G,F,h,d) else inducedMapOnTail(G,F,m,d,deg);
+    F.cache.lastInducedSheafMap = (f,deg,result);
+    result)
+
 inducedMap(CoherentSheaf, CoherentSheaf) := SheafMap => opts -> (G, F) -> (
     assertSameVariety(G, F);
-    map(G, F, inducedMap(module G, module F, opts)))
+    induceOnSheaves(G,F,null,opts.Degree))
+
 inducedMap(CoherentSheaf, CoherentSheaf, SheafMap) := SheafMap => opts -> (G, F, f) -> (
     assertSameVariety(G, F, f);
-    M := sheafMapSource(f.degree, module F);
-    map(G, F, inducedMap(module G, M, matrix f, opts), f.degree))
+    if G === target f and (opts.Degree === null or opts.Degree === degree f) then (
+        if F === source f then return f;
+        if source f === G and matrix f === id_(module G) then return inducedMap(G,F));
+    induceOnSheaves(G,F,f,opts.Degree))
 
 -----------------------------------------------------------------------------
 -- Direct sums and components

@@ -184,7 +184,56 @@ Node
     (inducedMap, CoherentSheaf, CoherentSheaf)
     (inducedMap, CoherentSheaf, CoherentSheaf, SheafMap)
   Headline
-    induced maps on coherent sheaves
+    induce a map on subquotient sheaves
+  Usage
+    inducedMap(G,F)
+    inducedMap(G,F,f)
+  Description
+    Text
+      Both forms give a map from F to G on the same projective variety.
+      The two-argument form uses the identity on the common ambient free
+      module of the two presentations. It gives, for example, the inclusion
+      of an ideal sheaf into the structure sheaf and the projection onto
+      the quotient by that ideal. Their composite is zero.
+    Example
+      S = QQ[x,y]; X = Proj S; O = OO_X^1;
+      I = sheaf(X,ideal x); Q = sheaf(X,S^1/ideal x);
+      i = inducedMap(O,I); q = inducedMap(Q,O);
+      q*i == 0
+    Text
+      The three-argument form uses the matrix of @TT "f"@. The new source
+      and target must have compatible module presentations. For instance,
+      if F is a subsheaf of the source and G a subsheaf of the target,
+      the restriction of @TT "f"@ to F must land in G. For quotient
+      presentations the matrix must also carry source relations to target
+      relations. In this example multiplication by $x$ takes $(x)$ into
+      $(x^2)$. The two inclusions give a commuting square.
+    Example
+      J = sheaf(X,ideal(x^2)); j = inducedMap(O,J);
+      f = sheaf(X,map(S^1,S^1,{{x}},Degree=>{1}),2);
+      h = inducedMap(J,I,f);
+      (source h === I, target h === J, j*h == f*i)
+      (h.degree, degree h)
+    Text
+      In this square the original source cutoff 2 suffices, so @TT "h.degree"@ is 2.
+      The homogeneous matrix degree @TT "degree h"@ is @TT "{1}"@.
+      The @TT "Degree"@ option to @TO inducedMap@ specifies this homogeneous degree.
+    Text
+      Either form can use a higher source cutoff when containment or descent
+      holds only after sheafification. For example, the inclusion of the
+      square of the irrelevant ideal into the polynomial ring becomes an
+      isomorphism on projective space. The inverse induced by the ambient
+      identity starts in degree 2. A containment or relation that still
+      fails on the projective variety raises an error, including with
+      @TT "Verify=>false"@.
+    Example
+      T = sheaf(X,truncate(2,S^1)); inclusion = inducedMap(O,T);
+      back = inducedMap(T,O);
+      (back.degree, inclusion*back == id_O, back*inclusion == id_T)
+  SeeAlso
+    (map, CoherentSheaf, CoherentSheaf, Matrix)
+    (inducedMap, Module, Module)
+    (inducedMap, Module, Module, Matrix)
 
 -- Node
 --   Key
@@ -204,7 +253,7 @@ Node
   Key
     (matrix, SheafMap)
   Headline
-    the morphism of modules representing a morphisms of coherent sheaves
+    the module map representing a morphism of coherent sheaves
   Usage
     matrix phi
     phi.map
@@ -227,10 +276,25 @@ Node
     phi:SheafMap
   Outputs
     :Boolean
---  Description
---    Text
---    Example
+  Description
+    Text
+      Checks the stored map and its endpoints on their common projective
+      variety. Its matrix must be homogeneous over the coordinate ring,
+      respect the relations of its source and have the declared target
+      module. The matrix source must present the truncation of the source
+      sheaf's module at @TT "phi.degree"@. A cutoff of @TT "infinity"@
+      requires a zero matrix source and a zero source sheaf. Malformed
+      map data give @TT "false"@. Set @TT "debugLevel = 1"@ to print a
+      diagnostic when a check fails.
+    Text
+      Several representatives of the same sheaf map can pass these checks.
+      Here the identity is represented on the degree-three truncation.
+    Example
+      S = QQ[x,y]; X = Proj S; O = OO_X^1;
+      f = map(O,O,id_(S^1),3);
+      (isWellDefined f, f.degree, f == id_O)
   SeeAlso
+    (map, CoherentSheaf, CoherentSheaf, Matrix)
     (isWellDefined, CoherentSheaf)
     (isWellDefined, Variety)
     (isWellDefined, Matrix)
