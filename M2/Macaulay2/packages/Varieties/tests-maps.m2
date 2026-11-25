@@ -1123,3 +1123,70 @@ TEST /// -- sheaf-zero graded blocks and factorizations over the integers
     g=t^2*E^[1]; f=t*E^[1]; v=quotient'(f,g)
     assert(v*g==f and degree v=={-1})
 ///
+
+TEST /// -- tensor on a point, its unit, and a map defined only on a tail
+    S=QQ[x,y]; X=Proj S; O=OO_X^1; P=sheaf(X,comodule ideal x)
+    M=module P; T=truncate(3,M,MinimalGenerators=>false)
+    a=map(P,P,inducedMap(M,T),3)
+    u=a**a; Q=P**P
+    assert(source u===Q and target u===Q and u==id_Q)
+    scan({OO_X**a,a**OO_X,O**a,a**O},h->
+        assert(source h===P and target h===P and h==id_P))
+    assert(a^**0==id_O and a^**1==a and a^**3==id_(P^**3))
+    L=P(-1); t=map(P,L,map(M,module L,{{y}})); divY=inverse t
+    assert(numcols basis(0,Hom(M,module L))==0)
+    v=divY**a
+    assert(source v===Q and target v===(L**P))
+    assert((t**id_P)*v==id_Q and v*(t**id_P)==id_(L**P))
+///
+
+TEST /// -- tensor acts on Koszul differentials and composes in both slots
+    S=QQ[x,y,z]; X=Proj S; N=S^2
+    A=map(N,N,{{1,2},{0,1}}); B=map(N,N,{{1,0},{3,1}})
+    a=sheaf(X,A); b=sheaf(X,B)
+    tensorAB=a**b
+    assert(matrix tensorAB==A**B and isWellDefined tensorAB)
+    assert((b**a)*(a**b)==(b*a)**(a*b))
+    assert(matrix((b**a)*(a**b))==(B*A)**(A*B))
+    w=(x*a)**(y*b); assert(degree w=={2} and matrix w==(x*A)**(y*B))
+    assert(degree((x*a)^**3)=={3} and matrix((x*a)^**3)==(x*A)^**3)
+    d1=koszul_1 vars S; d2=koszul_2 vars S
+    -- The incoming representative is supplied only on its degree-five tail.
+    T=truncate(5,source d2,MinimalGenerators=>false)
+    f=map(sheaf(X,target d2),sheaf(X,source d2),d2*inducedMap(source d2,T),5)
+    out=sheaf(X,d1)**a; inc=f**b
+    assert(source inc===(source f**source b) and target inc===(target f**target b))
+    assert(inc==sheaf(X,d2**B) and out==sheaf(X,d1**A) and out*inc==0)
+///
+
+TEST /// -- evaluate the tensor of a Koszul complex at [0:1] and check its differentials
+    S=QQ[x,t]; X=Proj S; O=OO_X^1; P=sheaf(X,comodule ideal x)
+    d1=sheaf(X,koszul_1 vars S); d2=sheaf(X,koszul_2 vars S)
+    restrict=(f,d)->(M:=module source f; T:=truncate(d,M,MinimalGenerators=>false);
+        map(target f,source f,matrix f*inducedMap(M,T),d))
+    p=restrict(id_P,2); out=p**restrict(d1,3); inc=p**restrict(d2,4)
+    A=P**source d2; B=P**source d1; C=P**target d1
+    assert(source inc===A and target inc===B and source out===B and target out===C)
+    assert(out==map(C,B,map(module C,module B,{{0,t}})) and inc==map(B,A,map(module B,module A,{{-t},{0}})))
+    assert(out*inc==0 and rank HH^0 inc==1 and rank HH^0 out==1 and homology(out,inc)==0)
+    -- Tensoring two tail inclusions can create a nonzero vertex-supported kernel.
+    i=matrix restrict(id_O,1); j=i**i
+    assert(dim ker j==0 and dim coker j==0 and ker j!=0 and coker j!=0)
+    assert(restrict(id_O,1)**restrict(id_O,2)==id_(O**O))
+    U=pullback {id_P}; assert((id_U)(0)===id_(U(0)) and (id_U)^**1===id_(U^**1))
+    assert(try ((id_U)^**(-1);false) else true)
+    assert(try (O**(OO_(Spec S)^1);false) else true)
+///
+
+TEST /// -- pruning commutes with the multilinear operations via the pruning comparisons
+    debug Varieties
+    S=QQ[x,t]; R=S/ideal(x^2); X=Proj R; P=sheaf(X,comodule ideal R_0); L=P(-1); F=P++P; G=L++L;
+    den=map(F,G,map(module F,module G,{{R_1,R_1},{0,R_1}},Degree=>{0}));
+    f=inverse den; v=map(G,F,f,Degree=>3); g=prune v;
+    p=pruningComparison(F,prune F); q=pruningComparison(G,prune G);
+    assert(g*p==q*f);
+    assert((g**g)*(p**p)==(q**q)*(f**f));
+    scan({exteriorPower,symmetricPower},op->assert(op(2,g)*op(2,p)==op(2,q)*op(2,f)));
+    assert(dual p*dual g==dual f*dual q);
+    assert((f(2))(-1)==f(1) and (f**OO_X^1(2))==f(2));
+///

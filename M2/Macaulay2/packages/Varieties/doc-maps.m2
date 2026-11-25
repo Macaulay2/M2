@@ -4,9 +4,6 @@ undocumented {
     (symbol +,   SheafMap, SheafMap),
     (symbol *,   RingElement, SheafMap), (symbol *, ZZ, SheafMap),
     (symbol -,   SheafMap, SheafMap), (symbol -, SheafMap),
-    (symbol **,  SheafMap, SheafMap),
-    (symbol **,  SheafMap, SheafOfRings),  (symbol **, SheafOfRings, SheafMap),
-    (symbol **,  SheafMap, CoherentSheaf), (symbol **, CoherentSheaf, SheafMap),
     (symbol |,   SheafMap, SheafMap),
     (symbol ||,  SheafMap, SheafMap),
     }
@@ -47,6 +44,9 @@ Node
     (inducedMap, CoherentSheaf, CoherentSheaf)
     (pullback, SheafMap, SheafMap)
     (quotient, SheafMap, SheafMap)
+    (tensor, SheafMap, SheafMap)
+    (dual, SheafMap)
+    (exteriorPower, ZZ, SheafMap)
 
 Node
   Key
@@ -362,27 +362,89 @@ Node
 
 Node
   Key
+    (tensor, SheafMap, SheafMap)
+    (symbol **, SheafMap, SheafMap)
+    (symbol **, SheafMap, SheafOfRings)
+    (symbol **, SheafOfRings, SheafMap)
+    (symbol **, SheafMap, CoherentSheaf)
+    (symbol **, CoherentSheaf, SheafMap)
     (symbol ^**, SheafMap, ZZ)
   Headline
-    repeatedly tensors a map
+    tensor morphisms of coherent sheaves
   Usage
+    f ** g
+    tensor(f,g)
     f ^** n
-  Inputs
-    f:SheafMap
-      a sheaf map
-    n:ZZ
-      a non-negative integer
-  Outputs
-    :SheafMap
-      the sheaf map f tensor n times
   Description
     Text
-      This will create a sheaf map g which is the tensor of f with itself.
+      For $f:F\to G$ and $g:H\to K$ on the same projective scheme, the
+      tensor product maps $F\otimes H$ to $G\otimes K$ and sends
+      $u\otimes v$ to $f(u)\otimes g(v)$. Its homogeneous degree is
+      the sum of the two map degrees. A sheaf in either position supplies
+      its identity map. The structure sheaf is the tensor unit.
+    Text
+      Representatives on proper source truncations can give a different
+      module presentation for the tensor product. The inclusions of those
+      truncations induce an isomorphism on the projective scheme, which
+      identifies the source with @TT "source f ** source g"@.
+      For a nonnegative integer @TT "n"@, @TT "f ^** n"@ takes the
+      tensor product of @TT "n"@ copies of the map. Its zeroth power is
+      the identity of the structure sheaf.
     Example
-      R = QQ[x,y,z]
-      X = variety R
-      f = sheafHom(OO_X, OO_X)
-      g = f ^** 2
+      R=QQ[x,y]; X=Proj R; P=sheaf(X,R^1/ideal x); M=module P;
+      T=truncate(3,M,MinimalGenerators=>false);
+      f=map(P,P,inducedMap(M,T),3);
+      (source(f**f) === P**P, f**f == id_(P**P), f^**0 == id_(OO_X^1))
+
+Node
+  Key
+    (dual, SheafMap)
+  Headline
+    pull back local functionals along a sheaf map
+  Usage
+    dual f
+  Description
+    Text
+      For $f:F\to G$, the result maps $G^\vee$ to $F^\vee$ by
+      $\lambda\mapsto\lambda\circ f$. It has the homogeneous degree of
+      @TT "f"@ and reverses the order of composition. On free modules
+      it is represented by the transpose. If the input matrix is defined
+      on a proper source truncation, restriction identifies the dual of
+      that truncation with the dual of the named source sheaf on Proj.
+    Example
+      R=QQ[x,y]; X=Proj R; f=sheaf(X,map(R^1,R^2,{{x,y}},Degree=>{1}));
+      h=dual f;
+      (source h === dual target f, target h === dual source f, matrix h)
+  SeeAlso
+    (dual, CoherentSheaf)
+
+Node
+  Key
+    (exteriorPower, ZZ, SheafMap)
+    (symmetricPower, ZZ, SheafMap)
+  Headline
+    take an exterior or symmetric power of a sheaf map
+  Usage
+    exteriorPower(d,f)
+    symmetricPower(d,f)
+  Description
+    Text
+      For $f:F\to G$, these maps go from $\bigwedge^d F$ to
+      $\bigwedge^d G$ and from $\operatorname{Sym}^d F$ to
+      $\operatorname{Sym}^d G$, respectively. They apply $f$ to
+      each factor of a wedge or a product. Symmetric powers use
+      ordinary polynomial multiplication over the coefficient field
+      or ring, including its binomial coefficients.
+    Text
+      For $d>0$ the homogeneous degree is $d$ times that of $f$.
+      The first power returns $f$, and the zeroth power returns the
+      identity of the structure sheaf. If $f$ is represented on a
+      proper truncation, its inclusion identifies the power of that
+      truncation with the power of $F$ after sheafification.
+    Example
+      R=QQ[x,y]; X=Proj R; f=sheaf(X,matrix{{1_R,1},{0,1}});
+      matrix symmetricPower(2,f)
+      matrix exteriorPower(2,f)
 
 Node
   Key

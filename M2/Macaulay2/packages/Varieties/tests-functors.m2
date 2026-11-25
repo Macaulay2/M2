@@ -65,3 +65,66 @@ TEST /// -- Ext^1 transports the nonsplit extension on a double point
   assert((pull,post,both)==(2,3,6))
   assert(Ext^1(f,L)==pull*id_V and Ext^1(K,g)==post*id_V and Ext^1(f,g)==both*id_V)
 ///
+
+TEST /// -- exterior and ordinary symmetric powers of graded sheaf maps
+  R=(ZZ/2)[x,y]; X=Proj R; O=OO_X^1; E=O++O
+  a=map(E,E,map(module E,module E,{{1_R,1},{0,1}}))
+  b=map(E,E,map(module E,module E,{{1_R,0},{1,1}}))
+  A=symmetricPower(2,a); B=symmetricPower(2,b)
+  -- In characteristic two (u+v)^2 has no mixed term, while u(u+v) does.
+  assert(entries matrix A=={{1_R,1_R,1_R},{0_R,1_R,0_R},{0_R,0_R,1_R}})
+  assert(symmetricPower(2,b*a)==B*A and symmetricPower(2,a*b)==A*B and B*A!=A*B)
+  scan({exteriorPower,symmetricPower},op->(
+      C:=op(2,E); h:=op(2,a); g:=op(2,x*a);
+      assert(source h===C and target h===C and degree g=={2} and g==x^2*h);
+      assert(op(2,id_E)==id_C and op(1,a)===a);
+      assert(op(0,a)==id_O and isIsomorphism op(-1,a));
+      assert(op(2,map(E,E,0))==0)))
+  assert(exteriorPower(2,a,Strategy=>Cofactor)==id_(exteriorPower(2,E)))
+  assert(try (exteriorPower(2,id_E,Strategy=>symbol UnknownStrategy);false) else true)
+  assert(exteriorPower(3,a)==0)
+  P=pullback {a}; p=first P.cache.pullbackMaps
+  scan({exteriorPower,symmetricPower},op->(
+      assert(op(1,P)===P and source op(1,p)===op(1,P));
+      assert(source op(-1,p)===op(-1,P) and target op(-1,p)===op(-1,E))))
+///
+
+TEST /// -- powers of a nonfree point map on a proper source tail
+  R=QQ[x,y]; X=Proj R; K=sheaf(X,comodule ideal x); L=K(-1)
+  u=map(K,L,map(module K,module L,{{y}},Degree=>{0}))
+  g=u++u; f=inverse g; F=source f; G=target f
+  assert(numcols basis(0,Hom(module F,module G))==0)
+  scan({exteriorPower,symmetricPower},op->(
+      P:=op(2,F); Q:=op(2,G); a:=op(2,f); b:=op(2,g);
+      assert(source a===P and target a===Q and a*b==id_Q and b*a==id_P);
+      assert(a==op(2,map(G,F,f,Degree=>3)));
+      assert(rank HH^0 a==(if op===exteriorPower then 1 else 3))))
+///
+
+TEST /// -- symmetric cubes respect relations and shifts in rectangular presentations
+  R=QQ[x,y]; X=Proj R; O=OO_X^1
+  N=sheaf(X,coker matrix{{x},{-y}}); M=sheaf(X,coker matrix{{1_R,0},{-1,x},{0,-y}})
+  q=map(N,M,map(module N,module M,{{1,1,0},{0,0,1}}))
+  j=map(M,N,map(module M,module N,{{1,0},{0,0},{0,1}}))
+  h=map(O(1),N,map(module O(1),module N,{{y,x}},Degree=>{0}))
+  a=symmetricPower(3,q); b=symmetricPower(3,j); c=symmetricPower(3,h)
+  assert(a*b==id_(target a) and b*a==id_(source a))
+  assert(isIsomorphism c and rank HH^0 c==4 and symmetricPower(3,h*q)==c*a)
+  F=O(-2)++O(-1)++O; G=O(-1)++O
+  m=map(G,F,map(module G,module F,{{x,3,0},{x*y,y,2}},Degree=>{0}))
+  p=symmetricPower(3,m)
+  -- Four evaluations distinguish all four coefficients of a binary cubic.
+  scan({x,y,2*x,3*x},t->(
+      l:=map(O,G,map(module O,module G,{{t,1}},Degree=>{0}));
+      assert(matrix(symmetricPower(3,l)*p)==symmetricPower(3,matrix(l*m)))))
+///
+
+TEST /// -- symmetric powers over ZZ retain vertical torsion
+  R=ZZ[x,t]; X=Proj R; K=sheaf(X,comodule ideal(2*x)); E=K++K
+  P=symmetricPower(2,E)
+  assert(numgens module P==3 and annihilator module P==ideal(2*x))
+  assert(x*id_(module P)!=0 and (2*x)*id_(module P)==0)
+  a=map(E,E,map(module E,module E,{{1_R,1},{0,1}})); b=symmetricPower(2,a)
+  assert(source b===P and target b===P and entries matrix b=={{1_R,1_R,1_R},{0_R,1_R,2_R},{0_R,0_R,1_R}})
+  assert(symmetricPower(2,inverse a)*b==id_P)
+///

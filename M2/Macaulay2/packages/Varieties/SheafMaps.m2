@@ -512,31 +512,73 @@ components SheafMap := List => phi -> if phi.cache.?components then phi.cache.co
 -----------------------------------------------------------------------------
 -- Tensors and exterior/symmetric powers
 -----------------------------------------------------------------------------
--- TODO: take care of the case when the rings are different
--- FIXME: the source and target sheaves are not correct in this version
-tensor(SheafMap, SheafMap) := SheafMap => (phi, psi) -> sheaf(matrix phi ** matrix psi)
--- tensor(SheafMap, SheafMap) := SheafMap => (phi, psi) -> (
---     map(target phi ** target psi,
--- 	source phi ** source psi,
--- 	matrix phi ** matrix psi))
+-- Matrix tensor has a shortcut for the rank-one unit. The generator
+-- coordinates are unchanged, but its returned matrix can still have the
+-- original module endpoints instead of the named tensor presentations.
+sheafTensorMatrix := (B, A, m, n) -> (
+    h := m ** n;
+    if source h === A and target h === B then h
+    else map(B, A, raw h, Degree => degree m + degree n))
 
---possible fix for ill-definedness of tensor product
--*tensor(SheafMap, SheafMap) := SheafMap => (phi, psi) -> (
-    (F,G,d,e) := (module source phi, module source psi, phi.degree, psi.degree);
-    map(target phi ** target psi,
-	sheaf truncate(d + e, F ** G, MinimalGenerators => false),
-	truncate(d + e, matrix phi ** matrix psi), d + e))*-
+-- T -> M and U -> N become isomorphisms on Proj. Their tensor can
+-- have both a kernel and a cokernel at the irrelevant ideal.
+inverseTensorTail := (F, M, N, T, U) -> (
+    cache := F.cache;
+    key := symbol inverseTensorTail;
+    if cache#?key then (
+        (old, inv) := cache#key;
+        if old === (M,N,T,U) then return inv);
+    D := T ** U;
+    i := sheafTensorMatrix(module F, D, inducedMap(M,T), inducedMap(N,U));
+    h := inverse map(F, sheaf(variety F, D), i);
+    cache#key = ((M,N,T,U),h);
+    h)
+
+tensorSheafMaps := (f, g) -> (
+    assertSameVariety(f, g);
+    F := source f ** source g; G := target f ** target g;
+    M := module source f; N := module source g;
+    m := preferredSheafMatrix f; n := preferredSheafMatrix g;
+    unit := id_((ring m)^1);
+    if m === unit and source m === M and F === source g and G === target g then return g;
+    if n === unit and source n === N and F === source f and G === target f then return f;
+    if m == 0 or n == 0 then return map(G, F,
+        map(module G, module F, 0, Degree => degree m + degree n));
+    T := source m; U := source n;
+    if T === M and U === N then return map(G, F, sheafTensorMatrix(module G, module F, m, n));
+    inv := inverseTensorTail(F,M,N,T,U);
+    a := map(G, target inv, sheafTensorMatrix(module G, module target inv, m, n));
+    a * inv)
+
+-- Retain one partner per left operand, including for repeated tensor powers.
+tensor(SheafMap, SheafMap) := SheafMap => (f, g) -> (
+    key := (symbol tensor, f);
+    if f.cache#?key then (
+        (partner, previous) := f.cache#key;
+        if partner === g then return previous);
+    result := tensorSheafMaps(f, g);
+    f.cache#key = (g, result);
+    result)
 
 SheafMap ** SheafMap      := SheafMap => (phi, psi) -> tensor(phi, psi)
 SheafMap ** CoherentSheaf := SheafMap => (phi,   F) -> tensor(phi, id_F)
 CoherentSheaf ** SheafMap := SheafMap => (F,   phi) -> tensor(id_F, phi)
--- TODO: what do these do?!
+-- Tensoring with the structure sheaf uses its rank-one module.
 SheafMap ** SheafOfRings  := SheafMap => (phi, O) -> phi ** (O^1)
 SheafOfRings ** SheafMap  := SheafMap => (O, phi) -> (O^1) ** phi
 
-SheafMap^** ZZ := SheafMap => (f, n) -> BinaryPowerMethod(f, n, tensor,
-    f -> id_((sheaf variety f)^1),
-    f -> error "SheafMap ^** ZZ: expected non-negative integer")
+SheafMap^** ZZ := SheafMap => (f, n) -> (
+    if n < 0 then error "SheafMap ^** ZZ: expected non-negative integer";
+    if n == 0 then return id_((sheaf variety f)^1);
+    if n == 1 then return f;
+    -- Binary exponentiation can use several different partners for f.
+    key := (symbol ^**, f);
+    if f.cache#?key then (
+        (old, value) := f.cache#key;
+        if old === n then return value);
+    h := BinaryPowerMethod(f, n, tensor, null, null);
+    f.cache#key = (n,h);
+    h)
 
 -- TODO: move to Core
 Matrix  ^** ZZ := Matrix   => (f, n) -> BinaryPowerMethod(f, n, tensor,
@@ -549,11 +591,126 @@ SheafMap(ZZ) := SheafMap => (f, d) -> (
     L := (ring variety f)^{d};
     map((target f)(d), (source f)(d), matrix f ** id_L, Degree => f.degree - d))
 
--- TODO: can we also make the target to be the dual of the original source?
-dual SheafMap := SheafMap => options(dual, Matrix) >> o -> f -> map(null, dual target f, dual(matrix f, o))
+-- A functional on the target pulls back by the transpose on the free covers.
+-- For a presented module its dual consists of the functionals killing its relations.
+dualSheafMatrix := m -> (
+    t := transpose cover m;
+    D := dual source m; E := dual target m;
+    if target t === D and source t === E then t
+    else inducedMap(D, E, t, Degree => degree m))
 
-exteriorPower (ZZ, SheafMap) := SheafMap => o -> (d, phi) -> sheaf(phi.variety,  exteriorPower(d, matrix phi, o))
-symmetricPower(ZZ, SheafMap) := SheafMap =>      (d, phi) -> sheaf(phi.variety, symmetricPower(d, matrix phi))
+-- On a fixed tail, precomposition by its inclusion gives the same dual
+-- comparison for every map represented there.
+inverseDualTail := (D, DT, M, T) -> (
+    key := symbol inverseDualTail;
+    if D.cache#?key then (
+        (context, inv) := D.cache#key;
+        if context === (M,T) then return inv);
+    i := map(DT, D, dualSheafMatrix inducedMap(M, T));
+    h := inverse i;
+    D.cache#key = ((M,T),h);
+    h)
+
+dualSheafAction := (f, opts) -> (
+    D := dual source f; E := dual target f;
+    if opts === options Hom then (
+        m := preferredSheafMatrix f;
+        M := module source f; T := source m;
+        if m == 0 or module D == 0 or module E == 0 then return map(D, E,
+            map(module D, module E, 0, Degree => degree m));
+        a := dualSheafMatrix m;
+        if T === M then return map(D, E, a);
+        DT := sheaf(variety f, target a);
+        return inverseDualTail(D, DT, M, T) * map(DT, E, a));
+    -- Core's Hom options can change the presentations. Both Hom(M,R) and
+    -- dual M realize functionals in the dual of the same free cover.
+    h := sheafHom(f, OO_(variety f), opts);
+    if target h =!= D then h = inducedMap(D, target h) * h;
+    if source h === E then return h;
+    comparison := inducedMap(E, source h);
+    if opts.DegreeLimit === null or opts.DegreeLimit === {} then return h * inverse comparison;
+    back := try inverse comparison;
+    if back === null then error "dual: increase DegreeLimit to include the full source dual";
+    h * back)
+
+dual SheafMap := SheafMap => options(dual, Matrix) >> opts -> f -> (
+    key := (symbol dual, f);
+    if f.cache#?key then (
+        (previousOpts, previous) := f.cache#key;
+        if previousOpts === opts then return previous);
+    h := dualSheafAction(f, opts);
+    f.cache#key = (opts,h);
+    h)
+
+-- A free symmetric power uses weakly increasing tuples in engine order.
+-- For a presented module, Core uses the ordered monomials in the degree-d
+-- part of its symmetric algebra, modulo the relations of that algebra.
+symmetricPowerMonomials := (d, M, A) -> (
+    if isFreeModule M then return freeSymmetricMonomials(d, M);
+    key := (symbol symmetricPowerMonomials, d);
+    M.cache#key ??= matrix entries basis(d, A, SourceRing => ring M, Degree => {d, degreeLength ring M:0}))
+
+symmetricPowerMatrix := (d, m) -> (
+    M := source m; N := target m;
+    P := sheafSymmetricPowerModule(d, M); Q := sheafSymmetricPowerModule(d, N);
+    k := apply(degree m, e -> d*e);
+    if numgens P == 0 or numgens Q == 0 or m == 0 then return map(Q, P, 0, Degree => k);
+    if isFreeModule M and isFreeModule N and numrows m == 1
+    then return map(Q, P, symmetricPower(d, m), Degree => k);
+    -- Over a nonfield base the presentation uses all the monomials of the
+    -- free cover. Substitution on covers descends modulo the power relations.
+    integral := not isField coefficientRing ring m;
+    F := if integral then cover N else N;
+    A := symmetricAlgebra F;
+    -- Substitute each column for a generator and expand over the base ring.
+    -- This computes ordinary symmetric powers in every characteristic.
+    images := if integral or isFreeModule M then symmetricPower(d, vars A * promote(cover m, A))
+        else (
+            B := symmetricAlgebra M;
+            (symmetricAlgebra(A, B, m)) symmetricPowerMonomials(d, M, B));
+    mons := symmetricPowerMonomials(d, F, A);
+    c := last coefficients(images, Variables => gens A, Monomials => mons);
+    map(Q, P, sub(c, ring m), Degree => k))
+
+sheafPowerAction := (power, d, f, opts) -> (
+    if d == 1 then return f;
+    -- Consecutive uses of a differential need its same power. Keep the
+    -- latest action for each functor, and distinguish exterior strategies.
+    actionKey := (symbol sheafPowerAction, power);
+    context := (f, d, opts);
+    if f.cache#?actionKey then (
+        (oldContext, previous) := f.cache#actionKey;
+        if oldContext === context then return previous);
+    X := variety f;
+    M := module source f;
+    N := module target f;
+    onObject := L -> if power === symmetricPower then sheafSymmetricPowerModule(d, L) else exteriorPower(d, L, opts);
+    P := sheaf(X, onObject M);
+    if d <= 0 then return id_P;
+    m := preferredSheafMatrix f;
+    if M === N and m === id_M then return id_P;
+    k := apply(degree m, e -> d*e);
+    Q := sheaf(X, onObject N);
+    if module P == 0 or module Q == 0 or m == 0 then return map(Q, P, map(module Q, module P, 0, Degree => k));
+    onMatrix := h -> if power === symmetricPower then symmetricPowerMatrix(d, h) else (
+        a := exteriorPower(d, h, opts);
+        map(target a, source a, a, Degree => apply(degree h, e -> d*e)));
+    T := source m;
+    a := sheaf(X, onMatrix m);
+    -- On Proj the power of a tail inclusion is an isomorphism. Its matrix
+    -- can have a finite-length kernel as well as a finite-length cokernel.
+    if T =!= M then (
+        key := (symbol sheafPowerAction, power, d, opts, X, M);
+        compare := T.cache#key ??= inverse sheaf(X, onMatrix inducedMap(M, T));
+        a = a * compare);
+    f.cache#actionKey = (context, a);
+    a)
+
+exteriorPower (ZZ, SheafMap) := SheafMap => o -> (d, f) -> (
+    if d > 1 and o.Strategy =!= null and not RawMinorsStrategyCodes#?(o.Strategy)
+    then error "unrecognized strategy for computing exterior minors";
+    sheafPowerAction(exteriorPower, d, f, o))
+symmetricPower(ZZ, SheafMap) := SheafMap =>      (d, f) -> sheafPowerAction(symmetricPower, d, f, null)
 
 -----------------------------------------------------------------------------
 -- inverse

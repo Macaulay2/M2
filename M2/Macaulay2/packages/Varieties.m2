@@ -82,7 +82,7 @@ importFrom_Core {
     "getAttribute", "hasAttribute", "ReverseDictionary",
     "applyMethod", "applyMethod''", "functorArgs",
     "toString'", "expressionValue", "unhold", -- TODO: prune these
-    "concatBlocks", "concatCols", "concatRows",
+    "concatBlocks", "concatCols", "concatRows", "RawMinorsStrategyCodes",
     "addHook", "tryHooks", "cacheHooks",
     "liftModule", "liftMorphism",
     "isMorphism", "isAbelianCategory",
@@ -364,7 +364,8 @@ hilbertPolynomial CoherentSheaf := opts -> F -> hilbertPolynomial(module F, opts
 -- twist and powers
 -- TODO: sheaf should dehomogenize modules on Affine varieties
 SheafOfRings(ZZ)   := SheafOfRings  Sequence := CoherentSheaf => (O, a) -> O^1(a)
-CoherentSheaf(ZZ)  := CoherentSheaf Sequence := CoherentSheaf => (F, a) -> F ** (ring F)^{splice{a}}
+CoherentSheaf(ZZ)  := CoherentSheaf Sequence := CoherentSheaf => (F, a) ->
+    if a === 0 then F else F ** (ring F)^{splice{a}}
 SheafOfRings  ^ ZZ := SheafOfRings  ^ List   := CoherentSheaf => (O, n) -> sheaf(O.variety, (ring variety O)^n)
 CoherentSheaf ^ ZZ := CoherentSheaf ^ List   := CoherentSheaf => (F, n) -> sheaf(F.variety, F.module^n)
 dual CoherentSheaf := CoherentSheaf => options(dual, Module) >> o -> F -> sheaf(F.variety, dual(F.module, o))
@@ -391,9 +392,11 @@ CoherentSheaf.directSum = args -> (
     F.cache.components = toList args;
     F)
 CoherentSheaf ++ CoherentSheaf := CoherentSheaf => (F, G) -> CoherentSheaf.directSum(F, G)
-CoherentSheaf ** CoherentSheaf := CoherentSheaf => (F, G) -> sheaf(F.variety, F.module ** G.module)
-CoherentSheaf^** ZZ            := CoherentSheaf => (F, n) -> sheaf(F.variety, F.module ^** n)
-tensor(CoherentSheaf, CoherentSheaf) := CoherentSheaf => {} >> opts -> (F, G) -> sheaf(F.variety, tensor(F.module, G.module, opts))
+CoherentSheaf ** CoherentSheaf := CoherentSheaf => (F, G) -> tensor(F, G)
+CoherentSheaf^** ZZ            := CoherentSheaf => (F, n) -> if n === 1 then F else sheaf(F.variety, F.module ^** n)
+tensor(CoherentSheaf, CoherentSheaf) := CoherentSheaf => {} >> opts -> (F, G) -> (
+    assertSameVariety(F, G);
+    sheaf(F.variety, tensor(F.module, G.module, opts)))
 CoherentSheaf  / CoherentSheaf := CoherentSheaf => (F, G) -> sheaf(F.variety, F.module  / G.module)
 CoherentSheaf  / Ideal         := CoherentSheaf => (F, I) -> sheaf(F.variety, F.module  / I)
 Ideal * CoherentSheaf          := CoherentSheaf => (I, F) -> sheaf(F.variety, I * F.module)
@@ -410,9 +413,24 @@ component(CoherentSheaf, Thing) := (F, k) -> (
 
 -- multilinear ops
 -- TODO: document
+freeSymmetricMonomials = (d, F) -> (
+    F.cache#(symbol freeSymmetricMonomials, d) ??= symmetricPower(d, vars symmetricAlgebra F))
+
+sheafSymmetricPowerModule = (d, M) -> (
+    R := ring M;
+    if d <= 1 or isFreeModule M or isField coefficientRing R then return symmetricPower(d, M);
+    -- In a presentation F -> M, the relations of Sym^d M are products
+    -- of the linear relations with every degree-(d-1) monomial of F.
+    M.cache#(symbol sheafSymmetricPowerModule, d) ??= (
+        r := presentation M; F := target r;
+        A := symmetricAlgebra F;
+        products := (vars A * promote(r, A)) ** freeSymmetricMonomials(d-1, F);
+        c := last coefficients(products, Variables => gens A, Monomials => freeSymmetricMonomials(d, F));
+        coker map(symmetricPower(d, F), source r ** symmetricPower(d-1, F), sub(c, R), Degree => toList(degreeLength R:0))))
+
 determinant        CoherentSheaf  := CoherentSheaf => o ->     F  -> exteriorPower(rank F, F, o)
-exteriorPower (ZZ, CoherentSheaf) := CoherentSheaf => o -> (i, F) -> sheaf(F.variety,  exteriorPower(i, F.module, o))
-symmetricPower(ZZ, CoherentSheaf) := CoherentSheaf =>      (i, F) -> sheaf(F.variety, symmetricPower(i, F.module))
+exteriorPower (ZZ, CoherentSheaf) := CoherentSheaf => o -> (i, F) -> if i === 1 then F else sheaf(F.variety, exteriorPower(i, F.module, o))
+symmetricPower(ZZ, CoherentSheaf) := CoherentSheaf =>      (i, F) -> if i === 1 then F else sheaf(F.variety, sheafSymmetricPowerModule(i, F.module))
 
 annihilator CoherentSheaf := Ideal => o -> F -> annihilator(module F, o)
 
