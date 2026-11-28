@@ -82,20 +82,6 @@ toGlobalWeights (List, ParabolicGroup) := (S,P) -> (
     T
     )
 
--- returns the weight of R obtained by l by keeping only the components on the marked nodes
-projection = method();
-projection (Weight, ParabolicGroup) := (l,P) -> (
-    P0 := P#"parabolic";
-    R := globalRootSystem P;
-    I := toList(P0);
-    I = apply(I, t -> t-1);
-    I = sort I;
-    l = new MutableList from entries l;
-    for i in I do l#i = 0;
-    l = toList l;
-    l = weight(R,l)
-    );
-
 -- returns the only dominant weight conjugated to l and the index of l
 -- namely the minimal number of reflections need to conjugate l and v
 dominantConjugate = method();
@@ -125,28 +111,6 @@ isSingular (Weight,RootSystem) := (l,R) -> (
     any(1..rank(R), s -> eval(R,l,s) == 0)
     );
 
-fromPartitions = method();
-fromPartitions List := v -> (
-    n := length(v) -1;
-    R := rootSystemA(n);
-    l := for i from 0 to n -1 list (
-	v#i - v#(i+1) 
-	);
-    weight(R,l)
-    )
-
-toPartitions = method();
-toPartitions Weight := v -> (
-    v = entries v;
-    n := length(v);
-    s := sum  v;
-    l := {s};
-    for i from 0 to n -1 do (
-	l = l | {s - v_i};
-	s = s - v#i;
-	);
-    l
-    )
 
 
 ---------------------- rank and dimension ------------------------------
@@ -371,7 +335,7 @@ homogeneousCotangentBundle HomogeneousVariety := X -> (
     P := X#"parabolicSubgroup";
     l := sort toList set toList(1..rank(R)) -  P#"parabolic";
     if X#"isSimple" then (
-        if ((dynkinType R)#0)#0 == "A" then (
+        if ((orderedDynkinType R)#0)#0 == "A" then (
             bundleR := bundles X;
             F := {};
             if #l == 1 then return X#"cotangent" = tensorProduct(bundleR#0, dual bundleR#1);
@@ -382,22 +346,22 @@ homogeneousCotangentBundle HomogeneousVariety := X -> (
                 );
             return X#"cotangent" = filtrationBundle(F,X);
             )
-        else if ((dynkinType(R))#0)#0 == "B" and l == {1} then (
+        else if ((orderedDynkinType(R))#0)#0 == "B" and l == {1} then (
             return X#"cotangent" = dual homogeneousTangentBundle X;
             )
-        else if ((dynkinType(R))#0)#0 == "C" and l == {rank R} then (
+        else if ((orderedDynkinType(R))#0)#0 == "C" and l == {rank R} then (
             return X#"cotangent" = homogeneousVectorBundle({weight(R,flatten {toList((rank R -2) :0),2,-2})},{1},X);
             )
-        else if ((dynkinType(R))#0)#0 == "D" and l == {1} then (
+        else if ((orderedDynkinType(R))#0)#0 == "D" and l == {1} then (
             return X#"cotangent" = homogeneousVectorBundle({weight(R,flatten {-2,1,toList((rank R -2) :0)})},{1},X);
             ) 
-        else if ((dynkinType(R))#0)#0 == "D" and l == {rank R} then (
+        else if ((orderedDynkinType(R))#0)#0 == "D" and l == {rank R} then (
             return X#"cotangent" = homogeneousVectorBundle({weight(R,flatten {toList((rank R -3) :0),1,0,-2})},{1},X);
             )
-        else if ((dynkinType(R))#0)#0 == "E" and ((dynkinType(R))#0)#1 == 6 and l == {1} then (
+        else if ((orderedDynkinType(R))#0)#0 == "E" and ((orderedDynkinType(R))#0)#1 == 6 and l == {1} then (
             return X#"cotangent" = homogeneousVectorBundle({weight(R,{-2,0,1,0,0,0})},{1},X);
             )
-        else if ((dynkinType(R))#0)#0 == "E" and ((dynkinType(R))#0)#1 == 7 and l == {7} then (
+        else if ((orderedDynkinType(R))#0)#0 == "E" and ((orderedDynkinType(R))#0)#1 == 7 and l == {7} then (
             return X#"cotangent" = homogeneousVectorBundle({weight(R,{0,0,0,0,0,1,-2})},{1},X);
             ) 
         else (
@@ -419,7 +383,7 @@ pullBack(HomogeneousVariety,List,FiltrationBundle) := (X,l,F) -> (
     R := X#"rootSystem";
     P := X#"parabolicSubgroup";
     lM2 := l/(i -> i-1); 
-    dyn := dynkinType R;
+    dyn := orderedDynkinType R;
     oldWeights := F#"weights"/(v -> entries v);
     newWeights := oldWeights/(v -> {});
     for i from 0 to #dyn-1 do (

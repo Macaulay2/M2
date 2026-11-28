@@ -21,47 +21,14 @@ bott HomogeneousVectorBundle := E -> (
     );
 
 
-cohomology FiltrationBundle := o -> E -> (
-    if E#"cohomology" =!= null then return (E#"cohomology",new HashTable from {});
-    if E#"totally reducible" then return (bott E,new HashTable from {});
-    F := reverse E#"factors";
-    H1 := bott F#0;
-    H2 := bott F#1;
-    if (bott(F#0 * dual F#1))#1 =!= 0 then (
-        H := centralMemberCohomology(H1,H2,new HashTable from {},new HashTable from {});
-        )
-    else H = (H1 + H2,new HashTable from {}); -- if the ses splits the cohomology are known
-    -- start with the nested ses
-    for i from 2 to #F-1 do (
-        H = centralMemberCohomology(H#0,bott F#i,H#1,new HashTable from {});
-        );
-    R := (E#"underlyingVariety")#"rootSystem";
-    d := dim(E#"underlyingVariety");
-    ro := halfSumOfRoots(R);
-    M := new MutableList;
-    i := 0;
-    for l in E#"weights" do (
-        if not isSingular(l+ro,R) then (
-            M#i = (dominantConjugate(l+ro,R))#1;
-            i = i + 1;
-            );
-        );
-    M = set(0..d) - set(toList M);
-    H' := new MutableList from H#0;
-    for m in toList M do (H')#m = sub(0,ring (H#0)_0);
-    E#"cohomology" = toList H'; 
-    E#"cohomologyBounds" = H#1;
-    (E#"cohomology", E#"cohomologyBounds")
-    );
-
--- this method is written just to allow to compute cohomology using the shortcut HH
+cohomology FiltrationBundle :=
 homology FiltrationBundle := o -> E -> (
     if E#"cohomology" =!= null then return (E#"cohomology",new HashTable from {});
     if E#"totally reducible" then return (bott E,new HashTable from {});
     F := reverse E#"factors";
     H1 := bott F#0;
     H2 := bott F#1;
-    if ((cohomology(F#0 * dual F#1))#0)#1 =!= 0 then (
+    if (bott(F#0 * dual F#1))#1 =!= 0 then (
         H := centralMemberCohomology(H1,H2,new HashTable from {},new HashTable from {});
         )
     else H = (H1 + H2,new HashTable from {}); -- if the ses splits the cohomology are known

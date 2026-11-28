@@ -22,14 +22,14 @@ newParabolic (RootSystem,Set) := (R,S) -> (
     for i in toList S do if not (instance(i,ZZ) and i>0 and i<=rank(R)) then error "The indices designating the simple roots in the parabolic need to be integers at least 1 and at most the rank of the root system.";
     P := new ParabolicGroup from {
         symbol cache => new CacheTable,
-        "dynkinType" => dynkinType(dynkinDiagram(R)),
+        "dynkinType" => orderedDynkinType R,
         "parabolic" => parabolic(R,S)
         }
     )
 
 homogeneousVariety = method(TypicalValue => HomogeneousVariety);
 homogeneousVariety (RootSystem,ParabolicGroup) := (R,P) -> (
-    if #(dynkinType R) == 1 then ( -- case R is simple
+    if #(orderedDynkinType R) == 1 then ( -- case R is simple
         return X := new HomogeneousVariety from {
             symbol cache => new CacheTable,
             "dynkinType" => P#"dynkinType",
@@ -47,7 +47,7 @@ homogeneousVariety (RootSystem,ParabolicGroup) := (R,P) -> (
             };
         );
     F := {}; -- list of simple factors
-    dyn := dynkinType R;
+    dyn := orderedDynkinType R;
     Psorted := sort toList P#"parabolic";
     for i from 0 to #dyn-1 do (
         Ri := rootSystem dynkinType {dyn#i};
@@ -247,7 +247,7 @@ bundles HomogeneousVariety := X -> (
     R := X#"rootSystem";
     P := X#"parabolicSubgroup";
     l := sort toList set toList(1..rank(R)) -  P#"parabolic"; -- lista dei nodi colorati
-    if all(dynkinType R, dyn -> (dyn)#0 == "A") and X#"isSimple" then (
+    if all(orderedDynkinType R, dyn -> (dyn)#0 == "A") and X#"isSimple" then (
 	v := new MutableList from rank R:0;
 	if l#0 == 1 then v#(l#0-1) = -1;
 	if l#0 =!= 1 then v#(l#0-2) = 1, v#(l#0-1) = -1;
