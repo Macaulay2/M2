@@ -658,6 +658,23 @@ TEST /// -- two-sided inverses, even when one presentation has finite-length def
     assert(source b === B and target b === A and b*inverse b == id_A)
 ///
 
+TEST /// -- valid sheaf maps with a shared cache retain their own arithmetic
+    S=QQ[x,y]; X=Proj S; O=OO_X^1; i=id_O
+    changeMatrix=m->new SheafMap from (pairs i / (p->if p#0===symbol map then symbol map=>m else p))
+    f=changeMatrix(2*matrix i); z=changeMatrix(0*matrix i)
+    assert(f.cache===i.cache and z.cache===i.cache and isWellDefined f and isWellDefined z)
+    tail=map(O,O,i,Degree=>2)
+    assert(i==tail and f!=tail and i==tail and z!=tail)
+    -- Prime the identity shortcut on both sides of a change of presentation.
+    A=sheaf(X,truncate(1,module O)); j=id_A; a=i*j; b=j*i
+    assert(A=!=O and (f*j-2*a)==0 and (j*f-2*b)==0)
+    assert(inverse i==i); h=inverse f
+    assert(matrix h*matrix f==matrix i and matrix f*matrix h==matrix i)
+    assert(inverse h===f and 8*matrix(f^(-3))==matrix i and matrix(i^(-3))==matrix i)
+    assert(try (inverse z; false) else true)
+    assert(try (z^(-1); false) else true)
+///
+
 TEST /// -- composition and pruning in different presentations
     S=QQ[a..d]; X=Proj S
     A=sheaf(X,module ideal a); B=sheaf(X,module ideal b); C=sheaf(X,module ideal c)
@@ -831,6 +848,21 @@ TEST /// -- homology of genuine tails and of pairs sharing a map cache
   k=new SheafMap from (pairs g / (p->if p#0===symbol map then symbol map=>matrix wrong else p))
   assert(homology(g,f)==0 and isWellDefined k and k.cache===g.cache)
   assert(try (homology(k,f);false) else true)
+///
+
+TEST /// -- kernels and cokernels distinguish vertex support from a vertical fiber
+    S=ZZ[x,y]; X=Proj S; O=OO_X^1; M=module O; J=ideal vars S
+    inc=sheaf(X,inducedMap(M,module J))
+    p=sheaf(X,map(M,M++(M/J^2),{{1,0}}))
+    scan({inc,p},f->(
+        assert(ker f==0 and coker f==0);
+        assert(isInjective f and isSurjective f and isIsomorphism f);
+        g:=inverse f; assert(g*f==id_(source f) and f*g==id_(target f))))
+    w=2*id_O
+    assert(isInjective w and not isSurjective w and not isIsomorphism w)
+    assert(coker w!=0 and sheaf(X,M/ideal(2_S,x))!=0)
+    -- The affine origin survives sheafification on Spec.
+    Y=Spec S; assert(sheaf(Y,M/J)!=0 and sheaf(Y,S^0)==0)
 ///
 
 TEST /// -- vertex support over the integers, including a vertical closed point
@@ -1279,4 +1311,18 @@ TEST /// -- validate the stored representative, including copies sharing auxilia
     T0=subquotient(matrix{{x}},matrix{{x}})
     assert(T0==0 and isWellDefined replaceField(k,symbol map,map(S^1,T0,0)))
     assert(not isWellDefined replaceField(map(O,K,0),symbol degree,infinity))
+///
+
+TEST /// -- A vertex-supported block vanishes on Proj even on an untruncated source.
+    S=QQ[x,y]; X=Proj S; O=OO_X^1; Z=sheaf(X,comodule ideal(x,y)); E=O++Z
+    a=x*id_O; b=id_Z
+    assert(matrix b!=0 and b==0)
+    d=a++b; r=(x*E_[0])|E_[1]; c=(x*E^[0])||E^[1]
+    h=matrix{{a,map(O,Z,0)},{map(Z,O,0),b}}
+    scan({d,r,c,h},f->(
+        assert(isWellDefined f and degree f=={1});
+        assert(f*E_[0]==E_[0]*a and f*E_[1]==0)))
+    assert(components d=={a,b} and r==d and c==d and h==d)
+    assert(try(a++id_O; false) else true)
+    assert(try(a|id_O; false) else true)
 ///

@@ -47,9 +47,6 @@ representsSheafMapSource = (D, d, N) -> (
     E := sheafMapSource(d, N);
     D == E or (try isIsomorphism inducedMap(E, D) else false))
 
-zeroSheafMapSource = M -> M == 0 or (if isField coefficientRing ring M then dim M <= 0
-    else vertexDegreeBound M < infinity)
-
 -- Matrices with nonfree sources need not respect the relations of their source.
 respectsSheafMapRelations = (cacheValue symbol respectsSheafMapRelations) isWellDefined
 isSheafMapMatrix = phi -> isHomogeneous phi and (isFreeModule source phi or respectsSheafMapRelations phi)
@@ -72,7 +69,7 @@ map(CoherentSheaf, CoherentSheaf, Matrix) := SheafMap => opts -> (G, F, phi) -> 
     N := source phi;
     deg := if opts.Degree === null or opts.Degree === -infinity then sheafMapMinDegree N else opts.Degree;
     if not instance(deg, ZZ) and deg =!= infinity then error "expected an integer truncation degree";
-    if deg === infinity and not (zeroSheafMapSource M and (N === M or zeroSheafMapSource N))
+    if deg === infinity and not (vanishesOnProj M and (N === M or vanishesOnProj N))
     then error "infinite truncation requires a zero source sheaf";
     D := sheafMapSource(deg, M);
     if D =!= N then (
@@ -138,7 +135,7 @@ random(CoherentSheaf, CoherentSheaf) := SheafMap => opts -> (G, F) -> (
 -- Keep one computed tail and one alternate presentation already checked against it.
 validStoredSheafMapSource := (F, d, N) -> (
     M := module F;
-    if d === infinity then return (N == 0 and zeroSheafMapSource M);
+    if d === infinity then return (N == 0 and vanishesOnProj M);
     previous := F.cache#(symbol validStoredSheafMapSource) ?? null;
     known := previous =!= null and previous#0 === M and previous#1 === d;
     if known and (N === previous#2 or N === previous#3) then return true;
@@ -203,7 +200,7 @@ super   SheafMap := SheafMap => f -> sheaf(f.variety, super   matrix f)
 
 -- Equality in a fixed Hom group can be checked on any common source tail.
 -- The difference vanishes on Proj when the irrelevant ideal kills its image to some power.
-zeroSheafMatrix = m -> m == 0 or zeroSheafMapSource image m
+zeroSheafMatrix = m -> m == 0 or vanishesOnProj image m
 
 parallelSheafMaps = (f, g) -> (variety f === variety g
     and (source f === source g or source f == source g)
@@ -230,11 +227,12 @@ protect lastSheafComparison
 SheafMap == SheafMap := Boolean => (f, g) -> f === g or (
     -- A change of coordinates can depend on externally supplied pruning hooks.
     if source f =!= source g or target f =!= target g then return sameSheafMap(f, g);
-    if f.cache.?lastSheafComparison then (
-        previous := f.cache.lastSheafComparison;
+    key := (symbol lastSheafComparison, f);
+    if f.cache#?key then (
+        previous := f.cache#key;
         if previous#0 === g then return previous#1);
     sameMap := sameSheafMap(f, g);
-    f.cache.lastSheafComparison = (g, sameMap);
+    f.cache#key = (g, sameMap);
     sameMap)
 
 SheafMap == ZZ := Boolean => (f, n) -> if n === 0 then zeroSheafMatrix matrix f else (
@@ -313,7 +311,7 @@ sheafPresentationMap = (F, G) -> (
     F.cache#(symbol sheafPresentationMap) = (a, b, bridge);
     bridge)
 
-fullSheafIdentity = (cacheValue symbol fullSheafIdentity) (f ->
+fullSheafIdentity = f -> f.cache#(symbol fullSheafIdentity, f) ??= (
     source f === target f and matrix f === id_(module source f))
 
 -- A representative of degree k sends M_{>=e} into N_{>=e+k}.
@@ -578,20 +576,30 @@ sheafMatrixAtCutoff = (d, f) -> (
     T := sheafMapSource(d, M);
     if source m === T then m else m * inducedMap(source m, T))
 
--- Core block assembly assigns degree zero. Preserve the homogeneous
--- degree of the components; a zero block can be used in any degree.
+-- A block supported only at the irrelevant ideal is zero on Proj.
+-- Normalize such blocks before assembling the matrix in a common degree.
+diagramMatrices := maps -> (
+    initialDegree := degree first maps;
+    if all(maps, m -> degree m === initialDegree) then return maps;
+    shifts := unique apply(select(maps, m -> m != 0), degree);
+    if #shifts > 1 then (
+        maps = apply(maps, m -> if m != 0 and zeroSheafMatrix m then map(target m, source m, 0) else m);
+        shifts = unique apply(select(maps, m -> m != 0), degree);
+        if #shifts > 1 then error "expected a common homogeneous degree; twist the endpoints first");
+    k := if #shifts === 0 then initialDegree else first shifts;
+    apply(maps, m -> if degree m === k then m else map(target m, source m, 0, Degree => k)))
+
+-- Core block assembly assigns degree zero even when every component has degree k.
 gradedSheafBlocks = (m, blocks) -> (
-    if all(blocks, b -> degree b === degree m) then return m;
-    shifts := unique apply(select(blocks, b -> b != 0), degree);
-    if #shifts > 1 then error "expected homogeneous blocks of the same degree";
-    k := if #shifts == 0 then degree blocks#0 else shifts#0;
-    map(target m, source m, m, Degree => k))
+    k := degree first blocks;
+    if degree m === k then m else map(target m, source m, m, Degree => k))
 
 SheafMap.directSum = args -> (
     assert(#args>0);
     d := commonSheafMapCutoff args;
     blocks := if d === -infinity and all(args, f -> source matrix f === module source f)
         then apply(args, matrix) else apply(args, f -> sheafMatrixAtCutoff(d, f));
+    blocks = diagramMatrices blocks;
     DS := map(directSum apply(args, target), directSum apply(args, source),
         gradedSheafBlocks(directSum blocks, blocks), d);
     DS.cache.components = toList args;
@@ -821,26 +829,8 @@ twoSidedSheafMatrixInverse = m -> (
     if h =!= null and degree h === -degree m and isSheafMapMatrix h
     and h * m == id_(source m) and m * h == id_(target m) then h)
 
--- For a standard graded algebra over a general base, vertex support need
--- not have dimension zero. Find an exponent of the irrelevant ideal that
--- kills M. If J^e M = 0 and M is generated in degrees <= d, then
--- M vanishes in degrees >= d+e. Return infinity if M has support on Proj.
-vertexDegreeBound = M -> (
-    if M == 0 then return -infinity;
-    R := ring M;
-    if isField coefficientRing R then return (
-        if dim M > 0 then infinity else max flatten exponents numerator hilbertSeries(M, Reduce => true));
-    J := ideal vars R; I := annihilator M;
-    d := max flatten degrees M;
-    while I != ideal(1_R) do (
-        nextI := I : J;
-        if nextI == I then return infinity;
-        I = nextI;
-        d = d + 1);
-    d - 1)
-
 inverse SheafMap := SheafMap => f -> SheafMap.InverseMethod f
-SheafMap.InverseMethod = (cacheValue symbol inverse) (f -> (
+SheafMap.InverseMethod = f -> f.cache#(symbol inverse, f) ??= (
     m := matrix f;
     t := -infinity;
     h := twoSidedSheafMatrixInverse m;
@@ -860,8 +850,8 @@ SheafMap.InverseMethod = (cacheValue symbol inverse) (f -> (
         h = twoSidedSheafMatrixInverse inducedMap(Q, P, m, Degree => degree m);
         if h === null then error "unable to invert the truncated module map");
     result := map(source f, target f, h, t);
-    result.cache.inverse ??= f;
-    result))
+    result.cache#(symbol inverse, result) ??= f;
+    result)
 
 SheafMap#1 = f -> (
     if source f === target f then id_(target f)
@@ -1406,8 +1396,8 @@ SheafMap.concatBlocks = maps -> (
         if source f =!= F then f = f * id_F;
         if target f === G then f else id_G * f)));
     d := commonSheafMapCutoff flatten rows;
-    blocks := applyTable(rows, f -> sheafMatrixAtCutoff(d, f));
-    m := gradedSheafBlocks(matrix blocks, flatten blocks);
+    blocks := diagramMatrices apply(flatten rows, f -> sheafMatrixAtCutoff(d, f));
+    m := gradedSheafBlocks(matrix pack(#sources, blocks), blocks);
     map(if #targets == 1 then targets#0 else directSum targets,
         if #sources == 1 then sources#0 else directSum sources, m, d))
 
@@ -1449,17 +1439,6 @@ diagramSummands := (modules, sumModule, projections) -> (
         start = next;
         if projections then map(M, sumModule, (cover sumModule)^cols)
         else map(sumModule, M, (cover sumModule)_cols))))
-
-diagramMatrices := maps -> (
-    if same apply(maps, degree) then return maps;
-    shifts := unique apply(select(maps, m -> m != 0), degree);
-    if #shifts > 1 then (
-        -- An arrow supported only at the irrelevant ideal is zero on Proj.
-        maps = apply(maps, m -> if m != 0 and zeroSheafMatrix m then map(target m, source m, 0) else m);
-        shifts = unique apply(select(maps, m -> m != 0), degree);
-        if #shifts > 1 then error "expected a common homogeneous degree; twist the endpoints first");
-    k := if #shifts === 0 then degree first maps else first shifts;
-    apply(maps, m -> if degree m === k then m else map(target m, source m, 0, Degree => k)))
 
 pullback(SheafMap, SheafMap) := CoherentSheaf => {} >> o -> (f, g) -> pullback {f, g}
 SheafMap.pullback = cachedSheafDiagram(pullback, target, args -> (

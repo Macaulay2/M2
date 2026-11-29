@@ -370,13 +370,36 @@ SheafOfRings  ^ ZZ := SheafOfRings  ^ List   := CoherentSheaf => (O, n) -> sheaf
 CoherentSheaf ^ ZZ := CoherentSheaf ^ List   := CoherentSheaf => (F, n) -> sheaf(F.variety, F.module^n)
 dual CoherentSheaf := CoherentSheaf => options(dual, Module) >> o -> F -> sheaf(F.variety, dual(F.module, o))
 
+-- For a standard graded algebra over a general base, vertex support need
+-- not have dimension zero. Find an exponent of the irrelevant ideal that
+-- kills M. If J^e M = 0 and M is generated in degrees <= d, then
+-- M vanishes in degrees >= d+e. Return infinity if M has support on Proj.
+vertexDegreeBound = M -> (
+    if M == 0 then return -infinity;
+    R := ring M;
+    if isField coefficientRing R then return (
+        if dim M > 0 then infinity else max flatten exponents numerator hilbertSeries(M, Reduce => true));
+    J := ideal vars R; I := annihilator M;
+    d := max flatten degrees M;
+    while I != ideal(1_R) do (
+        nextI := I : J;
+        if nextI == I then return infinity;
+        I = nextI;
+        d = d + 1);
+    d - 1)
+
+vanishesOnProj = M -> M == 0 or (if isField coefficientRing ring M then dim M <= 0
+    else M.cache#(symbol vanishesOnProj, M) ??= (vertexDegreeBound M < infinity))
+
 -- There are several equivalent conditions for equality:
 -- 1. Saturation of the underlying modules is the same (i.e. Gamma_* F == Gamma_* G)
 -- 2. Truncation of the underlying modules is the same
 -- Here we use the first, but start with comparing Hilbert polynomials, which may be faster,
 -- TODO: benchmark different strategies
 CoherentSheaf == CoherentSheaf := Boolean => (F, G) -> hilbertPolynomial F === hilbertPolynomial G and module prune F == module prune G
-CoherentSheaf == ZZ            := Boolean => (F, z) -> if z == 0 then dim module F <= 0 else error "attempted to compare sheaf to nonzero integer"
+CoherentSheaf == ZZ := Boolean => (F, z) -> (
+    if z != 0 then error "attempted to compare sheaf to nonzero integer";
+    if isProjective variety F then vanishesOnProj module F else module F == 0)
 CoherentSheaf == Module        := Boolean => (F, M) -> F == sheaf M
 Module        == CoherentSheaf := Boolean => (M, F) -> sheaf M == F
 ZZ            == CoherentSheaf := Boolean => (z, F) -> F == z

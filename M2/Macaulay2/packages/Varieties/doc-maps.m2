@@ -129,6 +129,15 @@ Node
       Its cokernel has length one at $[0:1]$, so surjectivity fails there.
       For $h$ the module cokernel is $S/(x,y)^2$, which vanishes on both
       standard charts. Thus $h$ is an isomorphism everywhere.
+    Example
+      S = ZZ[x,y]; X = Proj S; O = OO_X^1;
+      i = sheaf(X,inducedMap(S^1,module ideal(x,y)));
+      (isIsomorphism i, isInjective(2*id_O), isSurjective(2*id_O))
+    Text
+      The ideal $(x,y)$ still gives the structure sheaf on the projective
+      line over $\mathbb Z$. Multiplication by two is injective there.
+      Its cokernel is the structure sheaf of the fiber over $(2)$, so
+      surjectivity fails along that entire fiber.
 
 Node
   Key
@@ -1146,7 +1155,9 @@ Node
       A rectangular table of maps $F_j\to G_i$ defines a map from
       $\bigoplus_j F_j$ to $\bigoplus_i G_i$. Entries in a row share
       a target, entries in a column share a source, and all nonzero
-      blocks must have the same homogeneous degree. The table must
+      blocks must have the same homogeneous degree. A matrix supported
+      at the irrelevant ideal gives a zero block on the scheme and can
+      be used in any degree. The table must
       have at least one row and one column. The matrices are placed on
       a common truncation before assembly.
     Example
