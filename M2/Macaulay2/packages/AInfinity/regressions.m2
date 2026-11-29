@@ -114,37 +114,37 @@ TEST ///
 debug AInfinity
 S = QQ[x,y,z];
 K = complex koszul vars S;
-U = labeledTensor K;
+U = tensorWithLabels K;
 assert(U.dd_1 == K.dd_1 and U.dd_3 == K.dd_3 and U.dd^2 == 0)
-V = labeledTensor{K,K};
+V = tensorWithLabels{K,K};
 assert(min V == 0 and max V == 6 and V.dd^2 == 0)
 assert(V.dd_2^[{1,0}]_[{1,1}] == -(id_(K_1)**K.dd_1))
 assert(V.dd_2^[{0,1}]_[{1,1}] == K.dd_1**id_(K_1))
-T = labeledTensor{K,K,K};
+T = tensorWithLabels{K,K,K};
 assert(T.dd^2 == 0)
 assert(T.dd_4^[{0,0,3}]_[{1,1,2}] == 0)
-W = labeledTensor{K[2],K[-1]};
+W = tensorWithLabels{K[2],K[-1]};
 assert(min W == -1 and max W == 5 and W.dd^2 == 0)
 assert(W.dd_1^[{-1,1}]_[{-1,2}] == -(id_((K[2])_(-1))**(K[-1]).dd_2))
 R = S/(x^2,y^2);
-WR = labeledTensor(R,{K[2],K[-1]},-1,5);
+WR = tensorWithLabels(R,{K[2],K[-1]},-1,5);
 assert(WR.dd^2 == 0 and ring WR === R and WR.dd_1 == tensor(R,W.dd_1))
-assert((min labeledTensor({K},-3,-2),max labeledTensor({K},-3,-2)) == (-3,-2))
-assert((labeledTensor({K},-3,-2))_(-3) == S^0)
-assert(try (labeledTensor {}; false) else true)
-assert(try (labeledTensor({K},4,3); false) else true)
-E = complex(label("term",S^{2:-1}),Base => -2);
-ER = labeledTensor(R,E);
-assert(min ER == -2 and max ER == -2 and labels ER_(-2) == {"term"} and ER_(-2) == R^{2:-1})
-A = label("left",S^1); B = label("right",S^{-2});
-C = labeledDirectSum(A,B);
-assert(labels C == {"left","right"})
-assert(labels relabel(C,k -> k|"!") == {"left!","right!"})
-assert(labels unlabel C == {0,1} and labels C == {"left","right"})
-assert(try (summands directSum("x"=>S^1,"x"=>S^1);false) else true)
-assert(try (labeledDirectSum{A,A};false) else true)
-H = labeledDirectSum{complex(A,Base=>-2), complex(B,Base=>1)};
-assert((min H,max H)==(-2,1) and H_(-2)==A and H_1 == B and H.dd^2==0 and labels H_1 == {"right"})
+assert((min tensorWithLabels({K},-3,-2),max tensorWithLabels({K},-3,-2)) == (-3,-2))
+assert((tensorWithLabels({K},-3,-2))_(-3) == S^0)
+assert(try (tensorWithLabels {}; false) else true)
+assert(try (tensorWithLabels({K},4,3); false) else true)
+E = complex(directSum("term" => S^{2:-1}),Base => -2);
+ER = tensorWithLabels(R,E);
+assert(min ER == -2 and max ER == -2 and summandLabels ER_(-2) == {"term"} and ER_(-2) == R^{2:-1})
+A = directSum("left" => S^1); B = directSum("right" => S^{-2});
+C = directSumWithLabels(A,B);
+assert(summandLabels C == {"left","right"})
+assert(summandLabels relabelSummands(C,k -> k|"!") == {"left!","right!"})
+assert(summandLabels unlabelSummands C == {0,1} and summandLabels C == {"left","right"})
+assert(try (summandsByLabel directSum("x"=>S^1,"x"=>S^1);false) else true)
+assert(try (directSumWithLabels{A,A};false) else true)
+H = directSumWithLabels{complex(A,Base=>-2), complex(B,Base=>1)};
+assert((min H,max H)==(-2,1) and H_(-2)==A and H_1 == B and H.dd^2==0 and summandLabels H_1 == {"right"})
 ///
 
 -- Burke terms and differentials, block extraction and local exactness

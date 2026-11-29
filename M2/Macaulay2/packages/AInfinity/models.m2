@@ -281,7 +281,9 @@ moduleModelOnResolution = (B,Gcx,o) -> (
    bars := any(toList(min B#"natural"..max B#"natural"),i->B#"natural"_i != 0);
    maxOrder := if bars then (max Gcx+1-min Gcx)//2+1 else 1;
    tensorOrder := max(1,min(maxOrder,o.TensorOrder,(limit+1-min Gcx)//2+1));
-   if tensorOrder >= 2 and B.cache#?"AInfinityResolutionThrough"
+   -- A DG snapshot may stop before its first generator. In that case the
+   -- absence of visible bars cannot establish that all module actions vanish.
+   if (tensorOrder >= 2 or (B.cache#?"AInfinityStrictDG" and o.TensorOrder >= 2)) and B.cache#?"AInfinityResolutionThrough"
       and limit+1-min Gcx > B.cache#"AInfinityResolutionThrough" then
       error "the supplied algebra resolution ends before the required module inputs";
    -- An n-input module operation can use at most n-1 algebra inputs.

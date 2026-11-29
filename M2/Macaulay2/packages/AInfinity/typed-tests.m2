@@ -130,20 +130,20 @@ debug needsPackage"AInfinity"
 S = ZZ/101[a,b,c]
 K' = complex koszul vars S
 
-K = labeledTensor K' --this should work!
-assert(labels K_2 == {{2}})
+K = tensorWithLabels K' --this should work!
+assert(summandLabels K_2 == {{2}})
 assert(K_0_[{0}] == map(S^1,S^1,id_(S^1)))
 
-K2 = labeledTensor({K',K'},0,3)
+K2 = tensorWithLabels({K',K'},0,3)
 picture K2
-labelsAndComponents(K2_1)
+labeledComponents(K2_1)
 assert(K2_1_[{1,0}] == map(S^{6:-1},S^{3:-1},id_(S^{3:-1})||0*id_(S^{3:-1})))
 assert(max K2 == 3)
 
 R = S/ideal a
-RK = labeledTensor(R,K)
+RK = tensorWithLabels(R,K)
 picture RK
-assert(labels RK_2 == {{2}})
+assert(summandLabels RK_2 == {{2}})
 assert(RK_0_[{0}] == map(R^1,R^1,1))
 ///
 
@@ -226,4 +226,33 @@ assert(checkStasheff(F[3]))
 assert(checkStasheff(G[3]))
 assert(checkStasheff(F[-2]))
 assert(checkStasheff(G[-2]))
+///
+
+TEST ///
+-- Cut the dual Koszul module after degree one and follow its precision
+-- through minimization. The degree-one action on its bottom term survives.
+S = QQ[x,y,z]
+R = S/ideal(x^2)
+p = aInfinity R
+h = aInfinity(p,coker vars R)
+dualTable = dualAInfinityStructure(p,h)
+op = dualTable#"algebra"
+G = sAInfMod(op,dualTable)
+G1 = sAInfMod(op,dualTable,LengthLimit=>1)
+assert(max complex G == 3 and max complex G1 == 1)
+assert(G1 == sAInfMod(G,LengthLimit=>1) and isWellDefined G1)
+assert(try (sAInfMod(op,dualTable,LengthLimit=>"bad"); false) else true)
+E = minimizingEquivalence G1
+assert(E#"sourceThrough" == 1 and E#"targetThrough" == 1 and isWellDefined E)
+N = aInfMod homotopyTransfer E
+assert(max complex N == 1 and isWellDefined N)
+action = aInfOperation(N,{1,0})
+assert(action != 0 and action == aInfOperation(aInfMod G,{1,0}))
+assert(try (aInfOperation(N,{1,1}); false) else true)
+
+-- Input tables must be complete, even when the requested typed module
+-- will omit the missing action from degrees (2,2) to degree three.
+partialDual = dualAInfinityStructure(p,h,LengthLimit=>3)
+assert(dualTable#{2,2} != 0 and not partialDual#?{2,2})
+assert(try (sAInfMod(partialDual#"algebra",partialDual,LengthLimit=>1); false) else true)
 ///

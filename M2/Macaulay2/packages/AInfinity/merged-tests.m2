@@ -189,3 +189,30 @@ assert isGolodAInf(R,P)
 assert isGolodAInf(I,substitute(P,R))
 assert(S.maxIdeal === P and S.residueMap === rho)
 ///
+
+TEST ///
+-- Avramov's algebra and the duals of the regular and residue-field modules.
+S=QQ[x,y,z,w]
+R=S/ideal(x^2,x*y,y*z,z*w,w^2)
+p=aInfinity R
+regularDual=dualAInfinityStructure p
+fieldDual=dualAInfinityStructure(p,aInfinity(p,coker vars R))
+for pair in {(regularDual,1_S),(fieldDual,-S_3)} do (
+    (d,coeff):=pair;
+    F:=aInfMod sAInfMod(d#"algebra",d);
+    A:=F#"algebra"; C:=complex A; V:=complex F; P:=C_1;
+    m:=aInfOperation A; n:=aInfOperation F;
+    assert(m_3(P_0,P_2,P_4) == (C_4)_0);
+    assert(n_3(P_2,P_4,(V_0)_0) == coeff*(V_3)_0);
+    EA:=minimizingEquivalence A; EM:=minimizingEquivalence F;
+    -- Both resolutions were already minimal, so transfer should preserve
+    -- every action, including the two different nonzero ternary values.
+    assert(isNormalizedContraction EA and isNormalizedContraction EM);
+    assert(EA#"h" == 0 and EM#"h" == 0);
+    G:=homotopyTransfer EM;
+    (B,N):=homotopyTransfer(EA,EM);
+    assert(G#"algebra" === A and N#"algebra" === B);
+    assert(isWellDefined G and isWellDefined B and isWellDefined N);
+    assert(all(keys F#"mm",k -> aInfOperation(G,k) == F#"mm"#k and aInfOperation(N,k) == F#"mm"#k));
+    assert(all(keys A#"mm",k -> aInfOperation(B,k) == aInfOperation(A,k))))
+///

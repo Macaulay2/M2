@@ -16,16 +16,30 @@ sAInfAlg = method( TypicalValue => SAInfAlg,
 
 -- The bounds on identities describe unknown operations outside a computation.
 -- In a complete structure an omitted component is the zero map.
-knownBound := (X,k) -> if X#?cache and X.cache#?k then X.cache#k else infinity
-setCheckBounds := (X,n,ell) -> (
+knownBound = (X,k) -> if X#?cache and X.cache#?k then X.cache#k else infinity
+strictDG := X -> X#?cache and X.cache#?"AInfinityStrictDG" and X.cache#"AInfinityStrictDG"
+-- A joint transfer can know an action on specified inputs even when
+-- the algebra product needed to check its identity is outside the window.
+moduleActionBounds = F -> (
+    if F#?cache and F.cache#?"AInfinityActionBounds" then F.cache#"AInfinityActionBounds"
+    else {knownBound(F,"AInfinityCheckLimit")+1,infinity,knownBound(F,"AInfinityCheckOrder")})
+
+moduleActionKnown = (bounds,degs,shifted) -> (
+    out := sum degs + (if shifted then -1 else #degs-2);
+    -- The largest algebra inclusion branch on these inputs has ordinary
+    -- output degree out - last degs, in either suspension convention.
+    out <= bounds#0 and out-last degs <= bounds#1 and #degs <= bounds#2)
+
+setCheckBounds = (X,n,ell) -> (
     if n < infinity then X.cache#"AInfinityCheckOrder" = n;
     if ell < infinity then X.cache#"AInfinityCheckLimit" = ell;
-    if n === infinity and ell === infinity then return X;
+    explicit := X.cache#?"AInfinityActionBounds";
+    if n === infinity and ell === infinity and not explicit then return X;
     -- Dense explicit module constructors use zero padding. A partial object
     -- may only retain padding for components whose values are actually known.
     shifted := class X === SAInfAlg or class X === SAInfMod;
-    maps := select(pairs X#"mm",(k,f) -> #k == 1 or (#k <= n and
-        sum k + (if shifted then -1 else #k-2) <= ell+1));
+    bounds := if explicit then X.cache#"AInfinityActionBounds" else {ell+1,infinity,n};
+    maps := select(pairs X#"mm",(k,f) -> #k == 1 or moduleActionKnown(bounds,k,shifted));
     if #maps == #(X#"mm") then return X;
     knownMaps := hashTable maps;
     new (class X) from applyPairs(X,(k,v) -> (k,if k === "mm" then knownMaps else v)))
@@ -37,10 +51,28 @@ inheritCheckBounds := (X,Y,arityShift,degreeShift) -> setCheckBounds(X,
 inheritStructure := (X,Y,degreeShift) -> (
     X = inheritCheckBounds(X,Y,0,degreeShift);
     if Y#?cache then (
+        -- Changes of convention and the regular module preserve strictness.
+        -- Computing through arity two already gives all the DG operations.
+        if strictDG Y then (
+            X.cache#"AInfinityStrictDG" = true;
+            if X#?"ring" and Y.cache#?"AInfinityScalarOrigin" then
+                X.cache#"AInfinityScalarOrigin" = Y.cache#"AInfinityScalarOrigin";
+            if X#?"ring" and Y.cache#?"AInfinityDGSource" then
+                for k in {"AInfinityDGSource","AInfinityDGBasis","AInfinityDGCoordinates"} do
+                    X.cache#k = Y.cache#k;
+            if X.cache#?"AInfinityCheckOrder" and X.cache#"AInfinityCheckOrder" >= 2
+            then remove(X.cache,"AInfinityCheckOrder"));
         for k in {"AInfinityPresentedRing","AInfinityModelPoint"} do
             if Y.cache#?k then X.cache#k = Y.cache#k;
         for k in {"AInfinityResolutionThrough","AInfinityLimit"} do
             if Y.cache#?k then X.cache#k = min(knownBound(X,k),Y.cache#k + degreeShift);
+        if strictDG Y and (class X === AInfAlg or class X === SAInfAlg) then (
+            -- The unit survives even when a shifted cutoff precedes degree one.
+            unitDegree := if class X === AInfAlg then 0 else 1;
+            for k in {"AInfinityResolutionThrough","AInfinityLimit"} do
+                if X.cache#?k then X.cache#k = max(unitDegree,X.cache#k);
+            if X.cache#?"AInfinityResolutionThrough" then
+                X.cache#"AInfinityCheckLimit" = X.cache#"AInfinityResolutionThrough"-1);
         if Y.cache#?"AInfinityOrder" then X.cache#"AInfinityOrder" =
             min(knownBound(X,"AInfinityOrder"),Y.cache#"AInfinityOrder");
         );
@@ -74,7 +106,9 @@ typedAlgebra := (T,Q,C,mm,d,o) -> (
     if ring C =!= Q or min C < loDegree then error "invalid underlying graded module";
     if source d != C_loDegree or target d != Q^1 then error "invalid augmentation map";
     checkComponents(C,C,mm,shifted,false);
-    limit := boundedLength(o.LengthLimit,max C);
+    -- The shifted unit lies in degree one even when there are no positive
+    -- unsuspended inputs in the requested window.
+    limit := max(loDegree-1,boundedLength(o.LengthLimit,max C));
     maxOrder := (limit + (if shifted then 1 else 2)) // 2;
     order := boundedOrder(o.TensorOrder,maxOrder);
     -- Preserve the degree of the bottom term even after truncating it to zero.
@@ -221,27 +255,47 @@ SAInfMod = new Type of HashTable
 -- Constructors for shifted A-infinity modules
 
 sAInfMod = method( TypicalValue => SAInfMod,
-                   Options => {TensorOrder => null} )
+                   Options => {TensorOrder => null, LengthLimit => infinity} )
 
-typedModule := (T,A,C,mm,o) -> (
+typedModuleWithBounds = (T,A,C,mm,o,sparse,bounds) -> (
     shifted := T === SAInfMod;
     if A#"ring" =!= ring C then error "incompatible base rings";
     checkComponents(A#"natural",C,mm,shifted,true);
+    limit := o.LengthLimit;
+    if limit =!= infinity and not instance(limit,ZZ) then error "expected an integer module LengthLimit or infinity";
+    partial := limit < max C;
+    if partial then (
+        C = if limit < min C then complex((ring C)^0,Base=>limit) else naiveTruncation(C,,limit);
+        mm = hashTable select(pairs mm,(k,f) -> last k <= limit and
+            sum k + (if shifted then -1 else #k-2) <= limit));
     maxOrder := (max C - min C + 3) // 2;
     order := boundedOrder(o.TensorOrder,maxOrder);
     maps := hashTable select(pairs mm,(k,f) -> #k <= order);
-    maps = if shifted then cleanupSModMults(A#"natural",C,maps,order) else cleanupModMults(A#"natural",C,maps,order);
+    if not sparse then maps = if shifted then cleanupSModMults(A#"natural",C,maps,order)
+        else cleanupModMults(A#"natural",C,maps,order);
     X := new T from hashTable {"natural"=>gradedModule C,"algebra"=>A,"mm"=>maps,cache=>new CacheTable};
     X.cache#"AInfinityOrder" = order;
     X.cache#"AInfinityLimit" = max C;
-    X = setCheckBounds(X,if order < maxOrder then order else infinity,infinity);
+    if bounds =!= null then X.cache#"AInfinityActionBounds" = {
+        min(bounds#0,if partial then limit else infinity),bounds#1,
+        min(bounds#2,if order < maxOrder then order else infinity)};
+    if partial then X.cache#"AInfinityResolutionThrough" = limit;
+    X = setCheckBounds(X,if order < maxOrder then order else infinity,if partial then limit-1 else infinity);
     -- Only at most n-1 algebra inputs enter an n-input module identity.
     inheritCheckBounds(X,A,1,min C + (if shifted then 0 else 1)))
 
+typedModule = (T,A,C,mm,o,sparse) -> typedModuleWithBounds(T,A,C,mm,o,sparse,null)
+
+copyTypedModule := (F,T,A,C,mm,o,shift) -> (
+    bounds := if F#?cache and F.cache#?"AInfinityActionBounds" then (
+        (upper,branch,order) := toSequence(moduleActionBounds F);
+        {upper+shift,branch,order}) else null;
+    inheritStructure(typedModuleWithBounds(T,A,C,mm,o,strictDG F or bounds =!= null,bounds),F,shift))
+
 sAInfMod (SAInfAlg,Complex,HashTable) := SAInfMod => o -> (B,C,mm) ->
-    typedModule(SAInfMod,B,C,mm,o)
+    typedModule(SAInfMod,B,C,mm,o,false)
 sAInfMod (SAInfMod) := SAInfMod => o -> G ->
-    inheritStructure(sAInfMod(G#"algebra",G#"natural",G#"mm",o),G,0)
+    copyTypedModule(G,SAInfMod,G#"algebra",G#"natural",G#"mm",o,0)
 -- View a shifted A-infinity algebra as a module over itself
 sAInfMod (SAInfAlg) := SAInfMod => o -> (B) -> (
    -- first construct the shifted A-infinity module Σ B, then unshift
@@ -263,7 +317,10 @@ sAInfMod (SAInfAlg) := SAInfMod => o -> (B) -> (
       if B#"mm"#?{d,1} then oldmms = delete(({d,1},B#"mm"#{d,1}),oldmms);
    ));
 
-   G := sAInfMod(B,Gnat,hashTable (newmms | oldmms),o);
+   -- The regular module is shifted down one degree below.
+   G := typedModule(SAInfMod,B,Gnat,hashTable (newmms | oldmms),
+       new OptionTable from {TensorOrder=>o.TensorOrder,LengthLimit=>o.LengthLimit+1},strictDG B);
+   if strictDG B then G.cache#"AInfinityStrictDG" = true;
 
    return inheritStructure(G[1],B,-1);
 )
@@ -304,12 +361,12 @@ AInfMod = new Type of HashTable
 -- Constructors for A-infinity modules
 
 aInfMod = method( TypicalValue => AInfMod,
-                   Options => {TensorOrder => null} )
+                  Options => {TensorOrder => null, LengthLimit => infinity} )
 
 aInfMod (AInfAlg,Complex,HashTable) := AInfMod => o -> (A,C,mm) ->
-    typedModule(AInfMod,A,C,mm,o)
+    typedModule(AInfMod,A,C,mm,o,false)
 aInfMod (AInfMod) := AInfMod => o -> F ->
-    inheritStructure(aInfMod(F#"algebra",F#"natural",F#"mm",o),F,0)
+    copyTypedModule(F,AInfMod,F#"algebra",F#"natural",F#"mm",o,0)
 -- View a A-infinity algebra as a module over itself
 aInfMod (AInfAlg) := AInfMod => o -> (A) -> (
    -- Underlying module
@@ -330,7 +387,7 @@ aInfMod (AInfAlg) := AInfMod => o -> (A) -> (
       if A#"mm"#?{d,0} then oldmms = delete(({d,0},A#"mm"#{d,0}),oldmms);
    ));
 
-   return inheritStructure(aInfMod(A,Fnat,hashTable (newmms | oldmms),o),A,0);
+   return inheritStructure(typedModule(AInfMod,A,Fnat,hashTable (newmms | oldmms),o,strictDG A),A,0);
 )
 
 cleanupModMults = method( TypicalValue => HashTable )
@@ -392,7 +449,7 @@ sAInfMod (AInfMod) := SAInfMod => o -> (F) -> (
 
    shiftedMm := hashTable apply(pairs F#"mm",(degs,v) -> (degs + (toList(#degs-1:1) | {0}),(-1)^((#degs-1)*(#degs-2)/2) * signUnshiftedTensor(degs + (toList(#degs-1:1) | {0})) * v));
 
-   return inheritStructure(sAInfMod(sAInfAlg F#"algebra",F#"natural",shiftedMm,o),F,0);
+   return copyTypedModule(F,SAInfMod,sAInfAlg F#"algebra",F#"natural",shiftedMm,o,0);
 )
 
 aInfMod (SAInfMod) := AInfMod => o -> (G) -> (
@@ -404,7 +461,7 @@ aInfMod (SAInfMod) := AInfMod => o -> (G) -> (
 
    unshiftedMm := hashTable apply(pairs G#"mm",(degs,v) -> (degs - (toList(#degs-1:1) | {0}), signShiftedTensor(degs - (toList(#degs-1:1) | {0})) * v));
 
-   return inheritStructure(aInfMod(aInfAlg G#"algebra",G#"natural",unshiftedMm,o),G,0);
+   return copyTypedModule(G,AInfMod,aInfAlg G#"algebra",G#"natural",unshiftedMm,o,0);
 )
 
 -- Basic operations
@@ -428,8 +485,14 @@ compareMults (HashTable,HashTable) := Boolean => (mm1,mm2) -> (
    return true
 )
 
+samePrecision := (X,Y) -> (
+    all({"AInfinityCheckOrder","AInfinityCheckLimit","AInfinityResolutionThrough"},
+        k -> knownBound(X,k) == knownBound(Y,k)) and
+    (not X#?"algebra" or moduleActionBounds X == moduleActionBounds Y) and
+    (knownBound(X,"AInfinityResolutionThrough") === infinity or strictDG X == strictDG Y))
+
 SAInfAlg == SAInfAlg := Boolean => (B1,B2) -> (
-   if any({"AInfinityCheckOrder","AInfinityCheckLimit"},k -> knownBound(B1,k) != knownBound(B2,k)) then return false;
+   if not samePrecision(B1,B2) then return false;
    if not (B1#"natural" == B2#"natural") then return false;
    if not (B1#"d" == B2#"d") then return false;
 
@@ -437,7 +500,7 @@ SAInfAlg == SAInfAlg := Boolean => (B1,B2) -> (
 )
 
 AInfAlg == AInfAlg := Boolean => (A1,A2) -> (
-   if any({"AInfinityCheckOrder","AInfinityCheckLimit"},k -> knownBound(A1,k) != knownBound(A2,k)) then return false;
+   if not samePrecision(A1,A2) then return false;
    if not (A1#"natural" == A2#"natural") then return false;
    if not (A1#"d" == A2#"d") then return false;
 
@@ -445,7 +508,7 @@ AInfAlg == AInfAlg := Boolean => (A1,A2) -> (
 )
 
 SAInfMod == SAInfMod := Boolean => (G1,G2) -> (
-   if any({"AInfinityCheckOrder","AInfinityCheckLimit"},k -> knownBound(G1,k) != knownBound(G2,k)) then return false;
+   if not samePrecision(G1,G2) then return false;
    if not (G1#"natural" == G2#"natural") then return false;
    if not (G1#"algebra" == G2#"algebra") then return false;
 
@@ -453,7 +516,7 @@ SAInfMod == SAInfMod := Boolean => (G1,G2) -> (
 )
 
 AInfMod == AInfMod := Boolean => (F1,F2) -> (
-   if any({"AInfinityCheckOrder","AInfinityCheckLimit"},k -> knownBound(F1,k) != knownBound(F2,k)) then return false;
+   if not samePrecision(F1,F2) then return false;
    if not (F1#"natural" == F2#"natural") then return false;
    if not (F1#"algebra" == F2#"algebra") then return false;
 
@@ -465,6 +528,9 @@ AInfMod == AInfMod := Boolean => (F1,F2) -> (
 underlyingComplex := (X,loDegree,hiDegree,hasUnit,unitMap) -> (
     C := X#"natural";
     Q := ring C;
+    -- The reduced part of a unit-only algebra has a dummy zero term.
+    if strictDG X or (hasUnit and hiDegree == loDegree+1 and C_hiDegree == 0) then
+        hiDegree = max(loDegree,min(hiDegree,knownBound(X,"AInfinityLimit")));
     moduleAt := i -> if hasUnit and i == loDegree then Q^1 else C_i;
     if loDegree == hiDegree then return complex(moduleAt loDegree,Base=>loDegree);
     complex(for i from loDegree+1 to hiDegree list (
@@ -472,9 +538,11 @@ underlyingComplex := (X,loDegree,hiDegree,hasUnit,unitMap) -> (
         else if X#"mm"#?{i} then X#"mm"#{i}
         else map(moduleAt(i-1),moduleAt i,0)),Base=>loDegree))
 complex (SAInfAlg) := Complex => {} >> o -> B -> underlyingComplex(B,1,max B#"natural",true,-B#"d")
-complex (AInfAlg) := Complex => {} >> o -> A -> underlyingComplex(A,0,max A#"natural",true,A#"d")
+complex (AInfAlg) := Complex => {} >> o -> A ->
+    operationComplex(A,underlyingComplex(A,0,max A#"natural",true,A#"d"))
 complex (SAInfMod) := Complex => {} >> o -> G -> underlyingComplex(G,min G#"natural",max G#"natural",false,null)
-complex (AInfMod) := Complex => {} >> o -> F -> underlyingComplex(F,min F#"natural",max F#"natural",false,null)
+complex (AInfMod) := Complex => {} >> o -> F ->
+    operationComplex(F,underlyingComplex(F,min F#"natural",max F#"natural",false,null))
 
 -- Suspensions of (shifted) A-infinity modules
 
@@ -490,7 +558,7 @@ SAInfMod Array := SAInfMod => (G,L) -> (
 
    suspendedMm := apply(pairs G#"mm", (degs,v) -> (degs + (toList(#degs-1:0) | {-L_0}),(-1)^(L_0) * signShiftedTensor(degs) * v));
 
-   return inheritStructure(sAInfMod(G#"algebra",G#"natural" L,hashTable suspendedMm),G,-L_0);
+   return copyTypedModule(G,SAInfMod,G#"algebra",G#"natural" L,hashTable suspendedMm,options sAInfMod,-L_0);
 )
 
 AInfMod Array := AInfMod => (F,L) -> (
@@ -505,7 +573,7 @@ AInfMod Array := AInfMod => (F,L) -> (
 
    suspendedMm := apply(pairs F#"mm", (degs,v) -> (degs + (toList(#degs-1:0) | {-L_0}),(-1)^(L_0 * #degs) * signShiftedTensor(degs) * v));
 
-   return inheritStructure(aInfMod(F#"algebra",F#"natural" L,hashTable suspendedMm),F,-L_0);
+   return copyTypedModule(F,AInfMod,F#"algebra",F#"natural" L,hashTable suspendedMm,options aInfMod,-L_0);
 )
 
 -- Summands of Stasheff identity
@@ -861,14 +929,25 @@ identityOrder := (X,n) -> (
     if n < 1 then error "expected a positive arity";
     if n > knownBound(X,"AInfinityCheckOrder") then error "arity exceeds the computed structure";
     n)
-lastIdentityDegree := X -> min(max X#"natural",knownBound(X,"AInfinityCheckLimit"))
+lastIdentityDegree := (X,n) -> (
+    -- The unary table contains the entire displayed differential, including
+    -- on a known complex whose higher products stop in smaller degrees.
+    if n == 1 then return max X#"natural"-2;
+    -- In a strict DG structure the three identities are d^2, Leibniz,
+    -- and associativity. On inputs of total unshifted degree s their
+    -- outputs lie in degrees s-2, s-1, and s. Thus associativity can
+    -- be tested all the way to the last known term without ever using
+    -- a product that crosses the end of the snapshot.
+    if strictDG X then min(max X#"natural",knownBound(X,"AInfinityResolutionThrough")+n-3)
+    else min(max X#"natural",knownBound(X,"AInfinityCheckLimit")))
+maxIdentityOrder := (X,n) -> if strictDG X then min(3,n) else n
 checkStasheff (SAInfAlg,ZZ) := Boolean => (B,n) -> (
    identityOrder(B,n);
-   if n > (max B#"natural"+2)//2 then return true;
+   if n > maxIdentityOrder(B,(max B#"natural"+2)//2) then return true;
    if n == 1 and B#"mm"#?{3} and B#"d" * B#"mm"#{3} != 0 then return false;
    shiftedComps := (n,ell) -> select(compositions(n,ell),p -> min p >= 2 and max p <= max B#"natural");
 
-   for ell from 2 to lastIdentityDegree B do (
+   for ell from 2 to lastIdentityDegree(B,n) do (
       -- ell is the degree of the codomain of the Stasheff identity
       for degs in shiftedComps(n,ell+2) do (
          -- degs is the list of degrees of the domain of the Stasheff identity
@@ -882,7 +961,7 @@ checkStasheff (SAInfAlg,ZZ) := Boolean => (B,n) -> (
 )
 
 checkStasheff (SAInfAlg) := Boolean => (B) -> (
-   tensorOrder := min((max B#"natural" + 2)//2,knownBound(B,"AInfinityCheckOrder"));
+   tensorOrder := min(maxIdentityOrder(B,(max B#"natural" + 2)//2),knownBound(B,"AInfinityCheckOrder"));
    for n from 1 to tensorOrder do (
       if not checkStasheff(B,n) then return false;
    );
@@ -892,11 +971,11 @@ checkStasheff (SAInfAlg) := Boolean => (B) -> (
 
 checkStasheff (AInfAlg,ZZ) := Boolean => (A,n) -> (
    identityOrder(A,n);
-   if n > (max A#"natural"+3)//2 then return true;
+   if n > maxIdentityOrder(A,(max A#"natural"+3)//2) then return true;
    if n == 1 and A#"mm"#?{2} and A#"d" * A#"mm"#{2} != 0 then return false;
    comps := (n,ell) -> select(compositions(n,ell),p -> min p >= 1 and max p <= max A#"natural");
 
-   for ell from 1 to lastIdentityDegree A do (
+   for ell from 1 to lastIdentityDegree(A,n) do (
       -- ell is the degree of the codomain of the Stasheff identity
       for degs in comps(n,ell-n+3) do (
          -- degs is the list of degrees of the domain of the Stasheff identity
@@ -909,16 +988,57 @@ checkStasheff (AInfAlg,ZZ) := Boolean => (A,n) -> (
 )
 
 checkStasheff (AInfAlg) := Boolean => (A) -> (
-   for n from 1 to min((max A#"natural"+3)//2,knownBound(A,"AInfinityCheckOrder")) do (
+   for n from 1 to min(maxIdentityOrder(A,(max A#"natural"+3)//2),knownBound(A,"AInfinityCheckOrder")) do (
       if not checkStasheff(A,n) then return false;
    );
 
    return true;
 )
 
+-- A matrix on representatives can satisfy a matrix identity without
+-- descending to a map on a presented module. Test descent before the
+-- identities; on a free source every matrix already defines a map.
+isWellDefined AInfAlg :=
+isWellDefined SAInfAlg := Boolean => A -> (
+    if not all({"ring","natural","d","mm"},k -> A#?k) then return false;
+    Q := A#"ring";
+    C := A#"natural";
+    d := A#"d";
+    mm := A#"mm";
+    shifted := class A === SAInfAlg;
+    lo := if shifted then 2 else 1;
+    if not instance(C,Complex) or ring C =!= Q or min C < lo
+        or not instance(d,Matrix) or source d != C_lo or target d != Q^1
+        or not instance(mm,HashTable) then return false;
+    if not (try (checkComponents(C,C,mm,shifted,false); true) else false) then return false;
+    descends := f -> isFreeModule source f or isWellDefined f;
+    descends d and all(values mm,descends)
+        and (not strictDG A or all(pairs mm,(k,f) -> #k <= 2 or f == 0))
+        and checkStasheff A)
+
+isWellDefined AInfMod :=
+isWellDefined SAInfMod := Boolean => F -> (
+    if not all({"algebra","natural","mm"},k -> F#?k) then return false;
+    A := F#"algebra";
+    C := F#"natural";
+    mm := F#"mm";
+    shifted := class F === SAInfMod;
+    if class A =!= (if shifted then SAInfAlg else AInfAlg) or not isWellDefined A
+        or not instance(C,Complex) or ring C =!= A#"ring"
+        or not instance(mm,HashTable) then return false;
+    if not (try (checkComponents(A#"natural",C,mm,shifted,true); true) else false) then return false;
+    if F#?cache and F.cache#?"AInfinityActionBounds" then (
+        bounds := moduleActionBounds F;
+        if not instance(bounds,List) or #bounds != 3
+            or not all(bounds,v -> instance(v,ZZ) or v === infinity)
+            or not all(keys mm,k -> #k == 1 or moduleActionKnown(bounds,k,shifted)) then return false);
+    all(values mm,f -> isFreeModule source f or isWellDefined f)
+        and (not strictDG F or (strictDG A and all(pairs mm,(k,f) -> #k <= 2 or f == 0)))
+        and checkStasheff F)
+
 checkStasheff (SAInfMod,ZZ) := Boolean => (G,n) -> (
    identityOrder(G,n);
-   if n > (max G#"natural"-min G#"natural"+4)//2 then return true;
+   if n > maxIdentityOrder(G,(max G#"natural"-min G#"natural"+4)//2) then return true;
    Bnat := G#"algebra"#"natural";
    Gnat := G#"natural";
 
@@ -928,7 +1048,7 @@ checkStasheff (SAInfMod,ZZ) := Boolean => (G,n) -> (
       select(c,p -> (min drop(p,-1) >= 2 and max drop(p,-1) <= max Bnat and last p >= min Gnat and last p <= max Gnat))
    );
 
-   for ell from min Gnat to lastIdentityDegree G do (
+   for ell from min Gnat to lastIdentityDegree(G,n) do (
       -- ell is the degree of the codomain of the Stasheff identity
 
       for degs in shiftedComps(n,ell+2) do (
@@ -942,7 +1062,7 @@ checkStasheff (SAInfMod,ZZ) := Boolean => (G,n) -> (
 )
 
 checkStasheff (SAInfMod) := Boolean => (G) -> (
-   for n from 1 to min((max G#"natural" - min G#"natural" + 4)//2,knownBound(G,"AInfinityCheckOrder")) do (
+   for n from 1 to min(maxIdentityOrder(G,(max G#"natural" - min G#"natural" + 4)//2),knownBound(G,"AInfinityCheckOrder")) do (
       if not checkStasheff(G,n) then return false;
    );
 
@@ -951,7 +1071,7 @@ checkStasheff (SAInfMod) := Boolean => (G) -> (
 
 checkStasheff (AInfMod,ZZ) := Boolean => (F,n) -> (
    identityOrder(F,n);
-   if n > (max F#"natural"-min F#"natural"+4)//2 then return true;
+   if n > maxIdentityOrder(F,(max F#"natural"-min F#"natural"+4)//2) then return true;
    Anat := F#"algebra"#"natural";
    Fnat := F#"natural";
 
@@ -961,7 +1081,7 @@ checkStasheff (AInfMod,ZZ) := Boolean => (F,n) -> (
       select(c, p -> min drop(p,-1) >= 1 and max drop(p,-1) <= max Anat and last p >= min Fnat and last p <= max Fnat)
    );
 
-   for ell from min Fnat to lastIdentityDegree F do (
+   for ell from min Fnat to lastIdentityDegree(F,n) do (
       -- ell is the degree of the codomain of the Stasheff identity
 
       for degs in comps(n,ell-n+3) do (
@@ -975,7 +1095,7 @@ checkStasheff (AInfMod,ZZ) := Boolean => (F,n) -> (
 )
 
 checkStasheff (AInfMod) := Boolean => (F) -> (
-   for n from 1 to min((max F#"natural" - min F#"natural" + 4)//2,knownBound(F,"AInfinityCheckOrder")) do (
+   for n from 1 to min(maxIdentityOrder(F,(max F#"natural" - min F#"natural" + 4)//2),knownBound(F,"AInfinityCheckOrder")) do (
       if not checkStasheff(F,n) then return false;
    );
 

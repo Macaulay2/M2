@@ -34,5 +34,6 @@ sAInfMod(HashTable,HashTable) := SAInfMod => o -> (p,h) -> (
         ));
     G := sAInfMod(B,gradedModule D,tableProducts h);
     if not checkStasheff G then error "the supplied module operations do not satisfy the module identities over this algebra";
-    if o.TensorOrder === null or o.TensorOrder === infinity then G else sAInfMod(G,o)
+    if o.LengthLimit === infinity and (o.TensorOrder === null or o.TensorOrder === infinity)
+    then G else sAInfMod(G,o)
 )

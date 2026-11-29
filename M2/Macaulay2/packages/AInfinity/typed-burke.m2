@@ -35,13 +35,13 @@ burkeModule (Ring,Complex,Complex,ZZ) := Module -> (R,Bnat,Gnat,d) -> (
    if ring Bnat =!= ring Gnat then error "expected complexes over the same ring";
    if d < min Gnat then return R^0;
    bars := select(toList(min Bnat..max Bnat),i -> Bnat_i != 0);
-   if #bars == 0 then return if Gnat_d == 0 then R^0 else label({d},tensor(R,Gnat_d));
+   if #bars == 0 then return if Gnat_d == 0 then R^0 else directSum({d} => tensor(R,Gnat_d));
    if min bars < 2 then error "expected algebra bars in homological degrees at least two";
    lo := max(0,ceiling((d-max Gnat)/(max bars)));
    hi := floor((d-min Gnat)/(min bars));
    terms := flatten for k from lo to hi list (
-       U := (labeledTensor(R,toList(k:Bnat) | {Gnat},d,d))_d;
-       select(labelsAndComponents U,(w,N) -> N != 0));
+       U := (tensorWithLabels(R,toList(k:Bnat) | {Gnat},d,d))_d;
+       select(labeledComponents U,(w,N) -> N != 0));
    if #terms == 0 then R^0 else directSum apply(terms,(w,N) -> w => N)
 )
 

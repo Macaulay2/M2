@@ -1,17 +1,27 @@
 newPackage(
 	"AInfinity",
-        Version => "0.3",
-        Date => "November 25, 2026",
-        Authors => {{Name => "David Eisenbud", 
-                  Email => "de@msri.org", 
-                  HomePage => "http://www.msri.org/~de"},
-	          {Name => "Mike Stillman",
-                  Email => "mike@math.cornell.edu",
-                  HomePage => "http://pi.math.cornell.edu/~mike"},
+        Version => "1.0",
+        Date => "November 29, 2026",
+        Authors => {
+            {Name => "David Eisenbud",
+             Email => "de@math.berkeley.edu",
+             HomePage => "https://eisenbud.github.io/"},
+            {Name => "Mike Stillman",
+             Email => "mes15@cornell.edu",
+             HomePage => "https://mikestillman.github.io/"},
+            {Name => "Janina Letz",
+             Email => "jletz@math.uni-paderborn.de",
+             HomePage => "https://math.uni-paderborn.de/ag/ag-letz/jletz"},
+            {Name => "Frank Moore",
+             Email => "moorewf@wfu.edu",
+             HomePage => "https://users.wfu.edu/moorewf/"},
+            {Name => "Keller VandeBogert",
+             Email => "keller.v@uky.edu",
+             HomePage => "https://sites.google.com/view/kellervandebogert/home"}
         },
 	PackageExports => {"Complexes","DGAlgebras","PushForward","PrimaryDecomposition","LocalRings"},
         AuxiliaryFiles => true,
-        Headline => "A-infinity structures, duals, and dualizing complexes",
+        Headline => "A-infinity structures, homotopy transfer, dual modules, and dualizing complexes",
 	Keywords => {"Commutative Algebra"}
 	)
 
@@ -38,6 +48,9 @@ export {
     "dualizingComplexViaAInfinity",
     "SAInfAlg", "AInfAlg", "SAInfMod", "AInfMod",
     "sAInfAlg", "aInfAlg", "sAInfMod", "aInfMod",
+    "aInfOperation", "AInfOperations",
+    "HomotopyEquivalence", "homotopyEquivalence", "minimizingEquivalence", "homotopyTransfer",
+    "checkHomotopyEquivalence", "isNormalizedContraction", "SourceLimit", "TargetLimit",
     "sAInfAlgModel", "sAInfModModel", "checkStasheff", "burkeModule",
     "TensorOrder",
     --symbols
@@ -746,23 +759,23 @@ tensor(Ring, List) := {} >> o -> (R,L) -> (
 
 componentsAndIndices = (F) -> (
     if F == 0 then ({},{})
-    else if not F.cache.?components then (
+    else if not isDirectSum F then (
         -- F has no components
         ({F}, {null})
         )
-    else if #F.cache.components == 1 then (
-        if F.cache.?indices then 
-            ({F}, F.cache.indices)
+    else if #components F == 1 then (
+        if isLabeledDirectSum F then
+            ({F}, indices F)
         else 
             ({F}, {null})
         )
     else (
-        a := for i from 0 to #F.cache.components-1 list (
-            (cs,ks) := componentsAndIndices(F.cache.components#i);
+        a := for i from 0 to #components F-1 list (
+            (cs,ks) := componentsAndIndices((components F)#i);
             -- A plain labeled direct sum stores labels on the parent, while
             -- nested Burke summands can carry their own labels.
-            if #cs == 1 and ks === {null} and F.cache.?indices then
-                (cs,{F.cache.indices#i})
+            if #cs == 1 and ks === {null} and isLabeledDirectSum F then
+                (cs,{(indices F)#i})
             else (cs,ks)
             );
         (flatten(a/first), flatten(a/last))
@@ -1415,8 +1428,22 @@ dualizingComplexViaAInfinity QuotientRing := opts -> R -> (
 
     (complex boundedDiffs)[-lo]
 );
-load "./AInfinity/labels.m2"
 load "./AInfinity/structures.m2"
+load "./AInfinity/scalars.m2"
+load "./AInfinity/module-tensor.m2"
+load "./AInfinity/dg-pieces.m2"
+load "./AInfinity/dg-conversion.m2"
+load "./AInfinity/dg-module-conversion.m2"
+load "./AInfinity/operation-input.m2"
+load "./AInfinity/operation-evaluation.m2"
+load "./AInfinity/equivalence.m2"
+load "./AInfinity/equivalence-checks.m2"
+load "./AInfinity/equivalence-minimize.m2"
+load "./AInfinity/contract.m2"
+load "./AInfinity/transfer-trees.m2"
+load "./AInfinity/module-transfer.m2"
+load "./AInfinity/joint-source.m2"
+load "./AInfinity/transfer.m2"
 load "./AInfinity/models.m2"
 load "./AInfinity/typed-burke.m2"
 load "./AInfinity/blocks.m2"
@@ -1426,54 +1453,220 @@ load "./AInfinity/table-conversions.m2"
 
 beginDocumentation()
 load "./AInfinity/typed-docs.m2"
+load "./AInfinity/dg-docs.m2"
+load "./AInfinity/scalar-docs.m2"
+load "./AInfinity/module-docs.m2"
+load "./AInfinity/operation-docs.m2"
+load "./AInfinity/equivalence-docs.m2"
+load "./AInfinity/transfer-docs.m2"
+load "./AInfinity/joint-docs.m2"
+load "./AInfinity/contract-docs.m2"
 load "./AInfinity/merged-docs.m2"
 
 doc ///
 Key
   AInfinity
 Headline
-  A-infinity structures, dual modules, and dualizing complexes
+  A-infinity structures, homotopy transfer, dual modules, and dualizing complexes
 Description
   Text
-   Following Jesse Burke's paper "Higher Homotopies and Golod Rings",
-   given a polynomial ring S and a factor ring R = S/I and an R-module X,
-   we compute (finite) A-infinity algebra structure mR on an S-free resolution of R
-   and the A-infinity mR-module structure on an S-free resolution of X, and use them to
-   give a finite computation of the maps in an R-free resolution of X that we call the
-   Burke resolution.
+   An $A_\infty$-algebra is a graded module with multilinear operations
+   $m_n$ of homological degree $n-2$ satisfying the Stasheff identities.
+   Write $d=m_1$ and $ab=m_2(a,b)$. The first identity gives $d^2=0$.
+   The second is the graded Leibniz rule $d(ab)=d(a)b+(-1)^{|a|}a\,d(b)$
+   for homogeneous $a$. The third says that $m_3$ is a chain homotopy
+   between the two ways of multiplying three elements, $(ab)c$ and $a(bc)$.
+   The higher identities express the compatibilities among these homotopies.
   Text
-   The package also constructs opposite A-infinity algebras, dualizes left
-   A-infinity modules to left modules over the opposite algebra, and uses this
-   construction to compute normalized dualizing complexes.  Higher operations
-   may be truncated by total operation degree without truncating the underlying
-   free complex.
+   Let $S$ be a polynomial ring and $R=S/I$. Any minimal $S$-free
+   resolution $A$ of $R$ admits an $A_\infty$-algebra structure lifting
+   multiplication on $R$. If $M$ is an $R$-module, an $S$-free resolution
+   $G$ of $M$ likewise admits a compatible $A_\infty$-module structure over $A$
+   lifting the action of $R$ on $M$.
   Text
-   Complete tables from @TO aInfinity@ can also be used with @TO sAInfAlg@ and
-   @TO sAInfMod@. These constructors give typed structures whose identities can
-   be checked with @TO checkStasheff@.
+   Avramov's example lets us see a nonzero $m_3$ on a minimal resolution.
+   Take $M$ to be the residue field.
+   Converting the models to @TO AInfAlg@ and @TO AInfMod@ puts them in the
+   homological grading of the original resolutions.
+  Example
+   S = QQ[x,y,z,w]
+   R = S/ideal(x^2,x*y,y*z,z*w,w^2)
+   B = sAInfAlgModel R;
+   H = sAInfModModel(B,coker vars R);
+   A = aInfAlg B;
+   G = aInfMod H;
+   (class A, class G)
+   complex A
+   complex G
   Text
-   Here is an example with the simplest Golod non-hypersurface in 3 variables
+   The type @TO AInfAlg@ records the higher products on the resolution
+   of $R$, and @TO AInfMod@ records their action on the
+   resolution of the residue field. The first complex has ranks
+   $1,5,7,4,1$. The second is the Koszul complex on $x,y,z,w$ with
+   ranks $1,4,6,4,1$. Use @TT "(complex A)_i"@ for the
+   degree-$i$ free module. Here $A_1=S(-2)^5$, with one generator of
+   internal degree two for each of the five quadratic equations defining $R$.
+   On this module, @TT "E_j"@ selects basis vector $e_j$, counting from zero.
+   The @TO (symbol **, Vector, Vector)@ operator forms a tensor product, so
+   @TT "E_0 ** E_2 ** E_4"@ gives the vector $e_0\otimes e_2\otimes e_4$.
+  Example
+   i = 1;
+   E = (complex A)_i
+   m3 = A#"mm"#{1,1,1};
+   v = E_0 ** E_2 ** E_4;
+   m3 * v
+  Text
+   The key @TT "{1,1,1}"@ selects the matrix of $m_3:A_1^{\otimes 3}\to A_4$.
+   The single @TT "*"@ in @TT "m3 * v"@ applies that matrix to the tensor.
+   The $5^3=125$ columns correspond to ordered triples of basis vectors
+   of $A_1$. The selected column has entry $1$, so $m_3(e_0,e_2,e_4)$
+   is the chosen generator of the rank-one module $A_4$. To evaluate
+   this product directly on the basis vectors and take its boundary,
+   use @TO (aInfOperation,AInfAlg)@.
+  Example
+   m = aInfOperation A;
+   t = m_3(E_0,E_2,E_4)
+   m_1(t)
+  Text
+   The first column is the same generator of $A_4$. Its boundary
+   $(-w,-z,-y,x)^{\mathsf T}$ in $A_3$ measures the failure of
+   associativity on this triple. The example on the @TO AInfAlg@ page
+   computes the two parenthesizations and compares their difference
+   with this vector. To compute the higher products on
+   $\operatorname{Tor}^S_*(R,\mathbb Q)$, see the residue-field example
+   in @TO (baseChange,AInfAlg,RingMap)@.
+  Text
+   The relative bar construction forms a complex with underlying graded module
+   $R\otimes_S\operatorname{Bar}(A)\otimes_S G$. Here $\operatorname{Bar}(A)$
+   consists of tensors of elements of positive homological degree in $A$,
+   with each factor shifted up one degree. The empty tensor contributes a
+   copy of $S$. The differential applies the higher products to consecutive
+   algebra inputs and the module operations to the final inputs. Jesse Burke showed that this
+   complex is an $R$-free resolution of $M$. In this package, we call it the Burke resolution.
+  Text
+   To inspect one term of the Burke resolution, use @TO burkeModule@ with
+   the shifted models $B$ and $H$. Here $V$ is its term in homological degree two.
+  Example
+   V = burkeModule(R,B,H,2)
+   indices V
+   apply(indices V, u -> rank source V_[u])
+  Text
+   @TT "indices V"@ lists the labels of the direct summands of $V$ in order.
+   In each label the last entry is a homological degree in $H$, and each
+   preceding entry is the degree of a tensor factor from $B$. The entries
+   add up to the homological degree of the term.
+   Thus @TT "{2}"@ means $R\otimes_S H_2$, and @TT "{2,0}"@ means
+   $R\otimes_S B_2\otimes_S H_0$. These exhaust degree two because every
+   algebra factor has degree at least two and $H$ starts in degree zero.
+  Text
+   The ranks @TT "{6, 5}"@ explain the eleven generators in the output for $V$.
+   The first summand comes from the Koszul resolution of the residue field
+   over $S$. Its degree-two basis has one element for each of the
+   $\binom{4}{2}=6$ pairs of variables. In the second summand $H_0=S$, so
+   its five basis vectors come from $B_2=A_1$, one for each defining quadric.
+   Together the two summands give
+   $V\cong R(-2)^6\oplus R(-2)^5$. The printed @TT "degrees {11:2}"@ records
+   the internal polynomial degree of those eleven generators.
+  Text
+   @TT "V_[{2,0}]"@ is the inclusion of the five-generator summand.
+   Its composite with $d_2$ displays those five columns of the differential.
+   To select basis vector $j$ within the summand, use @TT "inc * (source inc)_j"@.
+  Example
+   inc = V_[{2,0}];
+   source inc
+   d2 = burkeDifferential(R,B,H,2);
+   d2 * inc
+   d2 * (inc * (source inc)_0)
+  Text
+   Here $d_1$ is the row $(x,y,z,w)$. The first column $(x,0,0,0)^t$ of the
+   block therefore represents the relation $x^2=0$ in $R$. Reading the
+   entries as polynomials in $S$, the row times the full block gives
+   $(x^2,xy,yz,zw,w^2)$. These are precisely the defining equations of $R$,
+   so all five columns lie in $\ker d_1$ over $R$.
+  Text
+   Use @TO burkeResolution@ to compute it through a given homological degree.
+   In the next example the residue field of a Golod ring has a minimal Burke
+   resolution. Compare it with the minimal resolution computed by @TO res@.
   Example
    S = ZZ/101[a,b,c]
    R = S/(ideal(a)*ideal(a,b,c))
-   mR = aInfinity R;
-   res coker presentation R
-   mR#{2,2}
+   M = coker vars R
+   F = burkeResolution(M,8);
+   apply(0..3,i -> rank F_i)
+   betti F == betti res(M,LengthLimit=>8)
   Text
-   Given a module X over R, Jesse Burke constructed a possibly non-minimal R-free resolution
-   of any length from the finite data mR and mX:
+   The first ranks are $1,3,6,13$. In degree two, the six generators account
+   for the three Koszul relations on $a,b,c$ and the three equations
+   $a^2,ab,ac$ defining $R$. The result @TT "true"@ says that in each degree
+   through eight the Burke resolution has exactly the internal shifts of the
+   minimal resolution.
+  Text
+   To inspect the higher products, call @TO aInfinity@ once for $R$ and use
+   that algebra table when computing the module table. The matrix stored
+   under the key @TT "{2,2}"@ is the binary product on two inputs of shifted
+   homological degree two. Convert the complete tables to typed objects
+   with @TO (sAInfAlg,HashTable)@ to check the Stasheff identities.
   Example
-   X = coker vars R
-   A = betti burkeResolution(X,8)   
-   B = betti res(X, LengthLimit => 8)
-   A == B
+   mR = aInfinity R;
+   mM = aInfinity(mR,M);
+   mR#{2,2}
+   E = (mR#"resolution")_2;
+   mR#{2,2} * (E_0 ** E_1)
+   B = sAInfAlg mR;
+   G = sAInfMod(mR,mM);
+   (checkStasheff B, checkStasheff G)
+  Text
+   The nine columns correspond to ordered pairs of the generators for
+   $a^2,ab,ac$. The selected product has coordinates
+   $(-a,0,0)^{\mathsf T}$ in $B_3$. Thus the product of the first two
+   generators is $-a$ times the first syzygy generator. Every entry of
+   the matrix vanishes modulo $(a,b,c)$, so all these binary products
+   vanish after passing to the residue field.
+   The two truth values verify the Stasheff identities first for the algebra
+   and then for its action on the module.
+  Text
+   To test Golodness at the homogeneous maximal ideal $(a,b,c)$ of this
+   same ring, use @TO isGolodAInf@.
+  Example
+   isGolodAInf R
+  Text
+   The result @TT "true"@ means that the Betti numbers of the residue field
+   attain the Golod bound in every degree. The earlier comparison displayed
+   the agreement through degree eight.
+  Text
+   A different way to obtain higher operations is to start with a DG algebra
+   and cancel a contractible pair in its underlying complex. To multiply
+   two elements of the smaller complex, lift them to the DG algebra,
+   multiply there, and project back. The contracting homotopy can produce
+   a nonzero ternary product. Use @TO homotopyTransfer@ to compute these
+   operations. Given equivalences for both the algebra and a module,
+   @TO (homotopyTransfer,HomotopyEquivalence,HomotopyEquivalence)@ also
+   gives the higher actions over the smaller algebra.
+  Text
+   For duality, use @TO dualAInfinityStructure@
+   for a module over the opposite algebra, or @TO dualizingComplexViaAInfinity@
+   for a normalized dualizing complex of $R$.
 Contributors
-  Karl Schwede
+  @HREF{"https://kschwede.github.io/", "Karl Schwede"}@ <@HREF{"mailto:schwede\@math.utah.edu", "schwede\@math.utah.edu"}@>
 SeeAlso
+ burkeResolution
+ (burkeResolution,Module,ZZ,Ideal)
  aInfinity
+ (aInfAlg,DGAlgebra)
+ HomotopyEquivalence
+ minimizingEquivalence
+ (contract,AInfAlg,ZZ,ZZ,ZZ)
+ homotopyTransfer
+ (homotopyTransfer,HomotopyEquivalence,HomotopyEquivalence)
+ sAInfAlgModel
+ checkStasheff
+ isGolodAInf
  oppositeAInfinityAlgebra
  dualAInfinityStructure
  dualizingComplexViaAInfinity
+References
+ Luchezar L. Avramov, @HREF{"https://people.math.sc.edu/kustin/teaching/746/Avramov-Infinite-Free-Resolutions.pdf#page=22", "Infinite Free Resolutions"}@, Theorem 2.3.1.
+ Jesse Burke, @HREF{"https://arxiv.org/abs/1508.03782", "Higher Homotopies and Golod Rings"}@, Proposition 3.6, Example 3.11, and Theorem 3.13.
 ///
 
 doc///
@@ -1487,7 +1680,7 @@ Key
  [aInfinity, Check]
  [aInfinity, Order]
 Headline
- aInfinity algebra and module structures on free resolutions
+ compute higher products and module actions on free resolutions
 Usage
  mR = aInfinity R
  mR = aInfinity I
@@ -1495,96 +1688,114 @@ Usage
  mX = aInfinity X
 Inputs
  R:Ring
-  of the form S/I, where S is a polynomial ring
+  of the form $R=S/I$, where $S$ is a polynomial ring
  I:Ideal
-  in a polynomial ring; this is shorthand for aInfinity(quotient I)
+  an ideal in a polynomial ring, interpreted as @TT "aInfinity(quotient I)"@
  mR:HashTable
-  output of aInfinity R
+  output of @TT "aInfinity R"@
  X:Module
-  an R-module whose ambient free resolution receives the module structure
+  an $R$-module whose ambient free resolution receives the module structure
  LengthLimit => ZZ
-  Construct A-infinity structure to specified nonnegative homological degree
+  Bound the sum of the shifted input degrees of higher operations
  Check => Boolean
   Verifies that the lifts in the construction were successful
  Order => ZZ
-  A positive integer or infinity (the default). Restrict the arity of A-infinity structures produced. For module structures, the module input is included in this arity.
+  A positive integer or @TT "infinity"@ (the default). Bounds the number of inputs to each operation, including the module input for a module operation.
 Outputs
  mR:HashTable
-  A-infinity algebra structure on res coker presentation R
+  an $A_\infty$-algebra structure on an $S$-free resolution of $R$
  mX:HashTable
-  A-infinity module structure over mR on res pushForward(map(R,S),X)
+  an $A_\infty$-module structure on an $S$-free resolution of $X$ over the algebra encoded by @TT "mR"@
 Description
  Text
-   Given an S-free resolution of  R = S/I, set B = A_+[1] (so that B_m = A_(m-1) for m >= 2, B_i = 0 for i<2),
-   and differentials have changed sign.
-   
-   The A-infinity algebra structure 
-   is a sequence of degree -1 maps 
-   
-   mR#u: B_(u_1)**..**B_(u_t) -> B_(sum u -1), for sum u <= 2 + (pd_S R), and thus,
-   since each u_i>= 2, for t <= 1 + (pd_S R)//2.
-   
-   where u is a List of integers \geq 2, such that
-   
-   mR#{v}: B_v -> B_(v-1) is the differential of B,
-   
-   mR#{v_1,v_2} is the multiplication (which is a homotopy B**B \to B lifting the degree -2 map
-   d**1 - 1**d: B_2**B_2 \to B_1 (which induces 0 in homology)
-       
-   mR#u for n>2 is a homotopy for the negative of the sum of degree -2 maps of the form
-   (+/-) mR(1**...** 1 ** mR ** 1 **..**),
-   inserting m into each possible (consecutive) sub product, and i = 2...n-1.
-   Here m_1 represents the differential both of B and of B^(**n).
-   
-   Given mR, a similar description holds for the A-infinity module structure mX on the
-   S-free resolution of an R-module X. The convenience overload aInfinity X first
-   constructs aInfinity(ring X), forwarding LengthLimit, Check, and Order to both
-   the algebra and module constructions.
-   
-   With the optional argument LengthLimit => n, only those A-infinity maps are constructed that
-   would be used to compute the resolution of a module of projective dimension n-1:
-   the higher operations recorded are exactly those mR#u with sum u <= n (and at most
-   the requested Order), independently of earlier computations.  The limit actually used
-   is stored under the key "lengthLimit".  A module structure aInfinity(mR,X) refuses an
-   algebra mR that was truncated below what the module structure requires.
+   Multiplication on $R=S/I$ lifts to a binary product on an $S$-free
+   resolution $A$ of $R$. Its associativity holds up to a homotopy $m_3$,
+   and the higher products give the compatibilities among these homotopies.
+   For an $R$-module $X$, the action of $R$ on $X$ lifts in the same way
+   to an action on an $S$-free resolution of $X$.
+ Text
+   What is the product of the generators corresponding to $a^2$ and $ab$
+   in the running example? The table uses the shifted degrees $B_i=A_{i-1}$
+   for $i\ge 2$, so these generators belong to $E=B_2$. The lookup
+   @TT "mR#{2,2}"@ gives the map $B_2\otimes_S B_2\to B_3$.
  Example
-   S = ZZ/101[a,b,c]
-   R = S/(ideal(a)*ideal(a,b,c))
+   S = ZZ/101[a,b,c];
+   R = S/(ideal(a)*ideal(a,b,c));
    mR = aInfinity R;
-   keys mR
-   res coker presentation R
-   mR#"resolution"
-   mR#{2,2}
+   B = mR#"resolution";
+   E = B_2;
+   mR#{2,2} * (E_0 ** E_1)
+   (B.dd_3)_{0}
+ Text
+   The first column gives $m_2(e_0,e_1)=-a f_0$, where $f_0$ is the first
+   basis vector of $B_3$. The second gives $d(f_0)=b e_0-a e_1$.
+   This is the syzygy $b(a^2)-a(ab)=0$. The product singles out the
+   relation between the two equations that were multiplied.
+ Text
+   A module operation can also explain why a Burke resolution has excess
+   generators. In the following presentation of $X$ the two columns give
+   the relations $a e_0+b e_1=0$ and $b e_0+c e_1=0$.
+ Example
    X = coker map(R^2,R^{2:-1},matrix{{a,b},{b,c}})
-   mX = aInfinity(mR,X)
+   mX = aInfinity(mR,X);
+   rank sub(mX#{2,0},S/ideal vars S)
+   F = burkeResolution(X,2);
+   (rank F_1,rank (res(X,LengthLimit=>2))_1)
  Text
-   Jesse Burke showed how to use mR,mX to make an R-free resolution
- Example
-   betti burkeResolution(X,8)   
-   betti res(X, LengthLimit =>8)
-   Y = image presentation X
-   burkeResolution(Y,8)
+   The module action $B_2\otimes_S G_0\to G_1$ has rank four over the
+   residue field. This block of the second Burke differential therefore
+   cancels four degree-one generators. The Burke term has six generators
+   and the minimal resolution has two, exactly the two displayed relations.
  Text
-   The same construction works for positively graded rings with non-standard weights.
+   In general, a list key $u=(i_1,\ldots,i_t)$ selects a map of degree $-1$
+   from $B_{i_1}\otimes_S\cdots\otimes_S B_{i_t}$ to $B_{i_1+\cdots+i_t-1}$.
+   In a module table the last input belongs to $G$, the resolution of $X$.
+   The differential on $B$ is the negative of the corresponding differential
+   on $A$. A singleton key records a differential.
  Example
-   S = ZZ/101[a,b,c, Degrees => {1,2,3}]
-   R = S/(ideal(a^2)*ideal(a,b,c))
-   M = coker vars R
-   F = burkeResolution(M,4)
+   short = aInfinity(R,LengthLimit=>3);
+   short#{4}
+   (short#?{4}, short#?{2,2})
+ Text
+   The column $(-c,b,-a)^{\mathsf T}$ is the differential of the
+   generator in shifted degree four. Its key is present because
+   the entire unary differential is retained. The binary
+   product needs total input degree four, which exceeds the bound three.
+   @TT "Order"@ instead bounds the number of inputs, including the last
+   module input. The call @TT "aInfinity X"@ computes both the algebra
+   table and the action with the same options.
+ Text
+   The same construction works with positive weights. Here the three
+   variables have weights $1,2,3$, and all Burke differentials preserve
+   internal degree.
+ Example
+   S = ZZ/101[a,b,c, Degrees=>{1,2,3}];
+   R = S/(ideal(a^2)*ideal(a,b,c));
+   F = burkeResolution(coker vars R,4);
+   F.dd_1
+   degrees F_1
    isHomogeneous F
  Text
-   If a homogeneous presentation has no positive heft (for example, because
-   a variable has degree zero), the construction temporarily assigns
-   degree one to every ambient variable, computes a globally exact free
-   resolution, and transports its matrices back to S.  Only the auxiliary
-   grading changes; the ring, module, and returned A-infinity maps do not.
+   The three entries of $d_1=(a,b,c)$ have weights $1,2,3$.
+   The corresponding source shifts give $F_1=R(-1)\oplus R(-2)\oplus R(-3)$,
+   so this map has internal degree zero.
+ Text
+   If a homogeneous presentation has no positive heft, the method temporarily
+   assigns the variables degree one, computes the ambient free resolution,
+   and transports its matrices back to the original ring. Here $a$ originally
+   has degree zero. The two entries verify that temporary regrading was used
+   and that the transported differentials compose to zero.
  Example
-   S = QQ[a,b, Degrees => {0,1}]
-   R = S/((a^2-a)*ideal(a,b))
-   mR = aInfinity R
-   mR#"positiveRegrading"
-   F = burkeResolution(R^1,3,Check => true)
-   F.dd^2
+   S = QQ[a,b, Degrees=>{0,1}];
+   R = S/((a^2-a)*ideal(a,b));
+   mR = aInfinity R;
+   F = burkeResolution(R^1,3,Check=>true);
+   (mR#"SResolution").dd_1
+   (mR#"positiveRegrading", F.dd^2 == 0)
+ Text
+   The transported differential has entries $a^3-a^2$ and $a^2b-ab$.
+   In the original grading these have degrees zero and one, respectively.
+   They generate the defining ideal $(a^2-a)(a,b)$.
 SeeAlso
  burkeResolution
  oppositeAInfinityAlgebra
@@ -1596,10 +1807,11 @@ Caveat
   resolution at a rational point can be requested with @TT "burkeResolution(M,n,p)"@.
   Rings produced by @TT "localRing"@ are not supported.
   Inhomogeneous input currently requires a coefficient field or @TT "ZZ"@.
-  Origin-local Betti numbers further require field coefficients and
-  @TT "I subset (ideal vars S)"@. The presentation-specific methods
+  For Betti numbers at the origin the coefficients must form a field and
+  $I\subseteq\mathfrak m$, where $\mathfrak m$ is the ideal of the variables of $S$.
+  The presentation-specific methods
   @TO hasMinimalMult@, @TO golodRanks@, and @TO golodBetti@ require
-  @TT "I subset (ideal vars S)^2"@. For the intrinsic property of a
+  $I\subseteq\mathfrak m^2$. For the intrinsic property of a
   ring at a rational point use @TO isGolodAInf@.
 ///
 
@@ -1621,43 +1833,54 @@ Usage
  adjacent = mapComponents1(mR,mM,i)
 Inputs
  u:List
-  a nonempty integer word: every algebra index is at least 2 and the final module index is nonnegative
+  a nonempty list of integers with algebra indices at least two and a nonnegative final module index
  mR:HashTable
-  an A-infinity algebra returned by aInfinity
+  an $A_\infty$-algebra table returned by @TO aInfinity@
  mM:HashTable
-  an A-infinity module over mR
+  an $A_\infty$-module table over the algebra encoded by @TT "mR"@
  len:ZZ
-  the nonnegative index of the last differential to construct; zero returns an empty list
+  the nonnegative index of the last differential to construct. Zero returns an empty list.
  i:ZZ
   a nonnegative homological degree
 Outputs
  pieces:List
-  signed consecutive collapses of u, each recorded as a sign, two positions, and a target label
+  signed consecutive collapses of $u$, each recorded as a sign, two positions, and a target label
  blocks:List
-  for each degree from 1 through len, the list of embedded block maps whose sum is the Burke differential
+  for each degree from one through @TT "len"@, the list of embedded block maps whose sum is the Burke differential
  adjacent:List
-  the component lists for the incoming and outgoing differentials at degree i
+  the lists for $F_i\to F_{i-1}$ and $F_{i+1}\to F_i$, in that order
 Description
  Text
-  For a label u, this returns the signed combinatorial terms occurring in
-  the A-infinity module identity.  Given mR and mM, it assembles those terms
-  into the block maps of the Burke differentials.  All block modules are
-  constructed from the supplied A-infinity data, so their base ring agrees
-  with the base rings of mR and mM.
- Text
-  @TT "mapComponents1(mR,mM,i)"@ is retained for compatibility with the
-  upstream development version.  It is an alias for
-  @TT "adjacentBurkeComponents(mR,mM,i)"@.  At i = 0, the incoming component
-  list consists of the zero map from F_0 to the zero module.
+  On a tensor $b_1\otimes\cdots\otimes b_t\otimes g$, the Burke differential
+  applies one algebra product to consecutive algebra factors or one module
+  operation to a final segment ending in $g$. The other factors pass through.
+  @TT "mapComponents"@ describes these choices using the degrees of the
+  tensor factors. Each entry records the sign, the first and last positions
+  acted on (counting from zero), and the resulting degree label.
  Example
-  S = QQ[x]
-  R = S/ideal(x^3)
-  mR = aInfinity R
-  mM = aInfinity(mR,coker vars R)
+  S = QQ[x];
+  R = S/ideal(x^3);
+  mR = aInfinity R;
+  mM = aInfinity(mR,coker vars R);
   mapComponents {2,1}
-  blocks = mapComponents(mR,mM,2);
-  sum(blocks#0) == burkeDifferential(mR,mM,1)
-  adjacentBurkeComponents(mR,mM,1) == mapComponents1(mR,mM,1)
+ Text
+  Here the input belongs to $B_2\otimes_S G_1$. The entry
+  @TT "{1,1,1,{2,0}}"@ applies the unary differential to $G_1$,
+  leaving a tensor in $B_2\otimes_S G_0$ with sign $+1$.
+  The entry @TT "{1,0,1,{2}}"@ applies the module action to both factors.
+  Its target is $G_2=0$, since the residue field has an $S$-free
+  resolution of length one. Only the first possibility contributes.
+ Example
+  pieces = adjacentBurkeComponents(mR,mM,2);
+  d2 = sum(pieces#0); d3 = sum(pieces#1);
+  (d2,d3,d2*d3)
+ Text
+  Summing the components gives multiplication by $x^2$ in degree two and
+  by $x$ in degree three. The composite is $x^3$ over $S$ and vanishes
+  in $R$, as a differential must. @TT "mapComponents(mR,mM,n)"@ returns
+  the component lists in all degrees from one to $n$.
+  @TT "mapComponents1"@ is another name for @TT "adjacentBurkeComponents"@.
+  At $i=0$ the first list contains the zero map $F_0\to 0$.
 SeeAlso
  burkeDifferential
  burkeResolution
@@ -1670,66 +1893,81 @@ Key
  (burkeResolution, Module, ZZ)
  [burkeResolution,Check]
 Headline
- compute a resolution from A-infinity structures
+ construct the relative bar resolution of a module over a quotient ring
 Usage
- F = burkeResolution(M,len)
+ F = burkeResolution(M,n)
 Inputs
  M:Module
-  over a quotient ring R = S/I
- len:ZZ
+  over a quotient $R=S/I$ of a polynomial ring $S$
+ n:ZZ
   last homological degree to include, a nonnegative integer
  Check => Boolean
 Outputs
  F:Complex
-  free complex over R in homological degrees zero through len
+  free complex over $R$ in homological degrees $0$ through $n$
 Description
   Text
-   This call returns the global Burke resolution of M through degree len.
-   It uses the same construction for every choice made with @TT "setMaxIdeal"@.
-   At length zero it returns only the free term F_0, with the same shifts and
-   summand labels as in a longer prefix. The augmentation to M is understood.
-   For a minimal regular local presentation and minimal ambient resolutions,
-   the Burke resolution is minimal precisely when M is a Golod module.
-   If the optional argument Check => true, the program checks that the
-   differential squares to zero and that positive homology vanishes below
-   the last computed degree. The default is Check => false.
-  Example
-   S = ZZ/101[x_1..x_4]
-   I = x_1^2*ideal(vars S)
-   R = S/I
-   M = R^1/ideal(x_1..x_3)
-   F = burkeResolution(M, 4, Check =>true)
+   Let $R=S/I$ and let $G$ be an $S$-free resolution of $M$. Passing to
+   $R\otimes_S G$ can introduce homology because new relations appear
+   when the elements of $I$ become zero. The Burke resolution is the
+   $R$-free resolution of $M$ obtained by the relative bar construction.
+   It adds terms from an $S$-free resolution $A$ of $R$, using the
+   $A_\infty$ products on $A$ and their action on $G$ to define the maps.
   Text
-   If one only wants a single differential, use burkeDifferential
-   instead, but one must construct the Ainfinity structures separately.
-   The matrix over the ambient ring induces the corresponding Burke differential over R.
-  Example
-   mR = aInfinity R
-   mG = aInfinity(mR,M)
-   burkeDifferential(mR,mG,5)
-   burkeResolution(M, 5, Check =>true)
+   To form $F_n$, take tensors of any number of positive-degree pieces of
+   $A$ followed by one piece of $G$, and extend scalars to $R$. Keep the
+   tensors of total degree $n$, counting $A_i$ in degree $i+1$ and $G_j$
+   in degree $j$. The differential applies an algebra operation to consecutive
+   $A$-factors or a module operation to a final group of factors ending in $G$.
+   The operations with one input are the differentials of the two resolutions.
   Text
-   the function golodBetti displays the Betti table of the resolution
-   that would be constructed by burkeResolution, without actually making the construction.
+   In degree two this gives
+   $$F_2\cong R\otimes_S\bigl(G_2\oplus(A_1\otimes_S G_0)\bigr).$$
+   The first summand supplies the syzygies already present over $S$. The second
+   accounts for the equations defining $R$ acting on the generators of $M$.
+  Text
+   In the following example $I=x_1^2(x_1,x_2,x_3,x_4)$ and
+   $M=R/(x_1,x_2,x_3)$. Where do the seven columns of $d_2$ come from?
   Example
-   golodBetti (M,12)
+   S = ZZ/101[x_1..x_4];
+   I = x_1^2*ideal vars S;
+   R = S/I;
+   M = R^1/ideal(x_1..x_3);
+   F = burkeResolution(M,4,Check=>true)
+   F.dd_1
+  Text
+   Here $F_0=R$ maps onto $M$, and $F_1=R(-1)^3$ accounts for its three
+   linear relations. Each column of $d_2$ must therefore give a relation
+   on the row $(x_1,x_2,x_3)$. We can read the two summands of $F_2$
+   separately using @TO extractBlocks@.
+  Example
+   extractBlocks(F.dd_2,{2})
+   extractBlocks(F.dd_2,{2,0})
+  Text
+   The three columns labeled @TT "{2}"@ are the Koszul relations from $G_2$.
+   The first is $(-x_2,x_1,0)^{\mathsf T}$, already a relation over $S$.
+   The four columns labeled @TT "{2,0}"@ come from $A_1\otimes_S G_0$.
+   Multiplying their polynomial lifts by $(x_1,x_2,x_3)$ gives
+   $(x_1^3,x_1^2x_2,x_1^2x_3,x_1^2x_4)$, precisely the four equations
+   defining $R$. This accounts for all seven relations.
+  Example
    betti F
+   betti F == betti res(M,LengthLimit=>4)
   Text
-   The advantage of resolutions computed from A-infinity structures
-   is the decomposition of the differential into blocks corresponding
-   to tensor products of the modules in the finite resolutions. In the 
-   following display, the symbol {u_1..u_n} denotes B_(u_1)**..**B_(u_(n-1))**G_(u_n),
-   where G is the S-free resolution of M and B is the truncated shift of the S-free resolution
-   A of R^1: that is, B_i = A_(i-1), i = 2...length A.
-  Example
-   picture F
+   In homological column two, row zero counts the three Koszul generators
+   of internal degree two and row one counts the four equation generators
+   of internal degree three. The equality with the minimal Betti table
+   shows that no summands cancel in the displayed degrees.
   Text
-   the functions displayBlocks and extractBlocks allow the examination of these submatrices.
-  Example
-   displayBlocks F.dd_2
-   extractBlocks(F.dd_4, {{2,1}},{{3,1},{2,2}})
+   @TT "burkeResolution(M,n)"@ computes the global resolution through degree
+   $n$, independently of @TO setMaxIdeal@. At $n=0$ it returns
+   $F_0=R\otimes_S G_0$ with its shifts and labels. The augmentation
+   $F_0\to M$ is understood. With @TT "Check => true"@ the computation
+   verifies $d^2=0$ and $H_i(F)=0$ for $0<i<n$. The default is @TT "Check => false"@.
+   For a minimal regular local presentation with minimal ambient resolutions,
+   the full Burke resolution is minimal precisely when $M$ is a Golod module.
 References
- Jesse Burke, Higher Homotopies and Golod Rings. arXiv:1508.03782v2, October 2015.
+ Jesse Burke, @HREF{"https://arxiv.org/pdf/1508.03782#page=10", "Higher Homotopies and Golod Rings"}@, Theorem 3.13.
 SeeAlso
  aInfinity
  burkeDifferential
@@ -1743,7 +1981,7 @@ Subnodes
  displayBlocks
  extractBlocks
 Caveat
-  To resolve the stalk at a rational point, pass its ideal p as a third
+  To resolve the stalk at a rational point, pass its ideal $\mathfrak p$ as a third
   argument, as in @TO (burkeResolution,Module,ZZ,Ideal)@. Homogeneous input without a positive heft
   is temporarily regraded and transported back. Rings produced by
   @TT "localRing"@ are not supported.
@@ -1759,28 +1997,38 @@ Usage
  d = burkeDifferential(mR,mM,t)
 Inputs
  mR:HashTable
-  an A-infinity algebra returned by aInfinity R
+  an $A_\infty$-algebra table returned by @TT "aInfinity R"@
  mM:HashTable
-  a compatible A-infinity module over mR, with all operations needed at degree t
+  a compatible $A_\infty$-module table over the algebra encoded by @TT "mR"@, with all operations needed in degree $t$
  t:ZZ
   a positive homological degree
 Outputs
  d:Matrix
-  the map F_t to F_(t-1) over the ambient polynomial ring S
+  the map $F_t\to F_{t-1}$ over the ambient polynomial ring $S$
 Description
  Text
-  The source and target are labeled free S-modules. Base changing the matrix
-  to R gives the corresponding differential of burkeResolution(M,t).
-  This method has no Check option; verification options belong to burkeResolution.
+  The degree-$t$ Burke differential sends each labeled tensor in $F_t$ to
+  the sum of the terms obtained by applying a higher product or module
+  action. The two-table call assembles its matrix over the ambient ring
+  $S$. Reducing the entries modulo the defining ideal $I$ gives
+  $d_t:F_t\to F_{t-1}$ over $R=S/I$.
+ Text
+  For the residue field of $R=\mathbb Q[x,y]/(x^2)$, what are the
+  relations on the first differential $(x,y)$? One comes from the
+  Koszul complex, and one comes from the equation defining $R$.
  Example
-  S = QQ[x,y]
-  R = S/ideal(x^2)
-  M = coker vars R
-  mR = aInfinity R
-  mM = aInfinity(mR,M)
-  d = burkeDifferential(mR,mM,2)
-  ring d === S
-  entries(R**d) == entries (burkeResolution(M,2)).dd_2
+  S = QQ[x,y];
+  R = S/ideal(x^2);
+  mR = aInfinity R;
+  mM = aInfinity(mR,coker vars R);
+  d1 = burkeDifferential(mR,mM,1)
+  d2 = burkeDifferential(mR,mM,2)
+  d1*d2
+  (R**d1)*(R**d2) == 0
+ Text
+  The columns of $d_2$ are $(-y,x)^t$ and $(x,0)^t$. The first maps to
+  $-xy+yx=0$ already in $S$. The second maps to $x^2$, explaining the
+  second entry of the row $(0,x^2)$. Over $R$ both columns are syzygies.
 SeeAlso
  aInfinity
  burkeResolution
@@ -1792,9 +2040,9 @@ doc ///
 Key
  Check
 Headline
- Option for burkeResolution
+ verify lifts or test a Burke resolution for exactness
 Usage
- F := burkeResolution(M, len, Check => true)
+ F = burkeResolution(M, len, Check => true)
 Inputs
  M:Module
  len:ZZ
@@ -1804,20 +2052,31 @@ Outputs
  F:Complex
 Description
   Text
-   With Check => true, burkeResolution checks @TT "F.dd^2 == 0"@ and
-   verifies vanishing of positive homology below the final computed degree.
-   The explicit point overload checks interior homology after localization at the
-   specified point. Degrees zero and one have no interior positive homology to test.
-   The default value is false.
+   A prefix $F_n\to\cdots\to F_0$ of a free resolution must be a complex
+   and be exact at its interior terms. With @TT "Check => true"@,
+   @TO burkeResolution@ tests $d^2=0$ and $H_i(F)=0$ for $0<i<n$.
+   In the version at a point it checks that homology vanishes after
+   localization. At the last term the next differential has not been computed.
   Example
-   R = ZZ/101[a,b,c]/(ideal(a,b,c))^2
-   M = coker vars R
-   elapsedTime burkeResolution(M, 7, Check => false)
-   elapsedTime burkeResolution(M, 7, Check => true)
+   R = QQ[x]/ideal(x^2);
+   F = burkeResolution(coker vars R,2,Check=>true);
+   (F.dd_1,F.dd_2)
+   (F.dd_1*F.dd_2 == 0, HH_1 F == 0, HH_2 F == 0)
+  Text
+   Each map is multiplication by $x$. Their composite is zero because
+   $x^2=0$, and exactness at $F_1$ follows from $\operatorname{ann}_R(x)=(x)$.
+   The third answer is @TT "false"@. The cycle $x\in F_2$ has no incoming
+   boundary in the displayed prefix. The full resolution continues with
+   another multiplication by $x$.
+  Text
+   For @TO burkeResolution@ the option defaults to @TT "false"@.
+   For @TO aInfinity@, @TO sAInfAlgModel@, and @TO sAInfModModel@ it
+   defaults to @TT "true"@ and checks the equations used to lift the
+   operations. To verify the identities of a typed object, use @TO checkStasheff@.
 Caveat
- The check can be expensive. It does not verify the augmentation
- @TT "HH_0(F) = M"@, and a finite prefix is not expected to be acyclic in
- its terminal degree.
+ The augmentation $F_0\to M$ induces an isomorphism $H_0(F)\cong M$ for
+ a resolution. This check tests only the differentials and interior homology.
+ A finite prefix can have homology in its terminal degree.
 SeeAlso
  burkeResolution
 ///
@@ -1841,35 +2100,39 @@ Inputs
  m:Matrix
   of map between labeled direct sum modules
  M:Module
-  a labeled directSum module
+  a labeled direct sum
 Description
   Text
-   The sources and targets of the differentials in F = burkeResolution(M,n), where
-   M is an R = S/I-module, are direct sums
-   whose summands are labeled, each by a List of ZZ corresponding
-   to a tensor product of components of the S-free resolutions of R and M.
-   If ShowRanks is true, then the rank of the corresponding summand is also
-   displayed.
-      
-   The maps in the A-infinity structures are similarly labeled (each one has a source
-   that has just one summand.)
-   
-   When applied to such a map, picture prints it as a table, with columns labeled with
-   the symbols associated to the source and rows labeled with the symbols associated to the target.
-   When applied to a complex, the output is a "netList" display of the pictures of each of the maps.
-  Example
-   R = ZZ/101[a,b,c,d]/ideal"a3,a2b2,b4,c4,d2"
-   F = burkeResolution(coker vars R, 4)
-   picture F.dd_3
-   picture F
+   A matrix between direct sums can be read one summand at a time. The
+   column labeled $s$ and row labeled $t$ stand for the component
+   $U_s\to V_t$. A dot means that this component is zero, @TT "id"@ that
+   it is the identity, and a positive integer gives its rank after reduction
+   to the residue field. A star denotes a nonzero component whose residue
+   rank is zero or unavailable.
   Text
-   The possible symbols in the table produced by picture are:
-   
-   . if the corresponding matrix is zero
-   * if the corresponding matrix is nonzero
-   (number) if the entries of the corresponding matrix contain a unit,
-            the rank of the matrix tensored with the residue field is displayed
-   id if the corresponding matrix is the identity matrix 
+   Over $R=\mathbb Q[x,y]/(x^2,y^2)$, which components of the fourth
+   Burke differential of the residue field survive at the origin?
+  Example
+   S = QQ[x,y];
+   R = S/ideal(x^2,y^2);
+   F = burkeResolution(coker vars R,4);
+   picture(F.dd_4,ShowRanks=>true)
+  Text
+   The sole positive entry is $1$, at row @TT "{3,0}"@ and column
+   @TT "{2,2,0}"@. The ranks next to the labels are one and four.
+   Thus this four-column block surjects onto a one-dimensional space
+   over the residue field. It detects a cancellable generator in each
+   of the two adjacent degrees. All the stars vanish at the origin.
+  Example
+   picture(F_2,ShowRanks=>true)
+  Text
+   For a single module the display shows its identity map. The two diagonal
+   identities pick out a rank-one Koszul summand labeled @TT "{2}"@ and
+   a rank-two summand labeled @TT "{2,0}"@ coming from $x^2,y^2$.
+   For a whole complex, @TT "picture F"@ displays one table per
+   differential. A Burke complex constructed at a specified point uses
+   that point for residue ranks. A matrix on its own uses the origin
+   when evaluation there is available.
 SeeAlso
  burkeResolution
  aInfinity
@@ -1886,58 +2149,56 @@ doc ///
     B = golodBetti(M,b)    
    Inputs
     M:Module
-     R-module
+     an $R$-module
     b:ZZ
      nonnegative homological degree to which to carry the computation
    Outputs
     B:BettiTally
-     This would be betti table of the free res of M over R, if M were a Golod module over R
+     the predicted Betti table of a Golod module with these ambient resolutions
    Description
     Text
-     Let S be a polynomial ring and let R = S/I be minimally presented at
-     the origin, so @TT "I subset (ideal vars S)^2"@. A module M over R is Golod if
-     the resolution H of M has maximal betti numbers given the
-     betti numbers of the S-free resolutions F of R and K of M. This resolution, H,
-     has underlying graded module H = R**K**T(B), where B is the truncated resolution
-     F_1 <- F_2... and T(B) is the tensor algebra.
-     
-     Since the component modules of H are given, the computation only requires the computation of
-     the minimal S-free resolution of M, and then is purely numeric;
-     the differentials in the R-free resolution of M are not computed.
-     
-     For inhomogeneous input, the computation is allowed only when the
-     presentation of R and the S-free resolutions used for R and M are
-     minimal at the origin. The returned table records the predicted total
-     ranks; its internal-degree rows are auxiliary and have no invariant
-     meaning for inhomogeneous input. Use @TO golodRanks@ when only the
-     invariant rank sequence is wanted.
-     
-     In case M = coker vars R, the result is the Betti table of the Golod-Shamash-Eagon 
-     resolution of the residue field.
-     
-     We say that M is a Golod module (over R) if the ranks of the free modules in a minimal R-free resolution
-     of M are equal to the numbers produced by golodBetti. Theorems of Levin and Lescot assert that if
-     R has a Golod module, then R is a Golod ring; and that if R is Golod, then the d-th syzygy
-     of any R-module M is Golod for all d greater than or equal to the projective dimension
-     of M as an S-module (more generally, the co-depth of M) (Avramov, 6 lectures, 5.3.2).
-     
+     How many generators can a minimal $R$-free resolution of $M$ require,
+     and in which internal degrees? The Burke resolution gives an upper
+     bound because minimizing it cancels free summands in adjacent degrees.
+     A Golod module attains this bound in every homological degree.
+    Text
+     Write $R=S/I$ and assume that $I\subseteq\mathfrak m^2$, where
+     $\mathfrak m$ is the maximal ideal of the origin. For minimal $S$-free resolutions $A$ of
+     $R$ and $G$ of $M$, set $B_i=A_{i-1}$ for $i\ge 2$ and zero otherwise.
+     Counting generators in $R\otimes_S T_S(B)\otimes_S G$ gives the bound
+     without computing the differentials. Here $T_S(B)$ is the tensor algebra.
     Example
-     S = ZZ/101[a,b,c]
-     I = (ideal(a,b,c^2))^2
-     F = res(S^1/I)
-     R = S/I
-     F = burkeResolution (coker vars R, 6)
-     golodBetti(coker vars R,6)
-     betti res (coker vars R, LengthLimit => 6)
-     betti F
+     S = ZZ/101[a,b,c];
+     I = (ideal(a,b,c^2))^2;
+     R = S/I;
+     k = coker vars R;
+     T = golodBetti(k,3)
+     T == betti res(k,LengthLimit=>3)
+    Text
+     Row $r$ in column $i$ counts generators of internal degree $i+r$.
+     In column two the entries $6,2,1$ therefore count generators in
+     internal degrees two, three, and four. Three of the six quadratic relations are the
+     Koszul relations on $a,b,c$. The other three correspond to $a^2,ab,b^2$.
+     The remaining generators correspond to $ac^2,bc^2,c^4$. The equality
+     verifies that the minimal resolution realizes every predicted generator
+     through degree three.
+    Text
+     When $M$ is the residue field this is the Betti table of the
+     Golod-Shamash-Eagon resolution. A local ring admitting a nonzero
+     Golod module is Golod. Over a Golod local ring the $d$-th syzygy of
+     a finite module $M$ is Golod whenever $d\ge\operatorname{edim}R-\operatorname{depth}M$.
+     See @HREF{"https://people.math.sc.edu/kustin/teaching/746/Avramov-Infinite-Free-Resolutions.pdf#page=48", "Avramov, Theorem 5.3.2"}@ for these results of Levin and Lescot.
+    Text
+     This internal grading is available for homogeneous input with a positive
+     heft. For inhomogeneous input or a grading without a positive heft,
+     read the column totals or use @TO golodRanks@.
    SeeAlso
     burkeResolution
    Caveat
     Text
-     The quotient must satisfy @TT "I subset (ideal vars S)^2"@; the method
-     does not automatically minimize a nonminimal regular presentation. For
+     The given presentation must satisfy $I\subseteq\mathfrak m^2$. For
      inhomogeneous input only the column totals are invariant. The displayed
-     internal-degree rows are auxiliary; use @TO golodRanks@ for totals.
+     internal-degree rows are auxiliary. Use @TO golodRanks@ for totals.
 ///
 
 doc ///
@@ -1956,30 +2217,35 @@ doc ///
     L:List
    Description
     Text
-     This is the rank-only version of @TO golodBetti@. It uses the S-free
-     resolutions of R and M over S and returns the predicted total ranks
-     through homological degree b.
-     The quotient presentation must be minimal at the origin: its defining
-     ideal must be contained in the square of the ideal of the variables.
-     Homogeneous presentations without a positive heft use the same temporary
-     positive regrading as @TO aInfinity@; the transported resolutions must
-     still be minimal at the origin.
-     For inhomogeneous input the S-free resolutions must likewise be minimal
-     at the origin. The rank sequence is computed by an integer coefficient
-     recurrence; no terms above the requested bound are expanded.
+     Serre's bound compares the Betti numbers of an $R$-module $M$ with
+     coefficients that depend only on the resolutions of $M$ and $R$ over the
+     ambient regular ring $S$. Write $P_N^S(t)=\sum_{i\ge 0}\beta_i^S(N)t^i$.
+     For a minimal presentation $R=S/I$ at the origin, the command returns the
+     coefficients through degree $b$ of
+     $P_M^S(t)/(1-t(P_R^S(t)-1))$. They bound the actual Betti numbers
+     coefficient by coefficient. Equality in every degree characterizes a Golod module.
     Example
-     S = QQ[x,y]
-     R = S/ideal(x^2,y^2)
-     M = coker vars R
-     golodRanks(M,6)
-     apply(7,i -> totalBetti(M,i))
+     S = QQ[x,y];
+     R = S/ideal(x^2,y^2);
+     k = coker vars R;
+     golodRanks(k,4)
+     apply(5,i -> totalBetti(k,i))
+    Text
+     The predicted ranks are $1,2,3,5,8$. The actual ranks are $1,2,3,4,5$.
+     The first three entries agree, but the fourth free module (in degree
+     three) needs only four generators. This strict inequality in one degree
+     already shows that $k$ is not Golod over this complete intersection.
+    Text
+     Use @TO golodBetti@ to retain internal degrees. For an inhomogeneous
+     presentation the $S$-free resolutions must be minimal at the origin.
+     When the grading has no positive heft the method uses temporary
+     regrading, as in @TO aInfinity@, and checks that same minimality condition.
    SeeAlso
     golodBetti
     burkeResolution
    Caveat
-     This is an intrinsic Golod bound only for a minimal regular presentation
-     at the origin, enforced by @TT "I subset (ideal vars S)^2"@. The method
-     rejects rather than automatically minimizes any other presentation.
+     The method requires $I\subseteq\mathfrak m^2$ for the maximal ideal
+     $\mathfrak m$ of the origin in $S$.
 ///
 
 doc ///
@@ -1998,29 +2264,36 @@ doc ///
     b:ZZ
    Description
     Text
-     Computes the i-th total Betti number by reducing the adjacent Burke
-     differentials modulo the ideal of the variables and taking ranks over
-     the coefficient field. For inhomogeneous input this is interpreted at
-     the origin. This requires the defining
-     ideal to be contained in the ideal of the variables; a minimal regular
-     presentation is not required.
-     In degree zero this returns the number of generators of
-     @TT "M tensor_R k"@ at the origin.  The zero module has total Betti
-     number zero in every degree.
+     The $i$-th Betti number $\beta_i^R(M)=\dim_k\operatorname{Tor}_i^R(M,k)$
+     counts the degree-$i$ generators in a minimal resolution at the origin.
+     It can be read even from a nonminimal free resolution $F$. Tensor $F$
+     with the residue field $k$ and take homology in degree $i$. If
+     $\bar d_j=k\otimes_R d_j$, its dimension is
+     $\operatorname{rank}F_i-\operatorname{rank}_k\bar d_i-\operatorname{rank}_k\bar d_{i+1}$.
     Example
-     S = QQ[x,y]
-     R = S/ideal(x^2,y^2)
-     M = coker vars R
-     apply(5,i -> totalBetti(M,i))
-     totalBetti(R^0,0)
+     S = QQ[x,y];
+     R = S/ideal(x^2,y^2);
+     k = coker vars R;
+     F = burkeResolution(k,4);
+     K = R/ideal vars R;
+     (rank F_3,rank sub(F.dd_3,K),rank sub(F.dd_4,K))
+     totalBetti(k,3)
+    Text
+     The Burke term has five generators in degree three. All five give
+     cycles over $k$, since $\bar d_3$ has rank zero. One is a boundary
+     coming from degree four. The four surviving homology classes account
+     for the answer $5-0-1=4$.
+    Text
+     In degree zero this computation gives $\dim_k(M\otimes_R k)$, the
+     minimal number of generators of the stalk. The zero module has Betti
+     number zero in every degree.
    SeeAlso
     burkeResolution
     golodRanks
    Caveat
-     This is a local invariant at the origin, not a global Betti number. It
-     requires a coefficient field and @TT "I subset (ideal vars S)"@, but it
-     does not require the stronger minimal-presentation hypothesis used by
-     the presentation-specific Golod bounds.
+     For $R=S/I$ over a field, the origin must be a point of the quotient,
+     so $I\subseteq\mathfrak m$ for the ideal of variables $\mathfrak m$.
+     This local invariant applies to nonminimal presentations as well.
 ///
 
 doc ///
@@ -2036,15 +2309,25 @@ Inputs
   with source and target labeled direct sums of free modules
 Description
   Text
-   The maps produced by @TO burkeResolution@ and @TO aInfinity@ have direct sums of labeled modules
-   as sources and targets; the label corresponds to the tensor factors.
-   
-   displayBlocks M shows this data
+   A Burke differential contains maps of different origins side by side.
+   If $f:\bigoplus_s U_s\to\bigoplus_t V_t$, the block in row $t$ and
+   column $s$ is the actual matrix of $\pi_t f\iota_s$, with $\iota_s$
+   the inclusion and $\pi_t$ the projection. This display lets us see
+   which relations come from the ambient ring and which arise in the quotient.
   Example
-   R = ZZ/101[a,b,c]/(ideal(a,b,c^2))^2
-   F = burkeResolution (coker vars R, 4)
-   picture F  
-   displayBlocks F.dd_3
+   S = QQ[x,y];
+   R = S/ideal(x^2,y^2);
+   F = burkeResolution(coker vars R,2);
+   d2 = F.dd_2
+   displayBlocks d2
+  Text
+   Both blocks have target @TT "{1}"@, the free module on $e_x,e_y$.
+   The column labeled @TT "{2}"@ is $(-y,x)^t$, the Koszul relation on
+   $x,y$. The two columns labeled @TT "{2,0}"@ are $(x,0)^t$ and
+   $(0,y)^t$. Under the first differential $(x,y)$, these give the
+   defining quadrics $x^2$ and $y^2$, which vanish over $R$.
+   In a source label the final entry is a degree in the module resolution,
+   and the preceding entries are degrees in the shifted algebra resolution.
 SeeAlso
  picture
  burkeResolution
@@ -2065,27 +2348,45 @@ Inputs
  f:Matrix
   a map between labeled direct sums
  sour:List
-  list of ZZ, the label of a summand of the source of f  
-  OR list of lists of ZZ, specifying multiple summands
+  a list of integers labeling one source summand of $f$, or a list of such labels
  tar:List
-  same as sour, but for the target of f
+  one or more labels for the target summands of $f$
 Outputs
  M:Matrix
-  the submatrix specified by tar and sour
+  the submatrix specified by @TT "tar"@ and @TT "sour"@
 Description
   Text
-   The terms of the @TO burkeResolution@ resolution are direct sums of labeled modules.
-   the function @TO picture@ shows the symbols associated to the summands, while
-   the function extractBlocks provides the submatrix associated with the summands
-   specified.
+   A labeled source summand $U_s$ of a differential $f:U\to V$ maps to
+   $V$ by restriction along its inclusion. Choosing a target summand
+   $V_t$ as well projects that image to $V_t$. This is useful for
+   isolating just the contribution of one higher operation.
+  Text
+   For the residue field of $R=\mathbb Q[x,y]/(x^2,y^2)$, isolate the
+   component of $d_4$ that multiplies two degree-two algebra inputs.
   Example
-   R = ZZ/101[a,b,c,d]/ideal(a^2, b^2, c^3, d^4)
-   M = R^1/ideal(a*b,c*d)
-   F = burkeResolution(M,5)
-   picture F.dd_3
-   extractBlocks(F.dd_3, {2,1})
-   extractBlocks(F.dd_3,{2,0}, {2,1})
-   extractBlocks(F.dd_3,{2,0}, {{3,0},{2,1}})
+   S = QQ[x,y];
+   R = S/ideal(x^2,y^2);
+   F = burkeResolution(coker vars R,4);
+   col = extractBlocks(F.dd_4,{2,2,0});
+   col_{1}
+   block = extractBlocks(F.dd_4,{3,0},{2,2,0})
+  Text
+   The four columns correspond to the four ordered pairs of generators
+   for $x^2,y^2$, tensored with the degree-zero module generator. The
+   mixed pair in column one, counting from zero, maps to
+   $(-1,0,y,0,0)^{\mathsf T}$ in the full target. Its first entry
+   belongs to the algebra summand labeled @TT "{3,0}"@ and the remaining
+   four to the summand labeled @TT "{2,1}"@. Projection to
+   @TT "{3,0}"@ selects one row, $(0,-1,1,0)$. The equal-input products
+   vanish and the mixed products give opposite generators. In particular
+   this component survives reduction to the residue field.
+  Example
+   extractBlocks(F.dd_4,{3,0},{{2,2,0},{2,2}})
+  Text
+   The extra source label appends two zero columns. Acting on the
+   summand with a single algebra input and a degree-two module input
+   gives no component in the specified target. Lists of labels select
+   the summands in the order given.
 SeeAlso
    burkeResolution
    picture
@@ -2105,12 +2406,23 @@ Outputs
  h : Boolean
 Description
  Text
-  Returns true when every differential of C becomes zero after reducing
-  modulo the ideal generated by the variables.
+  A free resolution is minimal at the origin when all differentials have
+  entries in the maximal ideal there. Equivalently, every differential
+  becomes zero on tensoring with the residue field. A unit entry instead
+  splits off two copies of the ring linked by an isomorphism.
  Example
-  S = QQ[x,y]
-  isLocallyMinimal complex koszul vars S
-  isLocallyMinimal complex {id_(S^1)}
+  S = QQ[x,y];
+  C = complex koszul vars S;
+  D = complex {id_(S^1)};
+  E = C ++ D;
+  E.dd_1
+  (isLocallyMinimal C,isLocallyMinimal E)
+ Text
+  The first row of $d_1$ contains $x,y$, the generators of the maximal
+  ideal from the Koszul complex. The second row has a $1$ in the last
+  column, coming from the extra complex $S\xleftarrow{1}S$. Removing
+  that pair preserves homology and recovers $C$. This explains why $C$
+  is minimal and $E$ is not.
 SeeAlso
  hasMinimalMult
 ///
@@ -2129,18 +2441,26 @@ Outputs
  h : Boolean
 Description
  Text
-  Returns true when the differential squares to zero and every homology
-  module in a strict interior degree, min C < i < max C, vanishes after
-  localizing at the ideal generated by the variables. This convention is
-  unchanged by homological shifts: zero and negative interior degrees are
-  tested too. Endpoint homology is not tested. A complex with at most two
-  consecutive terms therefore passes whenever its differential squares to zero.
+  Exactness at the origin asks whether each cycle becomes a boundary
+  after denominators nonvanishing at the origin are allowed. For a finite
+  complex $C$, this command checks $d^2=0$ and tests
+  $H_i(C)_{\mathfrak m}=0$ for $\min C<i<\max C$, where $\mathfrak m$
+  is the ideal of the variables. A truncated resolution can have homology
+  at either endpoint even when its interior is exact.
+ Text
+  Consider the three-term complex $S\xleftarrow{0}S\xleftarrow{f}S$.
+  Its middle homology is $S/(f)$. The answer therefore depends on
+  whether the equation $f=0$ passes through the origin.
  Example
-  S = QQ[x,y,z]
-  R = S/ideal(x^2-y^3)
-  M = coker vars R
-  F = burkeResolution(M, 3, Check => true)
-  isLocallyAcyclic F
+  S = QQ[x,y];
+  C = f -> complex {map(S^1,S^1,0),map(S^1,S^1,{{f}})};
+  (ann HH_1 C(x-1),isLocallyAcyclic C(x-1))
+  (ann HH_1 C(x),isLocallyAcyclic C(x))
+ Text
+  The first homology module is supported on the line $x=1$. At the
+  origin $x-1$ is a unit, so that homology vanishes. The second is
+  supported on $x=0$, which contains the origin, and survives localization.
+  Shifting the complex preserves this test on the interior degrees.
 SeeAlso
  isLocallyMinimal
  burkeResolution
@@ -2166,25 +2486,47 @@ Inputs
  R : Ring
   the minimally presented quotient ring to test at the origin
  I : Ideal
-  an ideal in a polynomial ring; this tests quotient I
+  an ideal $I$ in a polynomial ring $S$, specifying the quotient $S/I$
  n : ZZ
-  a positive integer or infinity; this bounds the operation arity, and defaults to 2
+  a positive integer or @TT "infinity"@ bounding the arity of the operations. The default is two.
 Outputs
  h : Boolean
-   Whether or not the A-infinity multiplication is minimal to the specified order
+   whether the $A_\infty$ multiplication is minimal through the specified arity
 Description
   Text
-   This function computes the A-infinity multiplications up to n, and
-   reduces them modulo the maximal ideal to determine if they are minimal.
-   The quotient must be given by a minimal regular presentation at the
-   origin: the defining ideal must lie in the square of the ideal generated
-   by the ambient variables.
+   Over a minimal regular presentation $R=S/I$ at the origin, a higher
+   product on the positive-degree part of the ambient resolution $A$ is
+   minimal if its entries lie in the maximal ideal $\mathfrak m$ of $S$.
+   After tensoring $A$ with $k=S/\mathfrak m$ the operation is then zero.
+   In arity two this says that products of positive-degree elements of
+   $\operatorname{Tor}^S(R,k)$ vanish. This command tests the products of
+   arities two through $n$, with $n=2$ by default.
   Example
-   S = QQ[x,y]
-   R = S/ideal(x^2,y^2)
-   hasMinimalMult(R,1)
+   S = QQ[x,y];
+   R = S/ideal(x^2,y^2);
+   mR = aInfinity R;
+   E = (mR#"resolution")_2;
+   mR#{2,2} * (E_0 ** E_1)
    hasMinimalMult(R,2)
-   isGolodAInf R
+  Text
+   The two generators of this complete intersection multiply to minus
+   the basis vector of the next Koszul term in the shifted convention.
+   Its coefficient $-1$ survives modulo $(x,y)$, so the binary product
+   already fails the test.
+  Example
+   use S;
+   T = S/ideal(x^2,x*y);
+   mT = aInfinity T;
+   V = (mT#"resolution")_2;
+   mT#{2,2} * (V_0 ** V_1)
+   hasMinimalMult(T,2)
+  Text
+   Here the mixed product has coefficient $-x$, which vanishes over
+   the residue field. The opposite mixed product has coefficient $x$ and
+   both squares are zero, so the answer is @TT "true"@.
+   At $n=1$ there are no products to test. Use @TT "infinity"@ to test
+   all arities or @TO isGolodAInf@ to test Golodness from an arbitrary
+   presentation.
 SeeAlso
    isGolodAInf
 ///
@@ -2215,31 +2557,61 @@ Outputs
   whether the local ring of the quotient at the specified point is Golod
 Description
   Text
-   The intrinsic Golod criterion uses a minimal regular local presentation.
-   The method moves the requested point to the origin by translation and
-   eliminates polynomial variables that can be solved for. Once the
-   defining ideal lies in the square of the ambient maximal ideal, it tests
-   all higher algebra operations modulo that ideal. A separate local
-   generator bound recognizes regular local rings and hypersurfaces when
-   at most one equation remains.
-   When the ambient resolution is nonminimal at the point or polynomial
-   elimination leaves nonlinear equations with linear parts, the method
-   uses the finite Betti-number criterion in Burke, Corollary 6.10.
+   The Betti number $\beta_i^T(k)$ counts the generators in degree $i$ of a
+   minimal resolution of the residue field of a local ring $T$. Serre's
+   bound predicts the largest possible Betti numbers from a minimal regular
+   presentation of $T$. The ring is Golod when it attains that bound in
+   every degree. This command tests $T=R_{\mathfrak p}$ at the specified
+   rational point, or at the origin if no point is given.
   Example
-   S=QQ[x,y]
-   R=S/ideal((x-1)^2,(y+2)^2)
-   isGolodAInf(R,ideal(S_0-1,S_1+2))
+   S = QQ[x,y];
+   R = S/ideal((x-1)^2,(y+2)^2);
+   isGolodAInf(R,ideal(x-1,y+2))
+   T = S/ideal(S_0^2,S_1^2);
+   kT = coker vars T;
+   (golodRanks(kT,3), apply(4,i -> totalBetti(kT,i)))
   Text
-   Below is an example of an artinian ring R (based on an example of Roos
-   and Katthan) which has minimal multiplications of order two, but 
-   is not Golod.
+   Translation takes $(1,-2)$ to the origin and identifies the local ring
+   with the complete intersection defined by $x^2,y^2$. The first list
+   gives the bound $(1,2,3,5)$ and the second the actual ranks $(1,2,3,4)$.
+   Four generators suffice in degree three, which explains the answer
+   @TT "false"@.
+  Text
+   A change of presentation can disguise a Golod ring. Here the linear
+   equation eliminates $w$ and leaves the square-zero algebra in two variables.
   Example
-   kk = ZZ/101
-   S = kk[x,y,z,u]
-   I = ideal(u^3, x*y^2, (x+y)*z^2, x^2*u+z*u^2, y^2*u+x*z*u, y^2*z+y*z^2)
-   J = trim (I + (ideal vars S)^6)
+   S = QQ[w,v,t];
+   R = S/ideal(w-v^2,v^2,v*t,t^2);
+   T = QQ[h,j];
+   (sub(S_0,R), gens trim ideal vars R)
+   (isGolodAInf R, isGolodAInf(T/(ideal vars T)^2))
+  Text
+   In $R$ the image of $w$ is zero. The displayed row generates its
+   maximal ideal with $t,v$, and their pairwise products vanish.
+   In either presentation the maximal ideal is a two-dimensional vector
+   space annihilated by itself. Each syzygy of the residue field therefore
+   needs twice as many generators as the preceding one. The ranks
+   $1,2,4,8,\ldots$ attain the bound, explaining both answers.
+  Text
+   The next Artinian ring is based on an example of Roos and Katthän.
+  Example
+   kk = ZZ/101;
+   S = kk[x,y,z,u];
+   I = ideal(u^3, x*y^2, (x+y)*z^2, x^2*u+z*u^2, y^2*u+x*z*u, y^2*z+y*z^2);
+   J = trim (I + (ideal vars S)^6);
    hasMinimalMult(quotient J, 2)
    isGolodAInf quotient J
+  Text
+   The binary products vanish over the residue field. The second test
+   returns @TT "false"@ because the full Golod condition also involves
+   higher operations. Checking binary multiplication alone would miss this example.
+  Text
+   The computation translates the chosen point to the origin and removes
+   redundant variables when possible. It tests the higher operations on a
+   minimal ambient resolution or uses the finite Betti-number criterion in
+   Burke, Corollary 6.10, when the supplied resolution or presentation
+   is nonminimal. Regular local rings and hypersurfaces are recognized
+   directly.
 SeeAlso
  hasMinimalMult
  aInfinity
@@ -2261,31 +2633,39 @@ Usage
  mRop = oppositeAInfinityAlgebra(mR, LengthLimit => n)
 Inputs
  mR : HashTable
-  an A-infinity algebra structure produced by @TO aInfinity@
+  an $A_\infty$-algebra structure produced by @TO aInfinity@
  LengthLimit => ZZ
   retain higher operations whose key entries have total sum at most this nonnegative integer
 Outputs
  mRop : HashTable
-  the opposite A-infinity algebra structure on the same shifted resolution
+  the opposite $A_\infty$-algebra structure on the same shifted resolution
 Description
  Text
-  If an operation of @TT "mR"@ has degree word
-  @TT "u = {u_1,...,u_t}"@, the operation of the opposite algebra is obtained
-  by reversing the word and the tensor factors, with sign exponent
-  @TT "sum_(i<j) u_i*u_j + t - 1"@.  Applying this construction twice
-  recovers the original operations, including their signs.
- Text
-  @TT "LengthLimit"@ has the A-infinity operation-degree meaning: a higher
-  list key is retained when the sum of its entries is at most the limit.
-  Unary keys encode the differential and are always retained.  Thus
-  @TT "LengthLimit => 0"@ retains the complete underlying complex but no
-  higher operations.
+  In an opposite algebra the product of $u$ and $v$ is obtained by
+  multiplying $v$ by $u$. The $A_\infty$ version reverses the inputs of
+  every higher product, with the sign dictated by their degrees. This is
+  the algebra that acts from the left on the dual of a left module.
  Example
-  S = QQ[a,b,c]
-  R = S/(ideal(a)*ideal(a,b,c))
-  mR = aInfinity R
-  mRop = oppositeAInfinityAlgebra(mR, LengthLimit => 4)
-  sort select(keys mRop, k -> class k === List)
+  S = QQ[a,b,c];
+  R = S/(ideal(a)*ideal(a,b,c));
+  mR = aInfinity R;
+  mRop = oppositeAInfinityAlgebra(mR, LengthLimit => 4);
+  E = (mR#"resolution")_2;
+  u = E_1; v = E_2;
+  mR#{2,2} * (v ** u)
+  mRop#{2,2} * (u ** v)
+ Text
+  The first column gives $m_2(v,u)=-cf_0+bf_1$ in the basis
+  $f_0,f_1,f_2$ of the shifted degree-three term. The second gives
+  $m_2^{\mathrm{op}}(u,v)=cf_0-bf_1$. Both inputs have shifted degree
+  two, so reversal contributes a minus sign in the package convention.
+ Text
+  In general, for $b_1,\ldots,b_t$ of shifted degrees $u_1,\ldots,u_t$,
+  $m_t^{\mathrm{op}}(b_1,\ldots,b_t)=(-1)^\epsilon m_t(b_t,\ldots,b_1)$
+  with $\epsilon=t-1+\sum_{i<j}u_i u_j$. Reversing twice recovers the
+  original operation. @TT "LengthLimit"@ bounds the sum of the input
+  degrees of higher products. The bound four above includes the displayed
+  binary product. Every bound retains the unary differential.
 SeeAlso
  aInfinity
  dualAInfinityModule
@@ -2304,47 +2684,59 @@ Usage
  mDual = dualAInfinityModule(mR,mM,LengthLimit => n)
 Inputs
  mR : HashTable
-  an A-infinity algebra structure produced by @TO aInfinity@
+  an $A_\infty$-algebra structure produced by @TO aInfinity@
  mM : HashTable
-  a left A-infinity module structure over @TT "mR"@
+  a left $A_\infty$-module structure over the algebra encoded by @TT "mR"@
  LengthLimit => ZZ
   retain higher dual operations whose key entries have total sum at most this nonnegative integer
 Outputs
  mDual : HashTable
-  the raw left A-infinity module structure on the shifted dual complex
+  the raw left $A_\infty$-module structure on the shifted dual complex
 Description
  Text
-  Let @TT "A = mM#\"resolution\""@ have length @TT "p"@.  The underlying
-  complex of the result is @TT "H_j = Hom_S(A_(p-j),S)"@ for
-  @TT "0 <= j <= p"@.  It is the shifted dual @TT "A^vee[p]"@ and is a
-  left module over @TO oppositeAInfinityAlgebra@ applied to @TT "mR"@.
+  How does an algebra act on the dual of a module? Fixing the algebra
+  inputs of a module operation gives a linear map $f$ between two module
+  terms. On a functional $\lambda$, the dual action is precomposition
+  $\lambda\mapsto\lambda\circ f$, with the graded sign. Composition
+  reverses order, so the opposite algebra acts on the dual.
  Text
-  A source operation with key @TT "{u_t,...,u_1,i_0}"@ is partially
-  dualized and its algebra tensor factors are reversed to give the operation
-  with key @TT "{u_1,...,u_t,j}"@, where
-  @TT "i_0 = p-j-sum(u)+1"@.  The sign exponent is the sum, over entries
-  @TT "v"@ of @TT "u"@, of @TT "v*(v+1)/2+1"@.
- Text
-  This is a low-level interface: the opposite algebra is not packaged in the
-  result.  Use @TO dualAInfinityStructure@ for the preferred self-contained
-  output.  @TT "LengthLimit"@ only truncates higher operation keys; every
-  unary differential and the entire dual complex remain present.
+  For $R=S/(x^2)$ the ambient resolution of the residue field is the
+  Koszul complex $A$ on $x,y,z$. Fix the algebra generator for the
+  equation $x^2$ and compare its action $A_2\to A_3$ with the dual action.
  Example
-  S = QQ[x,y,z]
-  R = S/ideal(x^2)
-  mR = aInfinity R
-  M = coker vars R
-  mM = aInfinity(mR,M)
-  mDual = dualAInfinityModule(mR,mM,LengthLimit => 3)
-  sort select(keys mDual,k -> class k === List)
-  (mDual#"resolution").dd^2 == 0
+  S = QQ[x,y,z];
+  R = S/ideal(x^2);
+  mR = aInfinity R;
+  mM = aInfinity(mR,coker vars R);
+  mDual = dualAInfinityModule(mR,mM,LengthLimit => 3);
+  mM#{2,2}
+  mDual#{2,0}
+ Text
+  The row $(0,0,x)$ sends the third basis vector of $A_2$ to $x$ times
+  the generator of $A_3$. Precomposing the dual generator of $A_3^\vee$
+  with that map gives the functional taking values $0,0,x$ on the three
+  basis vectors of $A_2$. These are the entries of the displayed column.
+  Thus the dual action carries $H_0=A_3^\vee$ into $H_1=A_2^\vee$.
+ Text
+  For an ambient resolution $A$ of length $p$, the dual has terms
+  $H_j=\operatorname{Hom}_S(A_{p-j},S)$. The input degrees
+  $(u_t,\ldots,u_1,i_0)$ of an original operation become
+  $(u_1,\ldots,u_t,j)$ with $i_0=p-j-\sum_{r=1}^t u_r+1$.
+  The sign is $(-1)^\epsilon$ with
+  $\epsilon=\sum_{r=1}^t\bigl(\binom{u_r+1}{2}+1\bigr)$.
+ Text
+  @TT "\"resolution\""@ holds the shifted dual complex. The keys
+  @TT "\"module\""@ and @TT "\"sourceModule\""@ identify the original
+  module. @TT "LengthLimit"@ bounds the higher operation keys and retains
+  every unary differential. Use @TO dualAInfinityStructure@ to obtain the
+  opposite algebra and the normalization shift together with the dual.
 SeeAlso
  aInfinity
  oppositeAInfinityAlgebra
  dualAInfinityStructure
 ///
 
-doc ///
+doc (///
 Key
  dualAInfinityStructure
  (dualAInfinityStructure, HashTable)
@@ -2358,49 +2750,113 @@ Usage
  mDual = dualAInfinityStructure(mR,mM,LengthLimit => n)
 Inputs
  mR : HashTable
-  an A-infinity algebra structure produced by @TO aInfinity@
+  an $A_\infty$-algebra structure produced by @TO aInfinity@
  mM : HashTable
-  a left A-infinity module structure over @TT "mR"@
+  a left $A_\infty$-module structure over the algebra encoded by @TT "mR"@
  LengthLimit => ZZ
   retain higher output operations whose key entries have total sum at most this nonnegative integer
 Outputs
  mDual : HashTable
-  a packaged dual A-infinity module structure
+  a dual $A_\infty$-module together with its opposite algebra and normalization shift
 Description
  Text
-  This is the preferred interface for dualizing A-infinity modules.  Its list
-  keys are the operations on @TT "A^vee[p]"@.  The key @TT "\"algebra\""@
-  contains the opposite A-infinity algebra, @TT "\"resolution\""@ contains
-  the shifted dual complex, and @TT "\"normalizationShift\""@ contains
-  @TT "dim(S)-p"@.  The latter is recorded for later dualizing-complex
-  normalization but is not applied to the nonnegative A-infinity indices.
+  Dualizing an $S$-free resolution $A$ of an $R$-module $M$ reverses
+  its terms. If $A$ has length $p$, the dual term in degree $j$ is
+  $H_j=\operatorname{Hom}_S(A_{p-j},S)$. The result records the dual
+  operations, the opposite algebra acting on them, and the shift that
+  places $\operatorname{Ext}_S^q(M,S)$ in normalized homological degree
+  $\dim S-q$. For $M=R$ this gives the grading of the dualizing complex of $R$.
  Text
-  The one-input form constructs and dualizes the regular module
-  @TT "aInfinity(mR,(mR#\"ring\")^1)"@.  It requires a complete finite
-  algebra structure, even when the dual output has a @TT "LengthLimit"@,
-  because low-degree dual operations can arise from source-module operations
-  near the top of the source resolution.
- Text
-  More generally, a source module truncated at @TT "LengthLimit => n"@ need
-  not contain the data required to dualize through the same numerical limit:
-  source and dual resolution indices run in opposite directions.  The
-  two-input method checks for exactly the source operations required by the
-  requested dual output, and reports a missing required operation rather
-  than silently treating it as zero.
+  Start with the regular module of the hypersurface $R=S/(x^2)$. Its
+  ambient resolution is the two-term complex with differential $x^2$.
  Example
-  S = QQ[x,y,z]
-  R = S/ideal(x^2)
-  mR = aInfinity R
-  mDual = dualAInfinityStructure(mR,LengthLimit => 3)
-  mDual#?"algebra"
+  S = QQ[x,y,z];
+  R = S/ideal(x^2);
+  mR = aInfinity R;
+  mDual = dualAInfinityStructure(mR,LengthLimit => 3);
+  (mDual#{1}, mDual#{2,0})
   mDual#"normalizationShift"
-  sort select(keys mDual,k -> class k === List)
+ Text
+  The first matrix is multiplication by $x^2$ on the dual complex.
+  Its cokernel is $\operatorname{Ext}^1_S(R,S)\cong R$ up to an internal
+  shift. The second matrix is the action of the algebra generator
+  corresponding to $x^2$. It carries the generator of $H_0$ to the
+  generator of $H_1$. This accounts for the entry $1$. The integer $2$
+  is $\dim S-p=3-1$, so the cokernel in $H_0$ contributes homology in
+  normalized degree two, the dimension of the hypersurface.
+ Text
+  A single algebra table asks for the dual of the regular module. Pass a
+  second table to dualize another module over the same algebra. In either
+  case, @TT "\"algebra\""@ holds the opposite algebra, @TT "\"resolution\""@
+  holds $H$, and @TT "\"normalizationShift\""@ gives $\dim S-p$.
+  The operation keys use the nonnegative degrees of $H$.
+ Text
+  To minimize the dual, convert its complete table with the stored
+  opposite algebra. The equivalence minimizes the underlying $S$-complex.
+  Transferring along it gives the higher module actions on the target.
+ Example
+  d = dualAInfinityStructure mR;
+  H = sAInfMod(d#"algebra",d);
+  E = minimizingEquivalence H;
+  N = homotopyTransfer E;
+  (complex N).dd_1
+  (isWellDefined E, isWellDefined N)
+ Text
+  The entry $x^2$ lies in the homogeneous maximal ideal, so this
+  differential has no unit to cancel. The two checks verify the chain
+  homotopy equivalence and the module identities over the opposite algebra.
+/// | (if DGAlgebras.Dictionary#?"taylorComplexDGA" then ///
+ Text
+  For a dual with actual cancellations, take the Taylor resolution $C$ of
+  Avramov's ring. Lift the regular module action to $C$ and give the dual
+  constructor the resulting operation table, its module $R$, and its resolution $C$.
+ Example
+  S = QQ[x,y,z,w];
+  fs = {x^2,x*y,y*z,z*w,w^2};
+  R = S/ideal fs; P = aInfinity R;
+  C = complex aInfAlg taylorComplexDGA fs
+  L = sAInfModModel(sAInfAlg P,R^1,C,Check=>true);
+  actions = hashTable join(pairs (L#"mm"),{"module"=>R^1,"resolution"=>C});
+  d = dualAInfinityStructure(P,actions);
+  H = sAInfMod(d#"algebra",d); E = minimizingEquivalence H;
+  for U in {source E,target E} list apply(0..5,j -> rank U_j)
+  d#"normalizationShift"
+ Text
+  The dual ranks $(1,5,10,10,5,1)$ fall to $(0,1,4,7,5,1)$.
+  In particular the entire degree-zero term cancels. The Taylor
+  resolution has length five over a four-variable ring, so the
+  normalization shift is $4-5=-1$. The surviving degree-one term
+  represents degree zero after normalization.
+ Example
+  N = aInfMod homotopyTransfer E;
+  V = complex N; F = (complex(N#"algebra"))_1;
+  n = aInfOperation N; v = (V_1)_0;
+  n_3(F_2,F_4,v)
+  (isWellDefined E, isWellDefined N, checkStasheff(N,3))
+ Text
+  The column is minus the first basis vector of $V_4$. Thus the third
+  and fifth degree-one algebra generators act together on $v$ by a
+  nonzero ternary operation after cancellation. The last check evaluates
+  the arity-three module identities for all inputs.
+/// else "") | ///
+ Text
+  The one-input form requires a complete finite algebra table even if
+  the dual output is truncated. A low-degree dual operation can depend
+  on a source operation near the top of the resolution. In the two-input
+  form, the method checks that the source contains the operations needed
+  for the requested @TT "LengthLimit"@.
+  For a homological cutoff on the module to be minimized, compute the
+  complete dual table $D$ and use @TT "sAInfMod(D#\"algebra\",D,LengthLimit=>N)"@.
+  This retains module terms through degree $N$. The dual table's own
+  @TT "LengthLimit"@ instead bounds the sum of the entries in a higher-operation key.
 SeeAlso
  aInfinity
  oppositeAInfinityAlgebra
  dualAInfinityModule
  dualizingComplexViaAInfinity
-///
+ minimizingEquivalence
+ homotopyTransfer
+///)
 
 doc ///
 Key
@@ -2420,15 +2876,15 @@ Usage
  F = dualizingComplexViaAInfinity(R, Bounded => false, LengthLimit => n)
 Inputs
  R : Ring
-  a polynomial ring or a quotient of a polynomial ring over a field or over @TT "ZZ"@
+  a polynomial ring or its quotient over a field or over $\mathbb{Z}$
  I : Ideal
-  an ideal in a supported polynomial ring; shorthand for applying the method to @TT "quotient I"@
+  an ideal in a supported polynomial ring, specifying the quotient $S/I$
  Bounded => Boolean
   whether to return the bounded model, which is the default
  LengthLimit => ZZ
-  in free mode, a nonnegative final normalized homological degree, at least dim(S)-p where p is the length of the ambient resolution used
+  in free mode, a nonnegative final normalized homological degree, at least $\dim S-p$ where $p$ is the length of the ambient resolution
  Check => Boolean
-  pass lift verification to the A-infinity construction
+  verify the lifts in the $A_\infty$ construction
  VerifyComplex => Boolean
   verify that the assembled Burke differentials square to zero
 Outputs
@@ -2436,75 +2892,68 @@ Outputs
   a normalized dualizing complex or a finite free prefix of one
 Description
  Text
-  In bounded mode this method constructs a model for
-  @TT "RHom_S(R,S)[dim S]"@ and replaces the acyclic free tail by a terminal
-  cokernel.  The terminal module is generally not free.  For a polynomial
-  ring, the result is the one-term complex @TT "S[dim S]"@ in the package's
-  homological indexing convention.
+  Which Ext modules do the equations of $R=S/I$ contribute? If $S$ is a
+  polynomial ring of dimension $d$, the normalized dualizing complex $D$
+  is the $R$-complex representing $\mathbf{R}\operatorname{Hom}_S(R,S)[d]$.
+  Its homology in degree $i$ is $\operatorname{Ext}^{d-i}_S(R,S)$.
+  The command uses the dual higher operations to assemble an $R$-complex,
+  so these Ext modules can be read directly as homology over $R$.
  Text
-  With @TT "Bounded => false"@, @TT "LengthLimit => n"@ instead returns the
-  free Burke model through normalized homological degree @TT "n"@.  This is
-  distinct from @TT "LengthLimit"@ on the A-infinity transformation methods,
-  where the option bounds the total degree of higher operation keys.  A
-  finite free prefix can have spurious homology in its terminal degree and is
-  not by itself a bounded dualizing complex.
- Text
-  The normalization is ungraded: no internal canonical-module twist is
-  added for a graded presentation.  The method currently requires a
-  polynomial ambient ring over a field or over @TT "ZZ"@.  Rings produced
-  by @TT "localRing"@ are not supported.
+  For a hypersurface $R=S/(x^2)$ the ambient resolution has just the
+  one map $S\xrightarrow{x^2}S$, up to internal shifts. Dualizing gives
+  the same map, with cokernel $R$ in Ext degree one.
  Example
-  S = QQ[x,y,z]
-  R = S/ideal(x^2)
+  S = QQ[x,y,z];
+  R = S/ideal(x^2);
   D = dualizingComplexViaAInfinity R
-  (min D,max D)
-  D.dd^2 == 0
-  F = dualizingComplexViaAInfinity(R,Bounded=>false,LengthLimit=>6)
-  (min F,max F)
-  all(toList(2..6),i -> isFreeModule F_i)
+  (prune HH_2 D, prune HH_3 D)
  Text
-  Here is a small non-Cohen--Macaulay example.  The maximal ideal is an
-  embedded associated prime, and the projective dimension over the
-  three-variable polynomial ring is three although the quotient has
-  dimension two.
+  The right-hand term in degree three is the cokernel of the identity,
+  hence zero. The remaining copy of $R$ in degree $3-1=2$ accounts
+  for the two homology modules. Thus the shift puts the canonical module in the
+  dimension of the hypersurface.
+ Text
+  For the running ring $R=S/(a^2,ab,ac)$ the radical is $(a)$, but the
+  class of $a$ is a nonzero element annihilated by the maximal ideal.
+  What does the dualizing complex see of this embedded point?
  Example
-  S = QQ[a,b,c]
-  I = ideal(a)*ideal(a,b,c)
+  S = QQ[a,b,c];
+  I = ideal(a)*ideal(a,b,c);
   associatedPrimes I
-  R = S/I
-  (dim R,pdim coker presentation R)
-  D = dualizingComplexViaAInfinity R
-  apply(toList(min D..max D),i -> prune HH_i D)
-  presentation prune HH_0 D
-  presentation prune HH_2 D
+  R = S/I;
+  D = dualizingComplexViaAInfinity R;
+  (presentation prune HH_0 D, presentation prune HH_2 D)
  Text
-  Thus the dualizing complex has two nonzero homology modules (the
-  cohomology of @TT "RHom"@ in this homological indexing):
-  @TT "HH_0(D) = R/(a,b,c)"@ and @TT "HH_2(D) = R/(a)"@, up to the
-  displayed internal degree shifts.  Its homology in degrees one and three
-  is zero.  The separated zero-dimensional and two-dimensional pieces are
-  exactly the behavior that disappears in the Cohen--Macaulay case.
+  The associated primes are the plane ideal $(a)$ and the origin
+  $(a,b,c)$. The row $(c,b,a)$ presents $H_0(D)\cong R/(a,b,c)$, so
+  this homology is supported at the embedded origin. The row $(a)$
+  presents $H_2(D)\cong R/(a)$, supported on the plane. Here and below
+  the displayed modules can carry internal shifts.
  Text
-  A reduced non-Cohen--Macaulay example is the union of a plane and a line
-  meeting at the origin.  Its two minimal components have different
-  dimensions, and both dimensions are visible in the dualizing homology.
+  Lower homology can also come from a component of smaller dimension.
+  Take the reduced union of the plane $x=0$ and the line $y=z=0$.
  Example
-  S = QQ[x,y,z]
-  I = intersect(ideal(x),ideal(y,z))
+  S = QQ[x,y,z];
+  I = intersect(ideal(x),ideal(y,z));
   radical I == I
   minimalPrimes I
-  apply(minimalPrimes I,P -> dim(S/P))
-  R = S/I
-  D = dualizingComplexViaAInfinity R
-  apply(toList(min D..max D),i -> prune HH_i D)
-  presentation prune HH_1 D
-  presentation prune HH_2 D
+  R = S/I;
+  D = dualizingComplexViaAInfinity R;
+  (presentation prune HH_1 D, presentation prune HH_2 D)
  Text
-  The presentations identify @TT "HH_1(D) = R/(y,z)"@, supported on the
-  one-dimensional line, and @TT "HH_2(D) = R/(x)"@, supported on the
-  two-dimensional plane, again up to internal degree shifts.  Thus this
-  reduced ring has nonzero dualizing homology in two different degrees even
-  though it has no embedded component.
+  The equality $\sqrt{I}=I$ verifies that the union is reduced. Its
+  minimal primes $(x)$ and $(y,z)$ define the plane and the line.
+  The two presentations give $H_1(D)\cong R/(y,z)$ on the line and
+  $H_2(D)\cong R/(x)$ on the plane. Both minimal components thus appear
+  in the homological degrees given by their dimensions.
+ Text
+  The default bounded model replaces the acyclic free tail by a cokernel.
+  To inspect the free differentials themselves, use @TT "Bounded => false"@
+  and specify the last normalized homological degree with @TT "LengthLimit"@.
+  Omitting the next differential can introduce homology in that last
+  degree. Normalization here concerns homological degree only. For $R=S$
+  the result consists of one copy of $S$ in degree $d$, written
+  @TT "(complex {S^1})[-d]"@ in Macaulay2.
 SeeAlso
  dualAInfinityStructure
  aInfinity
@@ -2513,7 +2962,7 @@ Caveat
   @TT "Bounded => false"@ the result is only a finite free prefix and may
   have spurious terminal homology. Normalization is ungraded, so no internal
   canonical-module twist is supplied. The ambient polynomial ring must be
-  over a field or @TT "ZZ"@, and rings produced by @TT "localRing"@ are not
+  over a field or $\mathbb{Z}$, and rings produced by @TT "localRing"@ are not
   supported.
 ///
 
@@ -2837,7 +3286,7 @@ debug needsPackage "AInfinity"
 S = ZZ/101[a,b]
 X = labeler(A,S^1)
 Y = labeler(B,S^2)
-C = labeledDirectSum {X,Y}
+C = directSumWithLabels {X,Y}
 assert(componentsAndIndices C == ({S^1 , S^2 }, {A, B}))
 assert(C^[A] == map(S^1,S^3,{{1,0,0}}))
 assert(label components C == {A,B})
@@ -3496,6 +3945,21 @@ assert isGolodAInf(T,ideal vars T)
 ///
 
 load "./AInfinity/typed-tests.m2"
+load "./AInfinity/dg-tests.m2"
+load "./AInfinity/dg-module-tests.m2"
+load "./AInfinity/operation-tests.m2"
+load "./AInfinity/dg-precision-tests.m2"
+load "./AInfinity/equivalence-tests.m2"
+load "./AInfinity/transfer-tests.m2"
+load "./AInfinity/module-transfer-tests.m2"
+load "./AInfinity/joint-taylor-tests.m2"
+load "./AInfinity/joint-cutoff-tests.m2"
+load "./AInfinity/joint-precision-tests.m2"
+load "./AInfinity/joint-source-tests.m2"
+load "./AInfinity/module-check-tests.m2"
+load "./AInfinity/scalar-tests.m2"
+load "./AInfinity/contract-tests.m2"
+if DGAlgebras.Dictionary#?"taylorComplexDGA" then load "./AInfinity/taylor-tests.m2"
 load "./AInfinity/regressions.m2"
 load "./AInfinity/merged-tests.m2"
 

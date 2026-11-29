@@ -6,9 +6,9 @@ picture = method(Options => {ShowRanks => false})
 -- global Burke term can instead be an unlabeled sum of labeled summands.
 -- Preserve explicitly assigned outer labels, including integer labels.
 moduleForBlocks = M -> (
-   if M == 0 or not isDirectSum M then return label(null,M);
-   if isLabeled M then (
-       if not areLabelsUnique M then error "expected distinct summand labels";
+   if M == 0 or not isDirectSum M then return directSum(null => M);
+   if isLabeledDirectSum M then (
+       if #set summandLabels M != #summandLabels M then error "expected distinct summand labels";
        return M);
    (parts,words) := componentsAndIndices M;
    if all(words,w -> w === null) then return M;
@@ -66,8 +66,8 @@ displayBlocks Matrix := M -> (
 
 extractBlocks = method()
 blockSelection = (M,L) -> (
-   if not areLabelsUnique M then error "expected distinct summand labels";
-   keys := labels M;
+   if #set summandLabels M != #summandLabels M then error "expected distinct summand labels";
+   keys := summandLabels M;
    -- A single integer word, or a list of words in the requested order.
    chosen := if member(L,keys) then {L} else L;
    if not all(chosen,k -> member(k,keys)) then error "unknown summand label";
