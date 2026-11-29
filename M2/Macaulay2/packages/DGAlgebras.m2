@@ -25,6 +25,8 @@ export {"DGAlgebra",
 	"cycles",
 	"getBasis", 
 	"koszulComplexDGA",
+        "taylorComplexDGA",
+        "TaylorComplexDGA" => "taylorComplexDGA",
 	"acyclicClosure",
 	"minimalModel",
 	"toComplex", 
@@ -152,7 +154,6 @@ export {"DGAlgebra",
 -- [functionality v2] Koszul Models and other things with Alex's results regarding Koszul Models (requires non-polynomial underlying algebras)
 -- [functionality v2] A check that the algebra, together with the differential, is indeed a DG Algebra (up to a certain degree...)
 -- [functionality v2] Update isWellDefined for DGAlgebraMaps between non-polynomial DGAs
--- [functionality v2] taylorResolutionDGA - Needs non-polynomial underlying algebra
 -- [functionality v2] ekResolutionDGA - Needs non-polynomial underlying algebra
 -- [functionality v2] Gorenstein pdim3 Pfaffians resolution (pg 15 of green book) - needs non-polynomial underlying algebra
 -- [functionality v2] isSemiFree
@@ -300,7 +301,7 @@ freeDGAlgebra (Ring,List) := opts -> (R,degList) -> (
    )
    else if isHomogeneous R then (
       -- make sure the degree list has the right form.
-      if #(first degList) != #(first degrees A.ring) + 1 then degList = apply(degList, i -> i | {0});
+      if #(first degList) != degreeLength A.ring + 1 then degList = apply(degList, i -> i | {0});
       A#(symbol natural) = (A.ring)[varsList, Degrees => degList, Join => false, SkewCommutative => select(toList(0..(#degList-1)), i -> odd first degList#i)];
    )
    else (
@@ -324,6 +325,7 @@ freeDGAlgebra (Ring,List) := opts -> (R,degList) -> (
 
 maxDegree = method(TypicalValue => ZZ)
 maxDegree DGAlgebra := A -> (
+   if A#?"TaylorFaces" then return #(A#"TaylorFaces")-1;
    degreesList := degrees A.natural / first;
    if any(degreesList, i -> even i) then infinity else sum degreesList
 )
@@ -340,13 +342,15 @@ setDiff (DGAlgebra,List) := opts -> (A,diffList) -> (
       A.diff = map(A.natural,A.natural, substitute(matrix {diffList}, A.natural));
    A.isHomogeneous = isHomogeneous A.ring and checkIsHomogeneous(A);
    if opts.InitializeDegreeZeroHomology then (
-      if #diffList == 0 then A#(symbol zerothHomology) = A.ring
+      if A#?"TaylorFaces" then A.zerothHomology = taylorZerothHomology A
+      else if #diffList == 0 then A#(symbol zerothHomology) = A.ring
       else (
          definingIdeal := ideal mingens (ideal A.ring + sub(ideal polyDifferential(1,A), ambient A.ring));
          if definingIdeal == ideal vars ambient A.ring then A#(symbol zerothHomology) = coefficientRing A.ring else A#(symbol zerothHomology) = (ambient A.ring)/definingIdeal;
       );
    );
-   if opts.InitializeComplex and #diffList > 0 then A.dd = (toComplex(A,totalOddDegree(A)+1)).dd;
+   if opts.InitializeComplex and #diffList > 0 then
+       A.dd = (toComplex(A,if A#?"TaylorFaces" then maxDegree A else totalOddDegree(A)+1)).dd;
    A
 )
 
@@ -356,11 +360,12 @@ setKoszulDiff (DGAlgebra,List) := opts -> (A,diffList) -> (
    invalidateDGAlgebraCache A;
    A.diff = map(A.natural,A.natural, substitute(matrix {diffList}, A.natural));
    A.isHomogeneous = isHomogeneous A.ring and checkIsHomogeneous(A);
-   if opts.InitializeDegreeZeroHomology then (
+   if opts.InitializeDegreeZeroHomology then if A#?"TaylorFaces" then
+      A.zerothHomology = taylorZerothHomology A else (
       definingIdeal := ideal mingens (ideal A.ring + sub(ideal polyDifferential(1,A), ambient A.ring));
       if definingIdeal == ideal vars ambient A.ring then A#(symbol zerothHomology) = coefficientRing A.ring else A#(symbol zerothHomology) = (ambient A.ring)/definingIdeal;
    );
-   if opts.InitializeComplex then A.dd = (koszul(matrix{diffList})).dd;
+   if opts.InitializeComplex then A.dd = if A#?"TaylorFaces" then (toComplex A).dd else (koszul(matrix{diffList})).dd;
    A
 )
 
@@ -379,6 +384,11 @@ getBasis (ZZ,DGAlgebra) := opts -> (homDegree,A) -> getBasis(homDegree,A.natural
 
 getBasis (ZZ,Ring) := opts -> (homDegree,R) -> (
    local retVal;
+   if R#?cache and R.cache#?"TaylorFaceElements" then (
+       rows := R.cache#"TaylorFaceElements";
+       elements := if homDegree < 0 or homDegree >= #rows then {} else rows#homDegree;
+       if opts.Limit >= 0 then elements = take(elements,min(#elements,opts.Limit));
+       return if #elements == 0 then map(R^1,R^0,0) else matrix {elements});
    myMap := map(R, R.cache.basisAlgebra);
    tempList := (flatten entries basis(homDegree, R.cache.basisAlgebra, Limit => opts.Limit, Variables => 0 .. numgens R-1)) / myMap;
    if tempList == {} then retVal = map((R)^1,(R)^0, 0) else
@@ -392,6 +402,24 @@ getBasis (ZZ,Ring) := opts -> (homDegree,R) -> (
 )
 
 isHomogeneous DGAlgebra := A -> A.isHomogeneous
+
+-- Scalar coordinates in a full homogeneous piece. A Taylor basis entry can
+-- be a signed product of face generators; coefficients(...,Monomials=>...)
+-- ignores that sign and the binomial relations between face products.
+dgBasisLift := (A,values,basisRow) -> (
+    if not A#?"TaylorFaces" then return last coefficients(values,Monomials=>basisRow);
+    coords := values // basisRow;
+    if basisRow*coords != values then error "could not express the elements in the Taylor basis";
+    coords)
+
+dgBasisCoefficients = (A,values,basisRow) -> (
+    coords := dgBasisLift(A,values,basisRow);
+    if not A#?"TaylorFaces" then return sub(coords,A.ring);
+    dl := degreeLength A.ring;
+    scalars := A.cache#"TaylorScalarProjection" ??= map(A.ring,A.natural,
+        toList(numgens A.natural:0_(A.ring)),
+        DegreeMap => (d -> take(drop(d,1) | toList(dl:0),dl)));
+    scalars coords)
 
 isAcyclic = method(TypicalValue => Boolean, Options => {EndDegree => -1})
 isAcyclic DGAlgebra := opts -> A -> (
@@ -448,7 +476,8 @@ toComplex DGAlgebra := A -> (
    toComplex(A,maxDeg)
 )
 
-toComplex (DGAlgebra,ZZ) := (A,n) -> complex(apply(n, i -> polyDifferential(i+1,A)))
+toComplex (DGAlgebra,ZZ) := (A,n) ->
+    if n == 0 then complex (A.ring)^1 else complex(apply(n, i -> polyDifferential(i+1,A)))
 
 killCycles = method(TypicalValue=>DGAlgebra,Options => {StartDegree => 1, EndDegree => -1, Variable => null})
 killCycles DGAlgebra := opts -> A -> (
@@ -479,6 +508,9 @@ killCycles DGAlgebra := opts -> A -> (
 
 adjoinVariables = method(TypicalValue=>DGAlgebra, Options => {Variable => null})
 adjoinVariables (DGAlgebra, List) := opts -> (A, cycleList) -> (
+   if taylorHasRelations A then (
+       if #cycleList == 0 then return A;
+       error "adjoinVariables requires a semifree presentation of the input DG algebra");
    -- Add new generators whose differentials are the given cycles, producing
    -- a new DG algebra semifree over A. Existing generator names/identities
    -- are preserved; new generators continue the doubly-indexed naming
@@ -589,6 +621,7 @@ polyDifferential (ZZ,DGAlgebra) := (n,A) -> (
   local newDiffl;
   if A.cache.diffs#?n then A.cache.diffs#n
   else if n == 0 then map((A.ring)^0,(A.ring)^1,0)
+  else if A#?"TaylorFaces" then A.cache.diffs#n = taylorDifferentialMatrix(A,n)
   else (
      -- here, check to see if the ring A is graded with graded differential.  If so, then produce
      -- a graded map.  Otherwise, just treat things as ungraded (should be slower)
@@ -875,11 +908,12 @@ getCycleProductMatrix (DGAlgebra,Ring,List,ZZ) := (A,HA,cycleList,N) -> (
   local retVal;
   local myMap;
   monListHA := flatten entries getBasis(N,HA);
-  monListA := flatten entries getBasis(N,A);
+  basisA := getBasis(N,A);
+  monListA := flatten entries basisA;
   myMap = map(A.natural,HA,cycleList);
   -- this is needed when there is nothing in HA in this degree so far.
   if monListHA != {} then (
-     (junk,cycleProductMatrix) := coefficients(myMap(matrix{monListHA}),Monomials=>monListA);
+     cycleProductMatrix := dgBasisCoefficients(A,myMap(matrix{monListHA}),basisA);
      -- make sure the degrees are correct if the ring is homogeneous
      if isHomogeneous A then (
         sourceDegreeList := apply((monListHA / degree), l -> -drop(l,1));
@@ -1081,7 +1115,7 @@ dgAlgebraMultMap (DGAlgebra,RingElement) := (A,z) -> (
    d := first degree z;
    cxA2 := cxA ** R^(-(drop(degree z,1)));
    zChainMap := map(cxA,cxA2,
-          i -> map(cxA_(i+d), cxA2_i, sub(last coefficients(z*getBasis(i,A),Monomials=>getBasis(i+d,A)), R)),
+          i -> map(cxA_(i+d), cxA2_i, dgBasisCoefficients(A,z*getBasis(i,A),getBasis(i+d,A))),
 	  Degree=>d);
    -- uncomment the next line if you would like this function
    -- to check that the result is indeed a chain map.
@@ -1186,9 +1220,10 @@ DGAlgebra ** Ring := (A,S) -> (
   -- rings and matrix assembly fails.
   if A.cache#?"tensorWithRing" and (A.cache#"tensorWithRing")#?S then
       return (A.cache#"tensorWithRing")#S;
-  B := freeDGAlgebra(S, A.Degrees);
-  newDiff := apply(flatten entries matrix (A.diff), f -> substitute(f,B.natural));
-  setDiff(B,newDiff);
+  B := if A#?"TaylorFaces" then baseChange(A,S,InitializeComplex=>true) else (
+      C := freeDGAlgebra(S, A.Degrees);
+      newDiff := apply(flatten entries matrix (A.diff), f -> substitute(f,C.natural));
+      setDiff(C,newDiff));
   if not A.cache#?"tensorWithRing" then
       A.cache#"tensorWithRing" = new MutableHashTable;
   (A.cache#"tensorWithRing")#S = B;
@@ -1217,6 +1252,8 @@ DGAlgebra ** Ring := (A,S) -> (
 DGAlgebra ** DGAlgebra := (A, B) -> (
     if A.ring =!= B.ring then
         error "DGAlgebras must be defined over the same ring.";
+    if taylorHasRelations A or taylorHasRelations B then
+        error "DGAlgebra ** DGAlgebra requires semifree presentations of both DG algebras";
     -- Cache A ** B on A so that repeated calls return the same object
     -- (important for UX: (f ** g) has source = A ** B and target =
     -- A' ** B'; if A == A' and B == B' we want the source and target
@@ -1299,14 +1336,13 @@ getBoundaryPreimage (DGAlgebra,List) := (A,boundaryList) -> (
    if any(boundaryList, b -> b != 0 and first degree b != homDegree) then
       error "Expected a list of elements of the same homological degree.";
    dnplus1 := polyDifferential(homDegree+1,A);
-   Anbasis := flatten entries getBasis(homDegree,A);
+   Anbasis := getBasis(homDegree,A);
    Anplus1basis := getBasis(homDegree+1,A);
    local retVal;
    isBoundary := true;
-   if Anbasis == {} then retVal = 0 else (
-      boundaryVec := (coefficients(matrix{boundaryList}, Monomials => Anbasis))#1;
-      degreeList := apply(degrees target boundaryVec, l -> -drop(l,1));
-      boundaryVec = map((A.ring)^degreeList,(A.ring)^(rank source boundaryVec), sub(boundaryVec,A.ring));
+   if numcols Anbasis == 0 then retVal = 0 else (
+      boundaryVec := map(target dnplus1,(A.ring)^(#boundaryList),
+          dgBasisCoefficients(A,matrix{boundaryList},Anbasis));
       retVal = boundaryVec // dnplus1;
       -- if not all elements of the list are boundaries, then return null - the DGA does not admit a trivial massey operation.
       if dnplus1 * retVal != boundaryVec then (
@@ -1448,8 +1484,9 @@ homologyClass(DGAlgebra, RingElement) := (A,z) -> (
    phi := map(A.natural,H,H.cache.cycles);
    basisHdCycles := phi basisHd;
    bound := A.dd_((first d)+1);
-   cycleCoeffs := sub(last coefficients(z, Monomials => getBasis(first d,A)),R);
-   homolCoeffs := sub(last coefficients(basisHdCycles, Monomials => getBasis(first d,A)),R);
+   basisRow := getBasis(first d,A);
+   cycleCoeffs := dgBasisCoefficients(A,matrix{{z}},basisRow);
+   homolCoeffs := dgBasisCoefficients(A,basisHdCycles,basisRow);
    cycleInHomol := sub((cycleCoeffs // (homolCoeffs | bound))^{0..(numcols homolCoeffs - 1)},coefficientRing R);
    first flatten entries (basisHd * cycleInHomol)
 )
@@ -1589,7 +1626,15 @@ isWellDefined DGAlgebraMap := f -> (
     -- Semantic: chain-map condition on every DG generator.
     A := f.source;
     B := f.target;
-    ok := all(gens A.natural, x -> f.natural(A.diff(x)) == B.diff(f.natural(x)));
+    if taylorHasRelations A then (
+        rels := gens ideal A.natural;
+        liftMap := f.natural * map(A.natural,ring rels);
+        if liftMap rels != 0 then return false);
+    -- Images can be products. Apply the graded Leibniz rule in the target.
+    ok := all(gens A.natural, x -> (
+        leftSide := if A.diff === {} then 0_(B.natural) else f.natural(A.diff x);
+        rightSide := if B.diff === {} then 0_(B.natural) else diff(B,f.natural x);
+        leftSide == rightSide));
     if not ok and debugLevel > 0 then
         << "-- DGAlgebraMap: chain-map condition f(d_A x) = d_B(f x) fails on some generator" << endl;
     ok
@@ -1617,9 +1662,6 @@ toComplexMap (DGAlgebraMap,ZZ) := opts -> (f,n) -> (
    B := target f;
    R := A.ring;
    S := B.ring;
-   sourceList := {};
-   targetList := {};
-   coeffMatrix := {};
    -- If the rings of A and B differ, then there needs to be a ring map from A.ring to B.ring (unless substitute would work)
    -- then, need to pullback the rings to be modules over the base so that M2 will recognize the module maps.
    -- The code below is if the base rings agree.
@@ -1628,22 +1670,19 @@ toComplexMap (DGAlgebraMap,ZZ) := opts -> (f,n) -> (
    -- At hom-degrees beyond max degree of A or B, the basis is empty; in that
    -- case short-circuit to the zero map between the (possibly-zero) target
    -- and source modules so we don't call `coefficients` on an empty matrix.
+   srcBasis := getBasis(n,A);
+   tgtBasis := getBasis(n,B);
    if R === S then (
-      sourceList = flatten entries getBasis(n,A);
-      targetList = flatten entries getBasis(n,B);
-      if sourceList == {} or targetList == {} then
+      if numcols srcBasis == 0 or numcols tgtBasis == 0 then
          return map(source bDiff, source aDiff, 0);
-      coeffMatrix = substitute((coefficients(matrix {sourceList / f.natural}, Monomials => targetList))#1, B.ring);
-      map(source bDiff, source aDiff, coeffMatrix)
+      map(source bDiff, source aDiff, dgBasisCoefficients(B,f.natural srcBasis,tgtBasis))
    )
    else (
-      sourceList = flatten entries getBasis(n,A);
-      targetList = flatten entries getBasis(n,B);
-      if sourceList == {} or targetList == {} then (
+      if numcols srcBasis == 0 or numcols tgtBasis == 0 then (
          sPushForward0 := pushForward(f.ringMap,source bDiff);
          return map(sPushForward0, source aDiff, 0);
       );
-      sCoeffMatrix := substitute((coefficients(matrix {sourceList / f.natural}, Monomials => targetList))#1, B.ring);
+      sCoeffMatrix := dgBasisCoefficients(B,f.natural srcBasis,tgtBasis);
       -- the rest of this code converts the matrix over S to a matrix over R.  It's slightly
       -- different than pushForward(RingMap,Matrix), since the map is between free modules over
       -- different rings.
@@ -1726,10 +1765,10 @@ homology DGAlgebraMap := opts -> f -> (
    -- modulo this GB, and this will give us the element in HB to map that variable from HA to.
    imageHash := hashTable flatten apply(pairs degreeTable, (cycleDegree,cycleImageGroup) -> (
 	                      hbBasis := flatten entries basis(cycleDegree,HB);
-   	                      bBasis := flatten entries getBasis(first cycleDegree,B);
+			      bBasis := getBasis(first cycleDegree,B);
 			      thisDiff := polyDifferential((first cycleDegree)+1,B);
-			      cycleTargetCoeff := last coefficients(matrix{hbBasis / HBToB},Monomials=>bBasis);
-			      cycleImageGroupCoeff := last coefficients(matrix{apply(cycleImageGroup, z -> last z)},Monomials=>bBasis);
+			      cycleTargetCoeff := dgBasisLift(B,matrix{hbBasis / HBToB},bBasis);
+			      cycleImageGroupCoeff := dgBasisLift(B,matrix{apply(cycleImageGroup, z -> last z)},bBasis);
 			      -- the following commands fix the degrees since function application does not seem to maintain them.
 			      cycleTargetCoeff = map(target thisDiff, R^(apply(degrees source cycleTargetCoeff, d -> drop(d,1))), BToR(cycleTargetCoeff));
 			      cycleImageGroupCoeff = map(target thisDiff, R^(apply(degrees source cycleImageGroupCoeff, d->drop(d,1))), BToR(cycleImageGroupCoeff));
@@ -1984,6 +2023,7 @@ invalidateDGAlgebraCache DGAlgebra := A -> (
     A.cache#(symbol homologyAlgebra) = new MutableHashTable;
     A.cache#(symbol diffs) = new MutableHashTable;
     if A.cache#?(symbol dgComplex) then remove(A.cache, symbol dgComplex);
+    if A#?"TaylorFaces" and A.cache#?"tensorWithRing" then remove(A.cache,"tensorWithRing");
     A
 )
 
@@ -2081,6 +2121,7 @@ isWellDefinedDifferential = method(TypicalValue => Boolean)
 isWellDefinedDifferential DGAlgebra := A -> (
     if not isValidDGAlgebra A then return false;
     if A.diff === {} then return true;
+    if taylorHasRelations A and not taylorDifferentialDescends A then return false;
     gensList := gens A.natural;
     all(gensList, g -> diff(A, diff(A, g)) == 0)
 )
@@ -2123,6 +2164,7 @@ baseChange (DGAlgebra, Ring) := opts -> (A, S) -> baseChange(A, map(S, A.ring), 
 baseChange (DGAlgebra, RingMap) := opts -> (A, phi) -> (
     if source phi =!= A.ring then
         error "baseChange: source of ring map must equal underlyingRing of DGAlgebra";
+    if A#?"TaylorFaces" then return taylorBaseChange(A,phi,opts);
     S := target phi;
     B := freeDGAlgebra(S, A.Degrees);
     n := numgens A.natural;
@@ -2152,6 +2194,9 @@ subDGAlgebra (DGAlgebra, List) := opts -> (A, keepIdx) -> (
     if keepIdx != unique keepIdx then
         error "subDGAlgebra: keepIdx contains duplicates";
     keepIdx = sort keepIdx;
+    if taylorHasRelations A then (
+        if #keepIdx == n then return A;
+        error "subDGAlgebra requires a semifree presentation of the input DG algebra");
     droppedIdx := select(toList(0..n-1), i -> not member(i, keepIdx));
     newDegList := A.Degrees_keepIdx;
     B := freeDGAlgebra(A.ring, newDegList);
@@ -2229,7 +2274,7 @@ dgComplex DGAlgebra := A -> (
         -- even generators present; default to totalOddDegree+1 (matches setDiff's choice)
         n = sum select(degrees A.natural / first, i -> odd i) + 1;
     );
-    C := toComplex(A, max(n, 1));
+    C := toComplex(A, if A#?"TaylorFaces" then n else max(n,1));
     A.cache#(symbol dgComplex) = C;
     C
 )
@@ -2419,8 +2464,7 @@ moduleDifferential (ZZ, DGModule) := (n, M) -> (
             rowsForJ := tgtByGen#j;
             if #rowsForJ == 0 then return;
             tgtMonsJ := apply(rowsForJ, pr -> pr#1);
-            coefMat := (coefficients(matrix{{fj}}, Monomials => matrix{tgtMonsJ}))#1;
-            coefMatR := sub(coefMat, R);
+            coefMatR := dgBasisCoefficients(A,matrix{{fj}},matrix{tgtMonsJ});
             scan(#rowsForJ, idx -> (
                 rowIdx := (rowsForJ#idx)#0;
                 cij := coefMatR_(idx, 0);
@@ -3114,8 +3158,7 @@ moduleCoefficients (DGModule, Vector, ZZ) := (M, v, n) -> (
         rows := byGen#i;
         if #rows == 0 then return;
         tgtMons := apply(rows, pr -> pr#1);
-        coefMat := (coefficients(matrix{{fi}}, Monomials => matrix{tgtMons}))#1;
-        coefMatR := sub(coefMat, R);
+        coefMatR := dgBasisCoefficients(A,matrix{{fi}},matrix{tgtMons});
         scan(#rows, idx -> (
             rowIdx := (rows#idx)#0;
             col_(rowIdx, 0) = coefMatR_(idx, 0);
@@ -3285,8 +3328,7 @@ moduleMultMap (DGModule, RingElement) := (M, z) -> (
             rows := tgtByGen#j;
             if #rows == 0 then return;
             tgtMonsJ := apply(rows, pr -> pr#1);
-            coefMat := (coefficients(matrix{{zMon}}, Monomials => matrix{tgtMonsJ}))#1;
-            coefMatR := sub(coefMat, R);
+            coefMatR := dgBasisCoefficients(A,matrix{{zMon}},matrix{tgtMonsJ});
             scan(#rows, idx -> (
                 rowIdx := (rows#idx)#0;
                 cij := coefMatR_(idx, 0);
@@ -4060,8 +4102,7 @@ toComplexMap (DGModuleMap, ZZ) := opts -> (f, n) -> (
             rowsForJ := tgtByGen#j;
             if #rowsForJ == 0 then return;
             tgtMonsJ := apply(rowsForJ, pr -> pr#1);
-            coefMat := (coefficients(matrix{{fj}}, Monomials => matrix{tgtMonsJ}))#1;
-            coefMatR := sub(coefMat, R);
+            coefMatR := dgBasisCoefficients(A,matrix{{fj}},matrix{tgtMonsJ});
             scan(#rowsForJ, idx -> (
                 rowIdx := (rowsForJ#idx)#0;
                 cij := coefMatR_(idx, 0);
@@ -5609,14 +5650,20 @@ Module ** DGQuotientModule   := (N, Q)   -> Q ** N
 -- Documentation  --
 --------------------
 
+load "./DGAlgebras/taylor-basis.m2"
+load "./DGAlgebras/taylor.m2"
+load "./DGAlgebras/taylor-base-change.m2"
+
 beginDocumentation()
 
 load "./DGAlgebras/doc.m2"
+load "./DGAlgebras/taylor-docs.m2"
 
 -------------------------------
 --          Testing          --
 -------------------------------
 load "./DGAlgebras/tests.m2"
+load "./DGAlgebras/taylor-tests.m2"
 
 end--
 

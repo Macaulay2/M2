@@ -51,6 +51,43 @@ TEST /// -- direct summands of a free module
   -- TODO: M^[0]
 ///
 
+TEST /// -- explicitly labeled summands keep their original inclusions and projections
+  R = QQ[x,y]; F = R^1; W = directSum(F,R^{-2});
+  for ks in {{0,1},{"wide","tail"}} do (
+      M := directSum(ks#0 => W,ks#1 => R^{-1});
+      p := M^[ks#0]; inc := M_[ks#0]; q := M^[ks#1];
+      assert(directSummands M == {F,R^{-2},R^{-1}});
+      assert(M^[ks#0] == p and M_[ks#0] == inc and p*inc == id_W);
+      -- Ask for the tail inclusion for the first time after splitting.
+      assert(M_[ks#1]*q + inc*p == id_M and M^[ks#0]*M_[ks#1] == 0);
+      -- The repeated selection is a diagonal projection; it has no
+      -- right inverse, but Core still supplies the sum of the two inclusions.
+      diagonal := M^[ks#1,ks#1];
+      assert(M_[ks#1,ks#1]*diagonal == 2*M_[ks#1]*q);
+      assert(try(M_[2];false) else true));
+  -- The returned list refines the declared two-block decomposition.
+  -- Every public selector still describes those same original blocks.
+  N = directSum("wide" => W,"tail" => R^{-1});
+  X = directSum(N,R^{-7});
+  oldSingle = X_[0]; oldGroup = X^[0,1]; oldGroupInc = X_[0,1];
+  assert(directSummands X == {F,R^{-2},R^{-1},R^{-7}})
+  assert(components X === {N,R^{-7}} and summandLabels X === {0,1})
+  assert((summandsByLabel X)#0 == N and summandLabels((components X)#0) === {"wide","tail"})
+  assert(X_[0] == oldSingle and X^[0]*oldSingle == id_N)
+  assert(X^[0,1] == oldGroup and X_[0,1] == oldGroupInc)
+  assert(X^[1,0]*X_[1,0] == id_(directSum(R^{-7},N)))
+  assert(try(X^[2];false) else true)
+  Y = relabelSummands(X,j -> {"block",j});
+  assert(summandLabels Y === {{"block",0},{"block",1}})
+  assert((summandsByLabel Y)#{"block",0} == N and Y_[{"block",0}] == oldSingle)
+  assert(Y^[{"block",0}]*Y_[{"block",0}] == id_N and N^["wide"]*N_["wide"] == id_W)
+  -- Splitting a prescribed module or list must preserve a singleton label too.
+  Z = directSum(0 => W);
+  for LL in {directSummands(F,Z),directSummands({F},Z)} do (
+      assert(LL == {F,R^{-2}});
+      assert(Z^[0]*Z_[0] == id_W));
+///
+
 TEST /// -- direct summands of a multigraded free module
   debug needsPackage "DirectSummands"
   -- ~0.05s
