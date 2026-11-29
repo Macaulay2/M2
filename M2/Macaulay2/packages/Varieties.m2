@@ -82,7 +82,7 @@ importFrom_Core {
     "getAttribute", "hasAttribute", "ReverseDictionary",
     "applyMethod", "applyMethod''", "functorArgs",
     "toString'", "expressionValue", "unhold", -- TODO: prune these
-    "concatBlocks", "concatCols", "concatRows",
+    "concatBlocks", "concatCols", "concatRows", "RawMinorsStrategyCodes",
     "addHook", "tryHooks", "cacheHooks",
     "liftModule", "liftMorphism",
     "isMorphism", "isAbelianCategory",
@@ -314,11 +314,12 @@ isWellDefined CoherentSheaf := F -> (
     true -- TODO: isWellDefined M
     and isWellDefined X
     -- data type checks
-    and assert'(set keys F === set { symbol variety, symbol module, symbol cache },
+    and assert'(set keys F - set {symbol formation} === set { symbol variety, symbol module, symbol cache },
 	"the hash table does not have the expected keys")
     and assert'(
 	instance(F.variety, Variety) and
 	instance(F.module, Module)   and
+        (not F.?formation or instance(F.formation, FunctionApplication)) and
 	instance(F.cache, CacheTable),
 	"the hash table does not have the expected values")
     -- mathematical checks
@@ -363,10 +364,32 @@ hilbertPolynomial CoherentSheaf := opts -> F -> hilbertPolynomial(module F, opts
 -- twist and powers
 -- TODO: sheaf should dehomogenize modules on Affine varieties
 SheafOfRings(ZZ)   := SheafOfRings  Sequence := CoherentSheaf => (O, a) -> O^1(a)
-CoherentSheaf(ZZ)  := CoherentSheaf Sequence := CoherentSheaf => (F, a) -> F ** (ring F)^{splice{a}}
+CoherentSheaf(ZZ)  := CoherentSheaf Sequence := CoherentSheaf => (F, a) ->
+    if a === 0 then F else F ** (ring F)^{splice{a}}
 SheafOfRings  ^ ZZ := SheafOfRings  ^ List   := CoherentSheaf => (O, n) -> sheaf(O.variety, (ring variety O)^n)
 CoherentSheaf ^ ZZ := CoherentSheaf ^ List   := CoherentSheaf => (F, n) -> sheaf(F.variety, F.module^n)
 dual CoherentSheaf := CoherentSheaf => options(dual, Module) >> o -> F -> sheaf(F.variety, dual(F.module, o))
+
+-- For a standard graded algebra over a general base, vertex support need
+-- not have dimension zero. Find an exponent of the irrelevant ideal that
+-- kills M. If J^e M = 0 and M is generated in degrees <= d, then
+-- M vanishes in degrees >= d+e. Return infinity if M has support on Proj.
+vertexDegreeBound = M -> (
+    if M == 0 then return -infinity;
+    R := ring M;
+    if isField coefficientRing R then return (
+        if dim M > 0 then infinity else max flatten exponents numerator hilbertSeries(M, Reduce => true));
+    J := ideal vars R; I := annihilator M;
+    d := max flatten degrees M;
+    while I != ideal(1_R) do (
+        nextI := I : J;
+        if nextI == I then return infinity;
+        I = nextI;
+        d = d + 1);
+    d - 1)
+
+vanishesOnProj = M -> M == 0 or (if isField coefficientRing ring M then dim M <= 0
+    else M.cache#(symbol vanishesOnProj, M) ??= (vertexDegreeBound M < infinity))
 
 -- There are several equivalent conditions for equality:
 -- 1. Saturation of the underlying modules is the same (i.e. Gamma_* F == Gamma_* G)
@@ -374,7 +397,9 @@ dual CoherentSheaf := CoherentSheaf => options(dual, Module) >> o -> F -> sheaf(
 -- Here we use the first, but start with comparing Hilbert polynomials, which may be faster,
 -- TODO: benchmark different strategies
 CoherentSheaf == CoherentSheaf := Boolean => (F, G) -> hilbertPolynomial F === hilbertPolynomial G and module prune F == module prune G
-CoherentSheaf == ZZ            := Boolean => (F, z) -> if z == 0 then dim module F <= 0 else error "attempted to compare sheaf to nonzero integer"
+CoherentSheaf == ZZ := Boolean => (F, z) -> (
+    if z != 0 then error "attempted to compare sheaf to nonzero integer";
+    if isProjective variety F then vanishesOnProj module F else module F == 0)
 CoherentSheaf == Module        := Boolean => (F, M) -> F == sheaf M
 Module        == CoherentSheaf := Boolean => (M, F) -> sheaf M == F
 ZZ            == CoherentSheaf := Boolean => (z, F) -> F == z
@@ -390,9 +415,11 @@ CoherentSheaf.directSum = args -> (
     F.cache.components = toList args;
     F)
 CoherentSheaf ++ CoherentSheaf := CoherentSheaf => (F, G) -> CoherentSheaf.directSum(F, G)
-CoherentSheaf ** CoherentSheaf := CoherentSheaf => (F, G) -> sheaf(F.variety, F.module ** G.module)
-CoherentSheaf^** ZZ            := CoherentSheaf => (F, n) -> sheaf(F.variety, F.module ^** n)
-tensor(CoherentSheaf, CoherentSheaf) := CoherentSheaf => {} >> opts -> (F, G) -> sheaf(F.variety, tensor(F.module, G.module, opts))
+CoherentSheaf ** CoherentSheaf := CoherentSheaf => (F, G) -> tensor(F, G)
+CoherentSheaf^** ZZ            := CoherentSheaf => (F, n) -> if n === 1 then F else sheaf(F.variety, F.module ^** n)
+tensor(CoherentSheaf, CoherentSheaf) := CoherentSheaf => {} >> opts -> (F, G) -> (
+    assertSameVariety(F, G);
+    sheaf(F.variety, tensor(F.module, G.module, opts)))
 CoherentSheaf  / CoherentSheaf := CoherentSheaf => (F, G) -> sheaf(F.variety, F.module  / G.module)
 CoherentSheaf  / Ideal         := CoherentSheaf => (F, I) -> sheaf(F.variety, F.module  / I)
 Ideal * CoherentSheaf          := CoherentSheaf => (I, F) -> sheaf(F.variety, I * F.module)
@@ -409,9 +436,24 @@ component(CoherentSheaf, Thing) := (F, k) -> (
 
 -- multilinear ops
 -- TODO: document
+freeSymmetricMonomials = (d, F) -> (
+    F.cache#(symbol freeSymmetricMonomials, d) ??= symmetricPower(d, vars symmetricAlgebra F))
+
+sheafSymmetricPowerModule = (d, M) -> (
+    R := ring M;
+    if d <= 1 or isFreeModule M or isField coefficientRing R then return symmetricPower(d, M);
+    -- In a presentation F -> M, the relations of Sym^d M are products
+    -- of the linear relations with every degree-(d-1) monomial of F.
+    M.cache#(symbol sheafSymmetricPowerModule, d) ??= (
+        r := presentation M; F := target r;
+        A := symmetricAlgebra F;
+        products := (vars A * promote(r, A)) ** freeSymmetricMonomials(d-1, F);
+        c := last coefficients(products, Variables => gens A, Monomials => freeSymmetricMonomials(d, F));
+        coker map(symmetricPower(d, F), source r ** symmetricPower(d-1, F), sub(c, R), Degree => toList(degreeLength R:0))))
+
 determinant        CoherentSheaf  := CoherentSheaf => o ->     F  -> exteriorPower(rank F, F, o)
-exteriorPower (ZZ, CoherentSheaf) := CoherentSheaf => o -> (i, F) -> sheaf(F.variety,  exteriorPower(i, F.module, o))
-symmetricPower(ZZ, CoherentSheaf) := CoherentSheaf =>      (i, F) -> sheaf(F.variety, symmetricPower(i, F.module))
+exteriorPower (ZZ, CoherentSheaf) := CoherentSheaf => o -> (i, F) -> if i === 1 then F else sheaf(F.variety, exteriorPower(i, F.module, o))
+symmetricPower(ZZ, CoherentSheaf) := CoherentSheaf =>      (i, F) -> if i === 1 then F else sheaf(F.variety, sheafSymmetricPowerModule(i, F.module))
 
 annihilator CoherentSheaf := Ideal => o -> F -> annihilator(module F, o)
 
@@ -488,8 +530,8 @@ toString   SumOfTwists := toString @@ expression
 -----------------------------------------------------------------------------
 
 -- TODO: should this also check that the variety is finite type over the field?
-checkVariety := (X, F) -> (
-    if not X === variety F     then error "expected coherent sheaf over the same variety";
+checkVariety = (X, F) -> (
+    if X =!= variety F         then error "expected the same variety";
     if not isAffineRing ring X then error "expected a variety defined over a field";
     )
 
@@ -565,6 +607,8 @@ twistedGlobalSectionsModule = (F, bound) -> (
     iota := inverse G.cache.pruningMap; -- map from Gamma_* F to its minimal presentation
     quot := inducedMap(N, M);           -- map from M to N = M/HH^0_B(M)
     F.cache.SaturationMap = if p <= 0 then iota * quot else iota * phi * quot;
+    -- Other twist bounds can change SaturationMap after this presentation is cached.
+    if bound === 0 then F.cache#(SaturationMap, 0) = F.cache.SaturationMap;
     G)
 
 -----------------------------------------------------------------------------
@@ -596,8 +640,10 @@ cohomology(ZZ, ProjectiveVariety, CoherentSheaf) := Module => opts -> (p, X, F) 
     checkVariety(X, F);
     F.cache.HH   ??= new MutableHashTable;
     if F.cache.HH#?p then return F.cache.HH#p;
+    k := coefficientRing ring X;
+    if p < 0 or (p > 0 and p > dim X) then return F.cache.HH#p = k^0;
     -- TODO: only need basis(0, G) in the end, is this too much computation?
-    G := if p == 0 then twistedGlobalSectionsModule(F, 0) -- HH^0 F(>=0)
+    G := if p == 0 then HH^0(F(>=0))
     else (
 	-- pushforward F to PP^n
 	M := flattenModule module F;
@@ -605,11 +651,8 @@ cohomology(ZZ, ProjectiveVariety, CoherentSheaf) := Module => opts -> (p, X, F) 
 	-- TODO: both n and w need to be adjusted for the multigraded case
 	n := dim S-1;
 	w := S^{-n-1};
-	-- using Serre duality for coherent sheaves on schemes with mild
-	-- singularities, Cohen–Macaulay schemes, not just smooth schemes.
-	-- TODO: check that X is proper (or at least finite type)
+	-- Apply graded local duality over the ambient polynomial ring.
 	Ext^(n-p)(M, w));
-    k := coefficientRing ring X;
     F.cache.HH#p = k^(rank source basis(0, G)))
 
 -----------------------------------------------------------------------------
@@ -620,13 +663,34 @@ cohomology(ZZ, ProjectiveVariety, CoherentSheaf) := Module => opts -> (p, X, F) 
 -- TODO: optimize caching: if HH^0(F>=b) is cached above, does this need to be cached?
 -- TODO: should F>=0 be hardcoded?
 minimalPresentation SheafOfRings  := prune SheafOfRings  := SheafOfRings  => opts -> identity
-minimalPresentation CoherentSheaf := prune CoherentSheaf := CoherentSheaf => opts -> (
-    F -> F.cache#(symbol minimalPresentation => opts) ??= tryHooks(
-	(minimalPresentation, CoherentSheaf), (opts, F), (opts, F) -> (
-	    -- this is the default algorithm
-	    G := sheaf(F.variety, HH^0 F(>=0));
-	    G.cache.pruningMap = sheaf(F.variety, F.cache.SaturationMap);
-	    G)))
+-- Several presentations can share a pruned target and have different maps into it.
+pruningComparison = method(Options => options prune)
+pruningComparison(CoherentSheaf, CoherentSheaf) := opts -> (F, P) -> (
+    if F === P then return id_F;
+    if not F.cache#?(symbol minimalPresentation => opts) then prune(F, opts);
+    if F.cache#?(symbol pruningMap, P, opts) then return F.cache#(symbol pruningMap, P, opts);
+    error "the sheaf pruning method did not provide its comparison map")
+
+minimalPresentation CoherentSheaf := prune CoherentSheaf := CoherentSheaf => opts -> F -> (
+    key := symbol minimalPresentation => opts;
+    if F.cache#?key then return F.cache#key;
+    P := tryHooks((minimalPresentation, CoherentSheaf), (opts, F), (opts, F) -> (
+        HH^0 F(>=0);
+        comparison := F.cache#(SaturationMap, 0);
+        G := sheaf(F.variety, target comparison);
+        if G === F then (
+            -- Keep the incoming comparison published for the original presentation.
+            if not G.cache.?pruningMap then G.cache.pruningMap = id_G;
+            G)
+        else (
+            -- Follow the same normalization as an independent call on G.
+            P := prune(G, opts);
+            u := map(G, F, comparison);
+            P.cache.pruningMap = if P === G then u else pruningComparison(G, P, opts) * u;
+            P)));
+    if P =!= F and P.cache.?pruningMap and source P.cache.pruningMap === F and target P.cache.pruningMap === P
+    then F.cache#(symbol pruningMap, P, opts) = P.cache.pruningMap;
+    F.cache#key = P)
 
 -----------------------------------------------------------------------------
 -- cotangentSheaf, tangentSheaf, and canonicalBundle
@@ -717,6 +781,32 @@ sheafExt(ZZ, CoherentSheaf, CoherentSheaf) := CoherentSheaf => options Ext.argum
 -----------------------------------------------------------------------------
 
 protect TruncateDegree
+-- Smith's bound for the source truncation in graded module Ext.
+globalExtCutoff := (m, N, e) -> (
+    l := min(dim N, m);
+    P := resolution flattenModule N;
+    p := length P;
+    n := dim ring P - 1;
+    lo := max(0, n-l);
+    if p < lo then -infinity
+    else e-m+1 + max apply(lo..p, j -> (max degrees P_j)#0-j))
+
+-- Keep the presentation used by the object calculation, including its
+-- choice of generators. Consecutive maps often use the same cutoff.
+globalExtSourceAt = (r, M) -> (
+    if r === -infinity then return M;
+    key := symbol globalExtSourceAt;
+    if M.cache#?key then (
+        old := M.cache#key;
+        if old#0 === M and old#1 === r then return old#2);
+    D := truncate(r, M);
+    M.cache#key = (M, r, D);
+    D)
+protect globalExtBasis
+
+-- This order is also used by sheafHomBasis to evaluate global Hom columns.
+globalHomSectionBasis = M -> M.cache#(symbol globalHomSectionBasis, M) ??= basis(0, M)
+
 -- TODO: implement Ext with DegreeLimit as an optimization
 Ext(ZZ, SheafOfRings,  SumOfTwists) :=
 Ext(ZZ, CoherentSheaf, SumOfTwists) := Module => opts -> (m,F,G') -> (
@@ -731,17 +821,8 @@ Ext(ZZ, CoherentSheaf, SumOfTwists) := Module => opts -> (m,F,G') -> (
      R := ring M;
     r := -infinity;
     E := if dim M === 0 or m < 0 then R^0 else (
-          l := min(dim N, m);
-	  P := resolution flattenModule N;
-	  p := length P;
-	  n := dim ring P - 1;
-	  -- global Ext is composition of sheaf Ext and cohomology
-	  -- so we compute it as a Grothendieck spectral sequence
-	  -- in this case, it degenerates
-	if p < n-l then Ext^m(M, N, opts) else (
-	       a := max apply(n-l..p,j -> (max degrees P_j)#0-j);
-	    r = a+e-m+1;
-	    Ext^m(truncate(r, M), N, opts)));
+        r = globalExtCutoff(m, N, e);
+        Ext^m(globalExtSourceAt(r, M), N, opts));
     -- When MinimalGenerators => false is given, we don't truncate
     -- or prune E because the majority of uses of this function are
     -- for computing Ext of sheaves, in which case only basis(0, E)
@@ -756,12 +837,32 @@ Ext(ZZ, SheafOfRings, SheafOfRings)  :=
 Ext(ZZ, SheafOfRings, CoherentSheaf) :=
 Ext(ZZ, CoherentSheaf, SheafOfRings)  :=
 Ext(ZZ, CoherentSheaf, CoherentSheaf) := Module => opts -> (n,F,G) -> (
+    Y := youngest((module F).cache.cache, (module G).cache.cache);
+    key := (Ext, n, F, G, opts);
+    if Y#?key then return Y#key;
+    if n === 0 and isStandardGraded ring variety F then (
+        assertSameVariety(F, G);
+        checkProjective variety F;
+        checkVariety(variety F, F);
+        P := if instance(F, SheafOfRings) then F^1 else F;
+        Q := if instance(G, SheafOfRings) then G^1 else G;
+        B := globalHomSectionBasis module prune sheafHom(prune P, prune Q);
+        -- Keep Ext formation and the module truncation bound on a separate
+        -- space, with the same ordered coordinates and evaluation as Hom.
+        H0 := (coefficientRing ring B)^(numcols B);
+        H0.cache#(symbol globalHomSectionBasis) = B;
+        H0.cache.homomorphism = c -> (Hom(P, Q, opts)).cache.homomorphism(c);
+        H0.cache.formation = FunctionApplication { Ext, (0, F, G) };
+        H0.cache.TruncateDegree = if dim module F === 0 then -infinity else globalExtCutoff(0, module G, 0);
+        return Y#key = H0);
     E := Ext^n(F, G(>=0), opts ++ { MinimalGenerators => false });
     k := coefficientRing ring E;
-    V := k^(rank source basis(0, E));
+    Bn := basis(0, E);
+    V := k^(numcols Bn);
     V.cache.formation = FunctionApplication { Ext, (n, F, G) };
     V.cache.TruncateDegree = E.cache.TruncateDegree;
-    V)
+    V.cache.globalExtBasis = (globalExtSourceAt(E.cache.TruncateDegree, module F), Bn);
+    Y#key = V)
 
 -----------------------------------------------------------------------------
 -- hh: Hodge decomposition
