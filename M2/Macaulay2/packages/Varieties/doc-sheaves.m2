@@ -5,8 +5,6 @@
 undocumented {
     SheafExpression,
     -- TODO: document some of these
-    (symbol ^,  CoherentSheaf, Array),
-    (symbol _,  CoherentSheaf, Array),
     (symbol ?,  CoherentSheaf, CoherentSheaf),
     (symbol ==, CoherentSheaf, CoherentSheaf),
     (symbol ==, CoherentSheaf, ZZ),
@@ -527,6 +525,10 @@ Node
       variety OO_X
       variety OO_X(3)
       variety id_(OO_X(3))
+    Text
+      All three objects live on the same projective plane. Twisting
+      the structure sheaf or taking the identity of the twist preserves
+      its underlying variety.
 ///
 
 doc ///
@@ -537,7 +539,150 @@ Node
     (ring, SumOfTwists)
     (ring, SheafMap)
   Headline
-    the coordinate ring of the underlying variety
+    the structure sheaf of the underlying variety
+  Usage
+    ring F
+  Inputs
+    F:{CoherentSheaf,SheafOfRings,SumOfTwists,SheafMap}
+  Outputs
+    :SheafOfRings
+  Description
+    Text
+      A coherent sheaf on $X$ and each of its twists are modules over
+      $\mathcal O_X$. Applying @TO ring@ to the sheaf, a sum of its twists,
+      or a morphism of sheaves on $X$ returns @TT "OO_X"@. Applying it
+      to @TT "OO_X"@ itself also returns @TT "OO_X"@.
+    Example
+      S = QQ[x,y,z]; R = S/ideal(x*z-y^2); X = Proj R;
+      f = sheaf(X,map(R^1,R^{-1},{{R_0}}));
+      (ring f === OO_X, ring matrix f === R, ring variety f === R)
+    Text
+      Here $f$ is multiplication by $x$ from $\mathcal O_X(-1)$ to
+      $\mathcal O_X$ on a plane conic. Its matrix has entries in the
+      homogeneous coordinate ring $R$, and the corresponding morphism is
+      linear over the structure sheaf of the conic.
+  SeeAlso
+    (variety, CoherentSheaf)
+    (ring, Variety)
+
+Node
+  Key
+    (id, CoherentSheaf)
+  Headline
+    the identity morphism of a coherent sheaf
+  Usage
+    id_F
+  Inputs
+    F:CoherentSheaf
+  Outputs
+    :SheafMap
+  Description
+    Text
+      On a projective scheme, @TT "id_F"@ sends each local section of $F$
+      to itself. Its representative is the identity on @TT "module F"@.
+    Example
+      S = QQ[x,y]; X = Proj S; F = OO_X(-2);
+      e = id_F;
+      (e == 0, rank HH^0 e, rank HH^1 e)
+    Text
+      The identity of $\mathcal O_{\mathbb P^1}(-2)$ is nonzero. Its map on
+      global sections has rank zero because this line bundle has no global
+      sections. Its map on first cohomology is the identity of a
+      one-dimensional vector space.
+  SeeAlso
+    (map, CoherentSheaf, CoherentSheaf, Matrix)
+    (cohomology, ZZ, SheafMap)
+
+Node
+  Key
+    "Isomorphisms between coherent sheaves"
+    (isomorphism, CoherentSheaf, CoherentSheaf)
+    (isIsomorphic, CoherentSheaf, CoherentSheaf)
+  Headline
+    find an isomorphism between two coherent sheaves
+  Usage
+    isIsomorphic(F,G)
+    f = isomorphism(F,G)
+  Inputs
+    F:CoherentSheaf
+    G:CoherentSheaf
+  Description
+    Text
+      For sheaves on the same projective scheme, @TT "isIsomorphic(F,G)"@
+      tests for a degree-zero isomorphism. The constructor
+      @TT "isomorphism(F,G)"@ returns one from $G$ to $F$, with the target
+      first as in @TO map@. It raises an error if the search fails.
+    Example
+      S = QQ[x,y]; X = Proj S; F = OO_X^1;
+      G = sheaf(X,truncate(2,S^1));
+      (numgens module F, numgens module G, isIsomorphic(F,G))
+      f = isomorphism(F,G);
+      (source f === G, target f === F, inverse f * f == id_G)
+    Text
+      The presentations are $S$ and $(x,y)^2$, with one and three generators
+      respectively. The quotient $S/(x,y)^2$ vanishes after localizing at
+      either $x$ or $y$, so both modules represent the structure sheaf on
+      $\mathbb P^1$. The last equality verifies that going from $G$ to $F$
+      and back fixes every local section of $G$.
+    Text
+      The method compares graded module presentations on a common
+      truncation. It can also use the default pruned presentations when both
+      have already been computed. These comparisons preserve degrees.
+      The underlying module test can use random
+      candidate maps. In that case a positive answer certifies an
+      isomorphism, while a search can miss one. The @TT "Tries"@ option
+      controls the number of attempts.
+  SeeAlso
+    (isomorphism, Module, Module)
+    (inverse, SheafMap)
+    (isIsomorphism, SheafMap)
+
+Node
+  Key
+    (symbol _, CoherentSheaf, Array)
+    (symbol ^, CoherentSheaf, Array)
+  Headline
+    include or project onto summands of a coherent sheaf
+  Usage
+    E_[i]
+    E^[i]
+  Inputs
+    E:CoherentSheaf -- a direct sum with at least two components
+    :Array -- the indices or labels of the selected summands
+  Outputs
+    :SheafMap
+  Description
+    Text
+      If $E=\bigoplus_i F_i$, then @TT "E_[i]"@ is the inclusion $F_i\to E$
+      and @TT "E^[i]"@ is the projection $E\to F_i$. Indices start at zero.
+      For a labeled direct sum, use the corresponding labels.
+    Example
+      S = QQ[x,y,z]; X = Proj S;
+      J = sheaf(X,ideal(x,y)); P = sheaf(X,comodule ideal(x,y));
+      E = directSum {J,P,P};
+      i = E_[2]; q = E^[2];
+      (q*i == id_P, q*E_[1] == 0)
+      E_[0]*E^[0] + E_[1]*E^[1] + i*q == id_E
+    Text
+      The first summand is the ideal sheaf of $[0:0:1]$. Each of the other
+      two is the structure sheaf of that point. Projection onto the last
+      copy fixes a section included in that copy and kills a section
+      included in the middle copy. The three projections followed by their
+      respective inclusions add up to the identity on $E$.
+    Text
+      Several distinct indices select a direct sum in the indicated order.
+      Repeating an index twice adds the two copies under the map into $E$
+      and gives the diagonal on that summand under the map out of $E$.
+      An empty selection gives the zero sheaf.
+    Example
+      j = E_[2,0]; p = E^[2,0];
+      (p*j == id_(source j), source E_[] == 0)
+    Text
+      Here $j$ includes $P\oplus J$ as the last and first summands of $E$,
+      in that order. Projecting back recovers both components.
+  SeeAlso
+    (symbol ++, CoherentSheaf, CoherentSheaf)
+    (id, CoherentSheaf)
 ///
 
 -- TODO: combine these two
@@ -792,6 +937,9 @@ Node
       i=sheaf(X,id_(S^1),3); p=prune(i*i);
       (p === id_(OO_X^1), prune p === p)
     Text
+      The composite still acts as the identity on the projective plane.
+      A single pruning recovers the identity on the original structure
+      sheaf, and a second pruning returns the very same map.
       The comparison from F to its default pruned presentation P can be
       obtained as @TT "id_P * id_F"@, even when several sheaves prune to P.
       To find a lower cutoff while retaining the original source and target

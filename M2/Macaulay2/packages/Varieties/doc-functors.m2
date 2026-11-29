@@ -239,8 +239,10 @@ Node
     :Matrix -- from the cohomology of the source to the cohomology of the target
   Description
     Text
-      For a degree-zero morphism on a standard graded projective scheme over a field,
-      the matrix uses the bases of @TT "HH^i(source f)"@ and @TT "HH^i(target f)"@.
+      A degree-zero morphism $f:F\to G$ on a standard graded projective scheme
+      over a field induces $H^i(X,F)\to H^i(X,G)$. The matrix uses the default
+      cohomology computations for the two endpoints, including when options
+      are supplied to the map method.
       Changing the source cutoff of a representative gives the same matrix.
       Pruning an endpoint can change its basis. The map induced by its pruning
       comparison identifies the two bases.
@@ -249,7 +251,12 @@ Node
       f=map(F,F,id_(module F),6);
       (rank HH^2 F, HH^2 f == id_(HH^2 F))
     Text
-      In degree zero, the map acts on the global sections of the two sheaves.
+      By Serre duality, the two summands of $H^2(X,F)$ are dual to the
+      linear and quadratic forms on the projective plane. They have dimensions
+      three and six. The identity still fixes all nine classes when its
+      matrix is restricted to source degrees at least six.
+    Text
+      In cohomological degree zero, the map acts on the global sections of the two sheaves.
       In positive cohomological degree it is dual to the contravariant map on
       degree-zero ambient Ext. A truncated source is identified with the named
       source using the map induced by the inclusion of the truncation.
@@ -261,6 +268,12 @@ Node
       R=QQ[x,y]; X=Proj R; O=OO_X^1;
       f=map(O(1),O,map(module O(1),module O,{{x}},Degree=>{0}));
       (rank HH^0 f, rank HH^0(f(1)), rank HH^1(f(-4)))
+    Text
+      On global sections multiplication by $x$ sends constants to multiples
+      of $x$ and linear forms to the span of $x^2,xy$. This explains the
+      first two ranks. On $H^1$ the last map is dual to multiplication by $x$
+      from linear to quadratic forms. It is surjective of rank two.
+      A zero sheaf map induces zero on cohomology for any matrix degree.
   SeeAlso
     (cohomology, ZZ, CoherentSheaf)
     (prune, SheafMap)
@@ -342,6 +355,9 @@ Node
       G = sheaf module I
       Hom(OO_P3, G(3))
       HH^0(G(3))
+    Text
+      A morphism from the structure sheaf is determined by the image of $1$.
+      Both vector spaces therefore describe cubic forms vanishing on the curve.
     Example
       R=QQ[a..d]; X=Proj R;
       F=sheaf(X,module ideal(a,b^3*c,b^4)); G=OO_X^1/F;
@@ -351,6 +367,10 @@ Node
       h=map(G,F,f,Degree=>4);
       (homomorphism' h == v, homomorphism(homomorphism' h) == f)
     Text
+      The Hom space has dimension 15. The chosen map has coefficient one
+      in position 3 and two in position 12, with indices starting at zero.
+      Representing it from degree 4 onward gives the same column in this basis.
+    Text
       A representative may need a proper source truncation even after the
       endpoints have been pruned. On the point at $[0:1]$, a nonzero map from
       the third twist of the structure sheaf to the point sheaf has this property.
@@ -358,6 +378,10 @@ Node
       R=QQ[x,y]; X=Proj R; P=sheaf(X,R^1/ideal x); L=(OO_X^1)(3);
       V=Hom(L,P); h=homomorphism V_{0};
       (rank V, source h === L, target h === P, homomorphism' h == V_{0})
+    Text
+      A map to the point sheaf is determined by a linear functional on
+      the fiber of $L$ at that point. This fiber is a line, so its dual
+      has one basis vector. The two conversions recover that vector.
   SeeAlso
     homomorphism
     (homomorphism', SheafMap)
@@ -395,6 +419,8 @@ Node
       f=map(O(1),O,map(module O(1),module O,{{x}},Degree=>{0}));
       homomorphism(homomorphism' f) == f
     Text
+      The column records the section $x$ of $\mathcal O(1)$ in the chosen
+      global Hom basis. Evaluating the column gives multiplication by $x$ again.
       The cutoff @TT "f.degree"@ and the graded degree of @TT "matrix f"@
       are independent. A zero sheaf map gives the zero column. The Hom
       options apply to the module computations. A supplied degree limit
@@ -460,17 +486,18 @@ Node
   Usage
     sheafHom(f, g)
   Inputs
-    f:SheafMap
-      from $A'$ to $A$
-    g:SheafMap
-      from $B$ to $B'$
+    f:{SheafMap,CoherentSheaf,SheafOfRings}
+      from $A'$ to $A$, or a sheaf in the first argument
+    g:{SheafMap,CoherentSheaf,SheafOfRings}
+      from $B$ to $B'$, or a sheaf in the second argument
   Outputs
     :SheafMap
       from $\mathcal{H}om(A,B)$ to $\mathcal{H}om(A',B')$
   Description
     Text
       On local sections the map sends $u$ to $g \circ u \circ f$.
-      A sheaf in either argument stands for its identity map.
+      When one argument is a sheaf it stands for its identity map. A
+      sheaf of rings stands for the identity of its rank-one free module.
       Each map can be given on a different truncation of its source module.
       For homogeneous matrix representatives the degree of the result is the sum of their degrees.
     Example
@@ -478,6 +505,31 @@ Node
       P = sheaf(X, comodule ideal(x,y));
       H = sheafHom(P,P);
       sheafHom(id_P,id_P) == id_H
+    Text
+      At $p=[0:0:1]$ the stalk of $P$ is the residue field. Every
+      endomorphism of this stalk is scalar multiplication, so
+      $\mathcal{H}om(P,P)$ is again the point sheaf. The two identity
+      maps fix every scalar.
+    Text
+      Now take the rank-two trivial bundle on the projective line. Let $u$
+      project onto its first summand. We represent the two changes of basis
+      $f$ and $g$ on different source truncations. The column returned by
+      @TT "homomorphism' u"@ for the module matrix $u$ gives its section
+      of the internal Hom after sheafification.
+    Example
+      S = QQ[x,y]; X = Proj S; A = OO_X^2; M = module A;
+      m = map(M,M,{{1,1},{0,1}}); n = map(M,M,{{1,0},{2,1}});
+      i = d -> inducedMap(M,truncate(d,M,MinimalGenerators=>false));
+      f = map(A,A,m*i(1),1); g = map(A,A,n*i(2),2);
+      u = map(M,M,{{1,0},{0,0}}); v = map(M,M,{{1,1},{2,2}});
+      section = a -> sheaf(X,homomorphism' a);
+      (g*sheaf(X,u)*f == sheaf(X,v), sheafHom(f,g)*section u == section v)
+      sheafHom(prune f,prune g)*section u == section v
+    Text
+      The composite sends $(a,b)$ first to $(a+b,b)$, then to $(a+b,0)$,
+      and finally to $(a+b,2(a+b))$. Thus its matrix is $v$. The two Hom
+      computations give the section represented by this same matrix before
+      and after pruning.
     Text
       @TO [sheafHom, DegreeLimit]@ limits the generators computed for the two
       endpoint Hom modules. The target must contain the image after sheafification.
@@ -630,7 +682,12 @@ Node
       restricts the first module far enough to use that representative.
       It expresses the answer in the bases of the two named global Ext groups.
     Text
-      If @TT "F"@ or @TT "G"@ is a @syn SheafOfRings@, it is regarded as a free $\mathcal{O}_X$-module of rank $1$.
+      The inputs must be defined on the same projective scheme over a field
+      with standard graded coordinate ring. To use a nonzero map whose
+      matrix has a shift, absorb the shift in its target to obtain a
+      degree-zero map. A zero sheaf map may have any matrix degree.
+      A @syn SheafOfRings@ in the first argument stands for the rank-one
+      $\mathcal{O}_X$-module.
       In particular, if $\mathcal{F} = \mathcal{O}_X$ then the map being computed is just the induced map
       on cohomology
       $$H^i (g) : H^i (\mathcal{G}) \to H^i (\mathcal{G}').$$
@@ -639,7 +696,14 @@ Node
       S = QQ[x,y]; X = Proj S; O = OO_X^1; L = O(-2);
       D = truncate(3,module L,MinimalGenerators=>false);
       g = map(L,L,inducedMap(module L,D),3);
-      Ext^1(O,g) == id_(Ext^1(O,L))
+      E = Ext^1(O,L);
+      (rank E, Ext^1(O,g) == id_E)
+    Text
+      On the projective line
+      $\operatorname{Ext}^1_X(\mathcal O,\mathcal O(-2))=H^1(X,\mathcal O(-2))$
+      is one-dimensional. The inclusion of
+      the truncated module represents the identity of $\mathcal O(-2)$.
+      Pushing an extension out along this identity preserves its class.
     Text
       The algorithm used may be found in:
     Code
@@ -679,17 +743,27 @@ Node
       Pullback reverses the order of composition, and pushforward preserves it.
       In degree zero the action sends $u$ to $g\circ u\circ f$.
     Text
-      The input maps may be supplied at different cutoffs. For maps of
-      total internal degree zero, the intermediate graded Ext class can
-      have nonzero internal degree. The method composes the graded actions
-      before taking the degree-zero part. Negative cohomological degrees
-      give zero groups.
+      The maps must be on the same projective scheme over a field with
+      standard graded coordinate ring. The two source cutoffs can differ.
+      In positive cohomological degree the matrix degrees of two nonzero
+      maps must sum to zero. Thus a pullback and a pushforward of opposite
+      degrees can be composed before taking the degree-zero part. A zero
+      factor gives the zero action even when its matrix has a shift.
+      In cohomological degree zero the same degree test applies to the
+      induced map on the internal Hom if that map is nonzero. Negative
+      cohomological degrees give zero groups. Options passed to @TO Ext@
+      are used to form the two endpoint groups.
     Example
       S = QQ[x,y]; X = Proj S; A = OO_X^2; M = module A;
       f = sheaf(X, map(M,M,{{1,1},{0,1}}));
       g = sheaf(X, map(M,M,{{1,0},{2,1}}));
       E = Ext^0(A,A); h = Ext^0(f,g);
       h_{0} == homomorphism'(g * homomorphism(E_{0}) * f)
+    Text
+      Here $E$ is the four-dimensional space of constant endomorphisms
+      of the rank-two trivial bundle. The first column of $h$ gives the
+      coordinates of the first basis endomorphism after precomposition
+      by $f$ and postcomposition by $g$.
     Text
       On a singular scheme higher Ext can persist above the dimension of the
       scheme. On this double point the residue sheaf has a periodic resolution.
@@ -698,6 +772,21 @@ Node
       K = sheaf(X,comodule ideal R_0);
       rank Ext^5(K,K)
       Ext^5(2*id_K,3*id_K) == 6*id_(Ext^5(K,K))
+    Text
+      On the chart $t\ne0$ the local ring is $\mathbb Q[u]/(u^2)$,
+      with $u=x/t$. The residue field has a resolution with one free
+      generator in every degree and each differential multiplication by
+      $u$. Applying Hom into the residue field kills the differentials,
+      so the fifth Ext group has dimension one. Pulling back by two and
+      pushing forward by three multiplies its generator by six.
+    Example
+      a = R_1*id_K; b = inverse a;
+      (degree a, degree b, Ext^5(a,b) == id_(Ext^5(K,K)))
+    Text
+      Multiplication by $t$ is invertible on the support of $K$. Its
+      degree is one and the inverse has degree minus one. Pulling back
+      by $t$ and pushing forward by its inverse cancel on the extension
+      class, so the induced degree-zero endomorphism is the identity.
   SeeAlso
     (Ext, ZZ, CoherentSheaf, SheafMap)
     (Hom, CoherentSheaf, CoherentSheaf)
