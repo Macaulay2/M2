@@ -37,7 +37,7 @@ Description
   \qquad \epsilon_r=r+\sum_{j=1}^r(r-j)|x_j|.$$
   Evaluate a tree $T$ from its leaves to its root. At each leaf apply
   $sis^{-1}$, at each vertex with $r$ inputs apply $b_r^C$ in planar
-  order, on each edge between two vertices apply $shs^{-1}$, and at
+  order, on each edge between two vertices apply $s h s^{-1}$, and at
   the root apply $sps^{-1}$ after the last vertex. If $W_T$ denotes
   this composite, then
   $$b_n^V=\sum_{T\in\mathcal T_n} W_T \qquad(n\ge 2).$$

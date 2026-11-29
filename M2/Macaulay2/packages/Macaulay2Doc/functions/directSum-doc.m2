@@ -113,6 +113,10 @@ document {
      Subnodes => {
 	 TO isDirectSum,
 	 TO components,
+	 TO directSumWithLabels,
+	 TO summandLabels,
+	 TO relabelSummands,
+	 TO tensorWithLabels,
      }}
 
 document {
