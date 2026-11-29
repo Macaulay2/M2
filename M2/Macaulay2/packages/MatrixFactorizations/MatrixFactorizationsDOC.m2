@@ -5,12 +5,12 @@ doc ///
         A package for creating and computing objects in the category of ZZ/d-graded factorizations, such as matrix factorizations
     Description
         Text
-            A ZZ/d-graded factorization F  of a ring element f is a ZZ/d-graded complex of free R-modules equipped with a degree -1 (mod d) endomorphism $\text{d}^F$ such that $(\text{d}^F)^d = f * id_F$. 
+            A ZZ/d-graded factorization of $f \in R$ consists of a ZZ/d-graded $R$-module $F$ and a degree $-1$ endomorphism $d^F$ satisfying $(d^F)^d=f\,\mathrm{id}_F$. A matrix factorization has finite free components.
 	    In practice, a @TO ZZdFactorization@ may be visualized as a sequence of R-module maps:
 	    
 	    $$F_0 \leftarrow F_1 \leftarrow \cdots \leftarrow F_{d-1}$$
 	    
-	    with the caveat that $d^F_0 : F_0 \to F_{d-1}$, since one should count degree modulo d. Any 2-periodic complex may be reinterpretted as a ZZ/2-graded factorization of 0, and 
+	    with the caveat that $d^F_0 : F_0 \to F_{d-1}$, since one should count degree modulo d. Any 2-periodic complex may be reinterpreted as a ZZ/2-graded factorization of 0, and
 	    likewise a matrix factorization of a ring element f is equivalently a ZZ/2-graded factorization of f. Because of their similarity with complexes, much of the functionality
 	    and syntax for this package closely resembles the @TO Complexes@ package, with some key differences.
 
@@ -33,12 +33,12 @@ doc ///
 	    (diffs')^3
 	Text
 	    As seen in the above, many constructions of factorizations with periods $>2$ require the user
-	    to adjoin or specify a primitive root of unity. For an in-depth discussion on all the methods implemented
+	    to adjoin or specify a root of the $d$th cyclotomic polynomial. For an in-depth discussion on all the methods implemented
 	    for accomplishing this, see @TO adjoinRoot@.
 
-	    Finally, every factorization (assuming it is well-defined) has an associated @TO potential@, which is
-	    the polynomial $f$ such that all $d$-fold compositions of the differentials are equal to $f$ times the identity.
-	    This potential can be accessed as follows:
+	    Use @TO isdFactorization@ to check that every cyclic product of $d$ consecutive
+            differentials is multiplication by the same scalar. When the check succeeds,
+            @TO potential@ returns such a scalar.
 	Example
 	    potential K
 	    isdFactorization K
@@ -67,53 +67,27 @@ doc ///
     f:ZZdFactorizationMap
   Outputs
     :Boolean
-      that is true when $f$ commutes with the differentials and has degree $0$
+      true for a well-defined map of degree zero that commutes with the differentials
   Description
     Text
-      For a factorization map $f : C \to D$ of degree $d$, this method
-      checks whether $d = 0$ and, for all $i$, we have
-      $dd^D_{i+d} * f_i = (-1)^d * (f_{i-1} * dd^C_i)$.
+      The method checks the structure of $f : C \to D$ using
+      @TO (isWellDefined, ZZdFactorizationMap)@. It also checks that the
+      homological degree is zero and that $d^D_i f_i = f_{i-1} d^C_i$ at every residue.
+    Example
+      R = QQ[x,y];
+      C = ZZdfactorization{x,y};
+      assert isFactorizationMorphism id_C
+      m = id_(R^1);
+      g = map(C,C,{m,-m});
+      assert(degree g == 0 and not isFactorizationMorphism g)
     Text
-      We first construct a random factorization morphism.
+      A commuting map of nonzero homological degree belongs to the corresponding graded Hom component.
     Example
-      S = ZZ/101[a,b,c];
-      C = freeResolution coker vars S
-      D = C ** C
-      f1 = randomComplexMap(D, C, Boundary => true, InternalDegree => 1)
-      isComplexMorphism f1
-      assert(degree f1 == 0)
-      assert isNullHomotopic f1
-      assert(source f1 == C and target f1 == D)
-    Text
-      We next generate a complex morphism that (likely) 
-      induces a nontrivial map on homology.
-    Example
-      f2 = randomComplexMap(D, C, Cycle => true)
-      isComplexMorphism f2
-      assert(degree f2 == 0)
-      assert isComplexMorphism f2
-    Text
-      When the degree is non-zero, the map is not a complex morphism.
-      If the @TO "debugLevel"@ is greater than zero, then
-      information about the failure is displayed.
-    Example
-      f3 = randomComplexMap(D, C, Cycle => true, Degree=>1, InternalDegree => 1)
-      assert(degree f3 == 1)
-      isComplexMorphism f3
-      debugLevel = 1
-      isComplexMorphism f3
-      assert isCommutative f3
-    Example
-      f4 = randomComplexMap(D, C)
-      assert(degree f4 == 0)
-      debugLevel = 0
-      isComplexMorphism f4
-      debugLevel = 1
-      isComplexMorphism f4
+      h = map(C[1],C,{m,m},Degree=>1);
+      assert(isCommutative h and not isFactorizationMorphism h)
   SeeAlso
-    (isCommutative, ComplexMap)
-    randomComplexMap
-    freeResolution
+    (isCommutative, ZZdFactorizationMap)
+    randomFactorizationMap
 ///
 
 
@@ -222,57 +196,21 @@ doc ///
     Key
         "Preprogrammed examples and operations"
     Headline
-        Information about the basic constructors
+        Named factorizations, covers and suspension
     Description
-    	Text
-    	    @SUBSECTION "Basic constructors"@
-	Text
-    	    @UL {
-                TO (ZZdfactorization, HashTable),
-                TO (ZZdfactorization, List), 
-                TO (isWellDefined, ZZdFactorization),
-		TO (isdFactorization, ZZdFactorization)
-            }@
-    	Text
-    	    @SUBSECTION "Important constructors for creating ZZ/d-graded factorizations"@
-	Text
-    	    @UL {
-                TO (koszulMF, List, RingElement),
-		TO (linearMF, RingElement),
-		TO (randomLinearMF, ZZ, Ring),
-		TO (tailMF, Module),
-		TO (randomTailMF, RingElement),
-		TO (gradedModule, ZZdFactorization),
-                TO (homology, ZZdFactorization)
-            }@
-    	Text
-    	    @SUBSECTION "More advanced constructors"@
-	Text
-    	    @UL {
-                TO (symbol++, ZZdFactorization, ZZdFactorization),
-                TO (symbol**, ZZdFactorization, ZZdFactorization),
-                TO (Hom, ZZdFactorization, ZZdFactorization),
-                TO (dual, ZZdFactorization),
-                TO (symbol SPACE, RingMap, ZZdFactorization),
-                TO (symbol **, RingMap, ZZdFactorization),
-                TO (minimalPresentation, ZZdFactorization)
-            }@
-    	Text
-    	    @SUBSECTION "Extracting ZZ/d-graded factorization from ZZ/d-graded factorization maps"@
         Text
-    	    @UL {
-                TO (source, ZZdFactorizationMap),
-                TO (target, ZZdFactorizationMap),
-                TO (kernel, ZZdFactorizationMap),
-                TO (cokernel, ZZdFactorizationMap),
-                TO (image, ZZdFactorizationMap),
-                TO (coimage, ZZdFactorizationMap),
-                TO (cone, ZZdFactorizationMap),
-            }@
+            @SUBSECTION "Examples"@
+        Text
+            @UL {TO mooreMF, TO rk1MCM2gen, TO adjointFactorization,
+                TO monomialMF, TO koszulMF, TO linearMF}@
+        Text
+            @SUBSECTION "Covers and operations"@
+        Text
+            @UL {TO projectiveCover, TO injectiveCover, TO suspension, TO collapseMF,
+                TO fullCollapse, TO toBranchedCover, TO branchedToMF, TO higherHomotopyFactorization}@
     SeeAlso
-        "Making maps between factorizations"
+        "Making ZZdFactorizations"
         "Basic invariants and properties"
-	"Preprogrammed examples and operations"  
 ///
 
 doc ///
@@ -367,7 +305,7 @@ doc ///
 	    
 	    $$F_0 \leftarrow F_1 \leftarrow \cdots \leftarrow F_{d-1}$$
 	    
-	    with the caveat that $d^F_0 : F_0 \to F_{d-1}$, since one should count degree modulo d. Any 2-periodic complex may be reinterpretted as a ZZ/2-graded factorization of 0, and 
+	    with the caveat that $d^F_0 : F_0 \to F_{d-1}$, since one should count degree modulo d. Any 2-periodic complex may be reinterpreted as a ZZ/2-graded factorization of 0, and
 	    likewise a matrix factorization of a ring element f is equivalently a ZZ/2-graded factorization of f. Because of their similarity with complexes, much of the functionality
 	    and syntax for this package closely resembles the "Complexes" package, with some key differences that we will highlight below.
 	Example
@@ -377,15 +315,14 @@ doc ///
 	    F2 = ZZdfactorization {x_1,x_2,x_3}
 	    F2.dd
 	Text
-	    Notice that in the above, both the modules and the differentials are displayed modulo the period of the complex. Moreover, if the user tries to access the data of the modules
-	    or differentials, this input is also taken modulo the period:
+            Both module and differential indices are read modulo the period.
 	Example
 	    F1_0
 	    F1_2
 	    F1.dd_123
 	Text
-	    The package is implemented to not actually check for well-definedness of the factorization (that is, it does not check if all of the differentials actually compose to a scalar
-	    multiple of the identity). The user can check this by using the isWellDefined and isdFactorization commands: 
+            The constructors accept cyclic module maps. Use @TO (isWellDefined,ZZdFactorization)@
+            to check their structure and @TO isdFactorization@ to test the scalar equation.
 	Example
 	    isdFactorization F2
 	Text
@@ -444,9 +381,8 @@ doc ///
             the integer d for which C is a ZZ/d-graded factorization
     Description
         Text
-            In this package, each factorization has a period d. This function is mainly used in programming, to loop over all
-            non-zero modules or maps in the factorization.  This should not be confused
-            with the support of a factorization (that is, all spots with a nonzero module).
+            The period is the number of residue classes used for the homological indices.
+            @TO (support, ZZdFactorization)@ lists the residues with a nonzero component.
         Example
             S = ZZ/101[a..c];
 	    F = ZZdfactorization(S^0, 2)
@@ -457,15 +393,14 @@ doc ///
             D = C ++ C[5]
             period D
         Text
-            Unlike the "concentration" command for complexes, indices outside the period are
-	    taken modulo the period, and all of the standard operations on factorizations
-	    leave the period unchanged. If you want to change the period of a factorization,
-	    try using TO (unfold, ZZdFactorization, List) instead.
+            Homological indices are read modulo the period. To extract a finite interval, use
+            @TO (unfold, ZZdFactorization, List)@. To regroup the terms of a complex
+            by a specified period, use @TO Fold@.
         Example
             C_-1
             D_4
         Text
-            The function {\tt period} does no computation. Use prune to obtain the pruned outputs.
+            The period is stored at construction. Pruning the component modules preserves it.
         Example
             f1 = a*id_C  
             E = coker f1
@@ -498,8 +433,7 @@ doc ///
         ZZdfactorization H
     Inputs
         H:HashTable
-            each key is an integer indexing a differential, and the 
-            value at that key is the map
+            one integer key for each residue modulo the period. Its value is the differential from that residue
         Base => ZZ
             ignored when the input is a hash table
     Outputs
@@ -525,12 +459,11 @@ doc ///
 	    isdFactorization C
 	    C.dd^2
         Text
-            This is the primary constructor used by all of the more
-            user friendly methods for constructing a ZZ/d-graded factorization.
+            Use a hash table when the differentials are already labelled by source index.
+            @TO (ZZdfactorization,List)@ accepts consecutive differentials in a list.
     Caveat
-        This constructor minimizes computation
-        and does very little error checking. To verify that a complex
-        is well constructed, use @TO (isWellDefined, ZZdFactorization)@.
+        Use @TO (isWellDefined, ZZdFactorization)@ to check the modules and
+        differentials, and @TO isdFactorization@ to test the scalar equation.
     SeeAlso
         "Making ZZdFactorizations"
         (isWellDefined, ZZdFactorization)
@@ -543,16 +476,16 @@ doc ///
     Key
         ZZdfactorization
         (ZZdfactorization, List)
+        [ZZdfactorization, Base]
     Headline
         make a ZZ/d-graded factorization
     Usage
         ZZdfactorization L
     Inputs
         L:List
-            of maps
+            a nonempty list of matrices, ring elements, or modules over one ring
         Base => ZZ
-            the index of the target of the first map 
-            in the differential.
+            the index of the target of the first differential, or the index of the first module
     Outputs
         :ZZdFactorization
     Description
@@ -571,8 +504,11 @@ doc ///
             of consecutive maps which form the differentials.
             If the list consists entirely of ring elements, the constructor will recognize
 	    that the user intends to use scalar multiplication as the maps in the factorization.
+            A list of modules gives those terms in order with zero differential.
         Example
             S = ZZ/101[a..d]
+            T = ZZdfactorization({S^2,S^3,S^1}, Base => -1);
+            assert(T_2 == S^2 and T_0 == S^3 and T_1 == S^1 and T.dd == 0)
             C1 = ZZdfactorization {a,b}
 	    C2 = ZZdfactorization {a,b,c}
 	    C3 = ZZdfactorization {a,b,c,d}
@@ -588,7 +524,7 @@ doc ///
         Example
             D1 = ZZdfactorization({a,b}, Base => 1)
             isWellDefined D1
-	    isdFactorization D1
+            isdFactorization D1
         Text
             Notice that this changes the homological degrees of the
             maps, but is not the same as the shift of the factorization
@@ -608,9 +544,8 @@ doc ///
             dd^C1_2
             period C1
     Caveat
-        This constructor minimizes computation
-        and does very little error checking. To verify that a factorization
-        is well constructed, use @TO (isWellDefined, ZZdFactorization)@.
+        Use @TO (isWellDefined, ZZdFactorization)@ for the structure of the
+        factorization and @TO isdFactorization@ for its potential.
     SeeAlso
         "Making ZZdFactorizations"
         (isWellDefined, ZZdFactorization)
@@ -662,9 +597,8 @@ doc ///
 	    C3' = ZZdfactorization(C3, Base => 3)
 	    C3'.dd
     Caveat
-        This constructor minimizes computation
-        and does very little error checking. To verify that a factorization
-        is well constructed, use @TO (isWellDefined, ZZdFactorization)@.
+        Use @TO (isWellDefined, ZZdFactorization)@ for the structure of the
+        factorization and @TO isdFactorization@ for its potential.
     SeeAlso
         "Making ZZdFactorizations"
         (isWellDefined, ZZdFactorization)
@@ -718,9 +652,8 @@ doc ///
             To start a factorization at a base different from zero, use the
             optional argument {\tt Base}.
     Caveat
-        This constructor minimizes computation
-        and does very little error checking. To verify that a factorization
-        is well constructed, use @TO (isWellDefined, ZZdFactorization)@.
+        Use @TO (isWellDefined, ZZdFactorization)@ for the structure of the
+        factorization and @TO isdFactorization@ for its potential.
     SeeAlso
         "Making ZZdFactorizations"
         (isWellDefined, ZZdFactorization)
@@ -743,16 +676,13 @@ doc ///
             The input d-fold matrix factorization
     Outputs
         :Sequence
-            A sequence specifying whether the differentials of the factorization compose to a scalar multiple of the identity,
-            where the second term of the sequence is the scalar multiple if it exists, otherwise it outputs no potential.
+            the pair @TT "(true,f)"@ for a scalar $f$ satisfying the equation, or
+            @TT "(false, \"no potential\")"@ if no such scalar exists
     Description
         Text
-            This method checks if the differentials of a factorization compose to a scalar multiple of the identity.
-            It returns a sequence where the first element is a boolean value indicating whether the factorization is well-defined,
-            and the second element is the scalar multiple if it exists, otherwise it outputs no potential.
-
-	    This check is distinct from isWellDefined for factorizations, since it does not do any other checks
-	    for well-definedness except for checking the differentials compose to a scalar multiple of the identity.
+            For period $d$, the method tests $(dd^X)^d = f\,\mathrm{id}_X$ on every component.
+            On presented modules several scalars can have the same action. The returned
+            scalar is one representative. See @TO potential@.
         Example
             Q = ZZ/101[x_1..x_3];
 	    X = ZZdfactorization {x_1, x_2 , x_3}
@@ -768,8 +698,7 @@ doc ///
 	    L.dd
 	    L.dd^3
     Caveat
-        This command is distinct from isWellDefined, since it only checks if the differentials compose
-	to be a scalar multiple of the identity.
+        Use @TO (isWellDefined,ZZdFactorization)@ to check that the differentials define module maps.
     SeeAlso
         (isWellDefined, ZZdFactorization)
 	(tailMF, Module)
@@ -854,7 +783,7 @@ doc ///
       E == 0
       dd^E == 0
     Text
-      A complex is equal to zero if all the objects and maps are zero.
+      A factorization equals zero if all its component modules are zero.
       This could require computation to determine if something that
       is superficially not zero is in fact zero.
     Example
@@ -862,7 +791,7 @@ doc ///
       D = coker f
       D == 0
     Text
-      Testing for equality is not the same testing for isomorphism.
+      An isomorphism can relate unequal presentations.
       In particular, different presentations of a factorization need not be equal.
     Example
       use ambient S
@@ -882,7 +811,7 @@ doc ///
         get the maps between the terms in a ZZ/d-graded factorization
     Usage
         dd^C
-        dd_C
+        C.dd
     Inputs
         C:ZZdFactorization
     Outputs
@@ -890,7 +819,7 @@ doc ///
             a map of degree -1
     Description
         Text
-            A Z/d-graded factorization is a sequence of modules connected
+            A ZZ/d-graded factorization is a sequence of modules connected
             by homomorphisms, called differentials, such that any d-fold
             composition of the maps is a scalar multiple of the identity.
         Text
@@ -905,9 +834,9 @@ doc ///
             assert(target dd^C === C)
             assert(degree dd^C === -1)
         Text
-            The composition of the differential with itself should be a scalar multiple of the identity.
+            For this period-two factorization, the square of the differential is multiplication by the defining equation of the hypersurface.
         Example
-            (dd^C)^2 == (R.relations)_(0,0)
+            assert((dd^C)^2 == (R.relations)_(0,0)*id_C)
         Text
             The individual maps between terms are indexed by their
             source.
@@ -945,15 +874,12 @@ doc ///
    Description
     Text
       The shifted factorization $D$ is defined by $D_j = C_{i+j}$ for all $j$
-      and the $j$th differential is rescaled by $t^i$, where $t$ is some primitive root of unity.
-      Note that a factorization of period > 2 must have a root of unity adjoined in order to
-      define the shift.
+      and the $j$th differential is rescaled by $t^i$, where $t=-1$ in period two. A nontrivial shift in higher
+      period uses the distinguished root of unity in the coefficient ring.
        
-      The shifted complex map $g$ is defined by $g_j = f_{i+j}$ for all $j$.
+      The shifted factorization map $g$ is defined by $g_j = f_{i+j}$ for all $j$.
     
-      The shift defines a natural automorphism on the category of ZZ/d-graded factorizations. 
-      For factorizations with period greater than $2$, the shift is not necessarily the same as the
-      suspension functor; see TO (suspension, ZZdFactorization) to see how these functors differ.
+      In higher periods the cyclic shift and the @TO (suspension, ZZdFactorization)@ functor can differ.
     Example
       R = QQ[a..d]/(c^2-b*d+a^2);
       m = ideal vars R
@@ -980,8 +906,8 @@ doc ///
       The shift operator is functorial, as illustrated below.
     Example
       i = id_E[1]
-      not(id_E == i)
-      i^2 == id_E
+      assert(i == id_(E[1]))
+      assert(i[1] == id_E)
       dd^E[1]
       isdFactorization(E[1])
    SeeAlso
@@ -1035,31 +961,23 @@ doc ///
      H:ZZdFactorization
    Description
     Text
-      The homology of a 2-fold factorization $H$ is defined by {\tt ker dd^C}/{\tt image dd^C}.
-      The differential of the homology complex is the zero map. If the differentials
-      of the factorization do not compose to 0, then the homology is not defined. Similarly,
-      in order to make sense of the homology of a d-fold factorization for d > 3, one should
-      use the fullCollapse command.
+      For a two-periodic complex $C$, the component in degree $i$ is
+      $\ker(d_i)/\operatorname{im}(d_{i+1})$, and its differential is zero.
+      In period $p>2$ use @TO (homology,ZZ,ZZ,ZZdFactorization)@ to choose an amplitude.
       
-      An easy way to construct complexes from factorizations is to use the End command, which computes
-      the endomorphisms of the factorization. In general, if $F$ is a factorization of some polynomial
-      $f$ and $G$ is a factorization of some polynomial $g$, then $\operatorname{Hom} (F,G)$ is a factorization
-      of $f-g$.
+      For a matrix factorization $F$ over $Q$, the potential of $E=\operatorname{Hom}(F,F)$ is zero.
+      Its homology computes the stable self-Ext of the module presented by a differential
+      over the hypersurface ring. For $F=(x,y)$ the module $M=\operatorname{coker}(d^F_0)$
+      over $Q/(xy)$ has vanishing odd self-Ext and a length-one even stable self-Ext.
     Example
-      Q = ZZ/11[x,y];
-      F = randomLinearMF(2,Q)
-      E = Hom(F,F)
-      isZZdComplex E
-    Text
-      Thus $E$ is a $2$-periodic complex. This means that the homology is well-defined:
-    Example
-      prune HH E
+      Q = QQ[x,y];
+      F = ZZdfactorization{x,y};
+      E = Hom(F,F);
+      assert isZZdComplex E
       R = Q/(potential F);
-      netList for i to 3 list prune Ext^i (coker vars R, coker vars R)
-    Text
-      In the above case, the homology of the endomorphism factorization is computing the stable Ext
-      of the residue field over the hypersurface $R/(f)$, ie, the Ext module obtained by taking sufficiently
-      high Ext values.
+      M = coker(F.dd_0**R);
+      assert(HH_1 E == 0 and Ext^1(M,M) == 0)
+      assert(length HH_0 E == 1 and length Ext^2(M,M) == 1)
    SeeAlso
      (dual, ZZdFactorization)
      (prune, ZZdFactorization)
@@ -1071,51 +989,36 @@ doc ///
      (homology,ZZ,ZZdFactorization)
      (homology, ZZ, ZZ, ZZdFactorization)
    Headline
-     homology or cohomology module of a ZZ/d-graded factorization
+     homology of a periodic complex at a specified degree or amplitude
    Usage
      HH_i C
+     homology(i,j,C)
    Inputs
      i:ZZ
+       homological degree
      C:ZZdFactorization
+       a periodic complex satisfying @TT "isZZdComplex C"@
    Outputs
      :Module
-       the $i$-th homology or cohomology of the ZZ/d-graded factorization
+       for @TT "HH_i C"@ in period two and @TT "homology(i,j,C)"@ in higher periods
+       (the single-index higher-period form returns @ofClass ZZdFactorization@)
    Description
     Text
-      The homology of a 2-fold factorization $H$ is defined by {\tt ker dd^C}/{\tt image dd^C}.
-      The differential of the homology complex is the zero map. If the differentials
-      of the factorization do not compose to 0, then the homology is not defined. Similarly,
-      in order to make sense of the homology of a d-fold factorization for d > 2, one should specify both
-      the spot to take homology in, and also how many compositions of the differentials to use (since there
-      are multiple ways to compose the differentials for a longer factorization)
-      For period $p>2$, @TT "homology(i,j,C)"@ means
-      $\ker(d_{i-j+1}\cdots d_i)/\operatorname{im}(d_{i+1}\cdots d_{i+p-j})$,
-      with $1\leq j<p$. The single-index notation @TT "HH_j C"@ in this
-      higher-period case returns the factorization with zero differential
-      whose components are these homology modules for every spot $i$.
+      For period two, @TT "HH_i C"@ is $\ker(d_i)/\operatorname{im}(d_{i+1})$.
+      For period $p>2$ and amplitude $1\le j <p$, @TT "homology(i,j,C)"@ computes
+      $\ker(d_{i-j+1}\cdots d_i)/\operatorname{im}(d_{i+1}\cdots d_{i+p-j})$.
+      In this case @TT "HH_j C"@ collects the amplitude-$j$ modules at every residue
+      into a period-$p$ factorization with zero differential.
       
-      An easy way to construct complexes from factorizations is to compute
-      the endomorphisms of the factorization. In general, if $F$ is a factorization of some polynomial
-      $f$ and $G$ is a factorization of some polynomial $g$, then $\operatorname{Hom} (F,G)$ is a factorization
-      of $f-g$.
+      This example uses the period-two factorization $(x,y)$. Its endomorphism
+      factorization has zero potential, and homology repeats in each residue.
     Example
-      Q = ZZ/11[x,y];
-      F = randomLinearMF(2,Q)
-      E = Hom(F,F)
-      isZZdComplex E
-    Text
-      Thus $E$ is a $2$-periodic complex. This means that the homology is well-defined, and moreover
-      the indices of homology are also taken modulo 2:
-    Example
-      prune HH_0 E
-      prune HH_1 E
-      prune HH_4 E
-      R = Q/(potential F);
-      netList for i to 3 list prune Ext^i (coker vars R, coker vars R)
-    Text
-      In the above case, the homology of the endomorphism factorization is computing the stable Ext
-      of the residue field over the hypersurface $R/(f)$, ie, the Ext module obtained by taking sufficiently
-      high Ext values.
+      Q = QQ[x,y];
+      F = ZZdfactorization{x,y};
+      E = Hom(F,F);
+      assert(HH_0 E == HH_4 E and HH_1 E == 0)
+      A = ZZdfactorization({Q^1,Q^2,Q^3});
+      assert(homology(2,1,A) == Q^3 and (HH_1 A)_2 == Q^3)
    SeeAlso
      prune
      (dual, Complex)
@@ -1182,7 +1085,7 @@ doc ///
       isShortExactSequence(C4^[second], C4_[first])
     Text
       Given a factorization which is a direct sum, we obtain the component
-      complexes and their names (indices) as follows (even if the resulting factorization
+      factorizations and their names (indices) as follows (even if the resulting factorization
 	  is not well-defined, we can still obtain the components).
     Example
       components C12
@@ -1287,7 +1190,7 @@ doc ///
       E = (peanut => C1) ++ (butter => C2)
       components E
     Text
-      The names of the component complexes are called indices, 
+      The names of the component factorizations are called indices,
       and are used to access the relevant inclusion and projection maps.
     Example
       indices D
@@ -1313,15 +1216,17 @@ doc ///
      (symbol**, ZZdFactorization, Module)
      (symbol**, Module, ZZdFactorization)
      (tensor, ZZdFactorization, ZZdFactorization)
+     [(tensor, ZZdFactorization, ZZdFactorization), RootOfUnity]
    Headline
      tensor product of ZZ/d-graded factorizations
    Usage
      D = C1 ** C2
+     D = tensor(C1, C2, RootOfUnity => symbol w)
    Inputs
      C1:ZZdFactorization
-       or @ofClass Module@ or @ofClass ZZdFactorization@
+       or @ofClass Module@ or @ofClass Complex@
      C2:ZZdFactorization
-       or @ofClass Module@ or @ofClass ZZdFactorization@
+       or @ofClass Module@ or @ofClass Complex@
    Outputs
      D:ZZdFactorization
        tensor product of {\tt C1} and {\tt C2}
@@ -1330,12 +1235,11 @@ doc ///
       The tensor product is a ZZ/d-graded factorization $D$ whose $i$th component is
       the direct sum of $C1_j \otimes C2_k$ over all $i = j+k \mod d$.
       The differential on $C1_j \otimes C2_k$ is the differential 
-      $dd^{C1} \otimes id_{C2} + t^j id_{C1} \otimes dd^{C2}$, where $t$ is some
-      primitive $d$th root of unity (assuming both factorizations have period $d$).
+      $dd^{C1} \otimes id_{C2} + t^j id_{C1} \otimes dd^{C2}$, where $t$ is the
+      distinguished root for the common period $d$.
       
-      The use of a primitive $d$th root of unity adds some subtlety to this construction,
-      since for $d > 2$ the user may need to adjoin a root of unity using the @TO adjoinRoot@ command.
-      In general, if $C1$ is a factorizations of $f$ and $C2$ is a factorization of $g$, then the tensor product
+      For $d>2$, @TO adjoinRoot@ supplies a root when the coefficient ring has none specified.
+      In general, if $C1$ is a factorization of $f$ and $C2$ is a factorization of $g$, then the tensor product
       $C1 \otimes C2$ is a factorization of the sum $f + g$. As the next example illustrates, this allows one
       to always construct matrix factorizations by taking the tensor product of "trivial" factorizations.
     Text
@@ -1375,7 +1279,16 @@ doc ///
       diffs^3
       potential D1
       potential D2
-      potential D12
+      assert(potential D12 == sub(S_0^3+S_1^3,St))
+    Text
+      One can also name the indeterminate for the cyclotomic extension when
+      forming a tensor product in period greater than two. By default
+      {\tt RootOfUnity => null} uses the distinguished root in the current ring.
+    Example
+      A = ZZdfactorization {S_0,S_0,S_0};
+      B = ZZdfactorization {S_1,S_1,S_1};
+      AB = tensor(A,B,RootOfUnity => symbol w);
+      assert(potential AB == sub(S_0^3+S_1^3,ring AB))
     Text
       If one of the arguments is a module, it is considered as a ZZ/d-graded factorization concentrated in homological degree 0.
     Example
@@ -1418,6 +1331,9 @@ doc ///
 doc ///
    Key
      (Hom, ZZdFactorization, ZZdFactorization)
+     [Hom, DegreeLimit]
+     [Hom, MinimalGenerators]
+     [Hom, Strategy]
      (Hom, ZZdFactorization, Module)
      (Hom, Module, ZZdFactorization)     
      (Hom, ZZdFactorization, Ring)
@@ -1439,11 +1355,11 @@ doc ///
       The factorization of homomorphisms is a ZZ/d-graded factorization $D$ whose $i$th component is
       the direct sum of $Hom(C1_j, C2_{k})$ over all $k-j = i \mod d$.
       On an element $h$ of homological degree $i$, the differential is
-      $\delta(h)=h\,dd^{C1}-t^i dd^{C2}h$, where $t$ is a primitive $d$th root of unity.
+      $\delta(h)=h\,dd^{C1}-t^i dd^{C2}h$, where $t$ is the distinguished root for period $d$.
 
       The use of a primitive $d$th root of unity adds some subtlety to this construction,
       since for $d > 2$ the user may need to adjoin a root of unity using the \texttt{adjoinRoot} command.
-      In general, if $C1$ is a factorizations of $f$ and $C2$ is a factorization of $g$, then the Hom factorization
+      In general, if $C1$ is a factorization of $f$ and $C2$ is a factorization of $g$, then the Hom factorization
       $\operatorname{Hom} (C1,C2)$ is a factorization of the difference $f-g$.
     Example
       S = ZZ/101[a..c];
@@ -1471,17 +1387,17 @@ doc ///
       E = Hom(C, S^2)
       isdFactorization E
     Text
-      There is a simple relationship between Hom factorizations and @TO2 ((symbol SPACE, Complex, Array), "shifts")@.
-      Specifically, shifting the first argument is the same as the negative shift of the result.  But
-      shifting the second argument is only the same as the positive shift of the result
-      up to a sign.
+      Shifting the source of Hom relabels the summands and can change their internal
+      grading. Here is the comparison in period two after forgetting the internal grading.
+      Interchanging the two summands gives a commuting map with an explicit inverse.
     Example
-      Hom(C[3], C) == D[-3]
-      Hom(C, C[-2]) == D[-2]
-      Hom(C, C[-3]) != D[-3]
+      P = QQ[u,v];
+      A = ZZdfactorization{u,v};
+      B = Hom(A[1],A); T = Hom(A,A)[-1];
+      p = map(T,B,i -> map(T_i,B_i,{{0,1},{1,0}}));
+      assert(isCommutative p and p^-1*p == id_B and p*p^-1 == id_T)
     Text
-      Specific maps and morphisms between complexes can be obtained
-      with the homomorphism command.
+      Use @TO (homomorphism, ZZdFactorizationMap)@ to recover a map of factorizations from an element of Hom.
     Text
       Because the Hom factorization can be regarded as the totalization of a d-periodic double complex,
       each term comes with pairs of indices, labelling the summands.
@@ -1512,8 +1428,8 @@ doc ///
       retains its ungraded construction and an explicit @TO InternalDegree@
       request to @TO randomFactorizationMap@ is rejected.
    SeeAlso
-     (homomorphism, ComplexMap)
-     (homomorphism', ComplexMap)
+     (homomorphism, ZZdFactorizationMap)
+     (homomorphism', ZZdFactorizationMap)
      (randomFactorizationMap, ZZdFactorization, ZZdFactorization)
      indices
      components
@@ -1545,11 +1461,11 @@ doc ///
       The factorization of homomorphisms is a ZZ/d-graded factorization $D$ whose $i$th component is
       the direct sum of $Hom(C1_j, C2_{k})$ over all $k-j = i \mod d$.
       On an element $h$ of homological degree $i$, the differential is
-      $\delta(h)=h\,dd^{C1}-t^i dd^{C2}h$, where $t$ is a primitive $d$th root of unity.
+      $\delta(h)=h\,dd^{C1}-t^i dd^{C2}h$, where $t$ is the distinguished root for period $d$.
 
       The use of a primitive $d$th root of unity adds some subtlety to this construction,
       since for $d > 2$ the user may need to adjoin a root of unity using the \texttt{adjoinRoot} command.
-      In general, if $C1$ is a factorizations of $f$ and $C2$ is a factorization of $g$, then the Hom factorization
+      In general, if $C1$ is a factorization of $f$ and $C2$ is a factorization of $g$, then the Hom factorization
       $\operatorname{Hom} (C1,C2)$ is a factorization of the difference $f-g$.
 
       If one of the inputs is a complex, the method will automatically @TO Fold@ the complex and take
@@ -1596,11 +1512,11 @@ doc ///
       The factorization of homomorphisms is a ZZ/d-graded factorization $D$ whose $i$th component is
       the direct sum of $Hom(C1_j, C2_{k})$ over all $k-j = i \mod d$.
       On an element $h$ of homological degree $i$, the differential is
-      $\delta(h)=h\,dd^{C1}-t^i dd^{C2}h$, where $t$ is a primitive $d$th root of unity.
+      $\delta(h)=h\,dd^{C1}-t^i dd^{C2}h$, where $t$ is the distinguished root for period $d$.
 
       The use of a primitive $d$th root of unity adds some subtlety to this construction,
       since for $d > 2$ the user may need to adjoin a root of unity using the \texttt{adjoinRoot} command.
-      In general, if $C1$ is a factorizations of $f$ and $C2$ is a factorization of $g$, then the Hom factorization
+      In general, if $C1$ is a factorization of $f$ and $C2$ is a factorization of $g$, then the Hom factorization
       $\operatorname{Hom} (C1,C2)$ is a factorization of the difference $f-g$.
     Example
       S = ZZ/101[a..c];
@@ -1628,17 +1544,14 @@ doc ///
       E = Hom(C, S^2)
       isdFactorization E
     Text
-      There is a simple relationship between Hom factorizations and @TO2 ((symbol SPACE, Complex, Array), "shifts")@.
-      Specifically, shifting the first argument is the same as the negative shift of the result.  But
-      shifting the second argument is only the same as the positive shift of the result
-      up to a sign.
+      For a root extension named in the call, both inputs are extended to the same ring.
     Example
-      Hom(C[3], C) == D[-3]
-      Hom(C, C[-2]) == D[-2]
-      Hom(C, C[-3]) != D[-3]
+      P = QQ[u,v];
+      A = ZZdfactorization{u,u,u}; B = ZZdfactorization{v,v,v};
+      V = Hom(A,B,symbol w);
+      assert(potential V == sub(u^3-v^3,ring V))
     Text
-      Specific maps and morphisms between complexes can be obtained
-      with the homomorphism command.
+      Use @TO (homomorphism, ZZdFactorizationMap)@ to recover a map of factorizations from an element of Hom.
     Text
       Because the Hom factorization can be regarded as the totalization of a d-periodic double complex,
       each term comes with pairs of indices, labelling the summands.
@@ -1648,9 +1561,9 @@ doc ///
       indices D_-2
       components D_-2
    SeeAlso
-     (homomorphism, ComplexMap)
-     (homomorphism', ComplexMap)
-     (randomComplexMap, Complex, Complex)
+     (homomorphism, ZZdFactorizationMap)
+     (homomorphism', ZZdFactorizationMap)
+     (randomFactorizationMap, ZZdFactorization, ZZdFactorization)
      indices
      components
      (Hom, ComplexMap, ComplexMap)
@@ -1794,16 +1707,16 @@ doc ///
             $E = \operatorname{Hom}(C, D)$ for some ZZZ/d-graded factorizations $C$ and $D$
     Outputs
         g:ZZdFactorizationMap
-            the corresponding map of chain complexes from $C$ to $D$ of degree $i$
+            the corresponding map of factorizations from $C$ to $D$ of degree $i$
     Description
         Text
             An element of the complex $\operatorname{Hom}(C, D)$ corresponds to a map of 
             ZZ/d-graded factorizations from $C$ to $D$.  Given an element in the $i$-th term, this
             method returns the corresponding map of factorizations of degree $i$.
         Text
-            As a first example, consider two Koszul complexes $C$ and $D$.
+            Here $C$ and $D$ are tails of resolutions over the same hypersurface.
             From a random map $f \colon R^1 \to Hom(C, D)$, we construct 
-            the corresponding map of chain complexes $g \colon C \to D$.
+            the corresponding map of factorizations $g \colon C \to D$.
         Example
             R = ZZ/101[a,b,c];
             C = freeResolution ideal"a,b,c"
@@ -1852,8 +1765,10 @@ doc ///
      :ZZdFactorization
    Description
     Text
-      The dual of a ZZ/d-graded factorization $C$ is by definition $Hom(C, R)$, where $R$ is the ring of $C$.
-      If $C$ is a factorization of $f$, then the dual of $C$ is a factorization of $-f$.
+      The component of the dual in degree $i$ is the dual module of $C_{-i}$.
+      Its differential in degree $i$ is $-t^{i-1}(d^C_{1-i})^*$, where $t=-1$
+      in period two and $t$ is the distinguished root of unity in higher periods.
+      Thus the dual potential is $-f$ when $C$ factors $f$.
     Example
       S = ZZ/101[a..d];
       f = a^2+b^2+c^2+d^2;
@@ -2027,6 +1942,7 @@ doc ///
 doc ///
     Key
         (minimalPresentation, ZZdFactorization)
+        [minimalPresentation, Exclude]
         (prune, ZZdFactorization)
         (prune, ZZdFactorizationMap)
         (minimalPresentation, ZZdFactorizationMap)
@@ -2105,7 +2021,7 @@ doc ///
             category of chain complexes to the category of modules.
             A chain complex $C$ is sent to the direct sum 
             $\bigoplus_i C_i$ of its terms.
-            A map of chain complexes $f \colon C \to D$ is sent to the
+            A map of factorizations $f \colon C \to D$ is sent to the
             direct sum $\bigoplus_i f_i \colon \bigoplus_i C_i \to \bigoplus_i D_i$.
         Example
             S = ZZ/101[a,b,c];
@@ -2321,7 +2237,7 @@ doc ///
             The method @TO (randomFactorizationMap, ZZdFactorization, ZZdFactorization)@
             allows one to construct random ZZ/d-graded factorization maps,
             random morphisms between factorizations, and random
-            null homotopies between factorizaions.
+            null homotopies between factorizations.
 	Text
     	    @UL {
                 TO (isCommutative, ZZdFactorizationMap),
@@ -2332,7 +2248,7 @@ doc ///
     	    @SUBSECTION "Elementary operations on factorization maps"@
         Text
     	    @UL {
-                TO "arithmetic with complex maps",
+                TO "arithmetic with ZZ/d-graded factorization maps",
                 TO (symbol +, ZZdFactorizationMap, ZZdFactorizationMap),
                 TO (symbol |, ZZdFactorizationMap, ZZdFactorizationMap),
                 TO (symbol ||, ZZdFactorizationMap, ZZdFactorizationMap),
@@ -2363,12 +2279,12 @@ doc ///
 
       A map of ZZ/d-graded factorizations $f \colon C \rightarrow D$ of degree $d$ is a
       sequence of maps $f_i \colon C_i \rightarrow D_{d+i}$.  
-      No relationship between the maps $f_i$ and 
+      No relationship between the maps $f_i$
       and the differentials of either $C$ or $D$ is assumed.
       
-      The set of all maps from $C$ to $D$ form
-      the another factorization $\Hom(C,D)$ where $\Hom(C,D)_d$ consists of the
-      maps of degree $d$; this is a factorization of the differential of the respective potentials.
+      The set of all maps from $C$ to $D$ forms
+      another factorization $\Hom(C,D)$ where $\Hom(C,D)_d$ consists of the
+      maps of degree $d$; this is a factorization of the difference of the respective potentials.
 
       The usual algebraic operations are available: addition,
       subtraction, scalar multiplication, and composition. The
@@ -2385,6 +2301,9 @@ doc ///
 doc ///
     Key
         (map, ZZdFactorization, ZZdFactorization, HashTable)
+        [map, Degree]
+        [map, DegreeLift]
+        [map, DegreeMap]
     Headline
         make a map of ZZ/d-graded factorizations
     Usage
@@ -2407,7 +2326,7 @@ doc ///
         Text
             A map of ZZ/d-graded factorizations $f : C \rightarrow D$ of degree $d$ is a
             sequence of maps $f_i : C_i \rightarrow D_{d+i}$.  
-            No relationship between the maps $f_i$ and 
+            No relationship between the maps $f_i$
             and the differentials of either $C$ or $D$ is assumed.
             
             We construct a map of factorizations by specifying the
@@ -2430,10 +2349,9 @@ doc ///
             assert(degree f == 0)
             assert isFactorizationMorphism f
         Text
-            The keys in the hash table index the terms in the source of the
-            map.  If a key is missing, that map is taken to be the zero map.
-            We illustrate by constructing a map of factorizations
-            having nonzero degree, and omitting one key in the hash table.
+            Integer keys index the source modulo its period. Keys in the same
+            residue class must specify the same component. A missing component
+            is zero, so the empty table gives a zero map of any specified degree.
         Example
             E = D[1]
             g = map(E, C, hashTable {}, Degree => 1)
@@ -2445,12 +2363,11 @@ doc ///
             assert(source g == C)
             assert(target g == E)
         Text
-            This is the primary constructor used by all of the more user friendly
-            methods for constructing a chain complex.
+            The source and target must have the same period. Each component must
+            define a module map on its indicated source and target.
     Caveat
-        This constructor minimizes computation
-        and does very little error checking. To verify that a complex
-        is well constructed, use @TO (isWellDefined, ZZdFactorizationMap)@.
+        Use @TO (isWellDefined, ZZdFactorizationMap)@ to validate the components
+        and @TO isFactorizationMorphism@ to test the morphism condition.
     SeeAlso
         ZZdFactorizationMap
         (isWellDefined, ZZdFactorizationMap)
@@ -2461,87 +2378,49 @@ doc ///
         (target, ZZdFactorizationMap)
 ///
 
--*
 doc ///
     Key
         (map, ZZdFactorization, ZZdFactorization, List)
+        (map, ZZdFactorization, ZZdFactorization, Function)
     Headline
-        make a map of ZZ/d-graded factorizations
+        build a factorization map from a list, a block matrix, or a function
     Usage
-        f = map(D, C, L)
+        map(D,C,L)
+        map(D,C,h)
     Inputs
-        C:ZZdFactorization
         D:ZZdFactorization
+            the target
+        C:ZZdFactorization
+            the source, of the same period $p$ and over the same ring
         L:List
-            consisting of either matrices, or lists of maps of factorizations
+            component matrices in residues $0,\ldots,p-1$, or a rectangular list of rows of factorization maps
+            or a function from a source index $i$ to the component matrix
         Degree => ZZ
-            the degree of the resulting map
-        DegreeLift => 
-            unused
-        DegreeMap =>
-            unused
+            the homological degree $k$ of the resulting map
     Outputs
-        f:ZZdFactorizationMap
-            from $C$ to $D$
+        :ZZdFactorizationMap
     Description
         Text
-            A map of complexes $f \colon C \rightarrow D$ of degree $d$ is a
-            sequence of maps $f_i \colon C_i \rightarrow D_{d+i}$.  
-            No relationship between the maps $f_i$ and 
-            and the differentials of either $C$ or $D$ is assumed.
-            
-            This method has two very different usages.  The first is to 
-            construct a chain complex map from a list of matrices.  The second
-            constructs a chain complex map from essentially a block matrix
-            whose entries are chain complex maps.
-        Text
-            In the first case, we construct a map of chain complexes
-            by specifying the individual maps between the terms.
+            A flat list gives the components $C_i\to D_{i+k}$ in order, starting at zero.
+            A function is evaluated at representatives $1,\ldots,p$ when both
+            endpoint modules are nonzero. It may return zero or null to omit a component.
         Example
-            R = ZZ/101[a,b,c];
-            C = freeResolution coker matrix{{a^2-b^2,b^3-c^3,c^4}}
-            D = freeResolution coker vars R
-            L = {map(D_0, C_0, 1),
-                map(D_1, C_1, {{a, 0, 0}, {-b, b^2, 0}, {0, -c^2, c^3}}),
-                map(D_2, C_2, {{a*b^2, 0, 0}, {-a*c^2, a*c^3, 0}, {b*c^2, -b*c^3, b^2*c^3}}),
-                map(D_3, C_3, {{a*b^2*c^3}})
-                }
-            f = map(D, C, L)
-            assert isWellDefined f
-            assert isHomogeneous f
-            assert(degree f == 0)
-            assert isComplexMorphism f
+            R = QQ[x,y];
+            C = ZZdfactorization{x,y};
+            assert(map(C,C,{id_(C_0),id_(C_1)}) == id_C)
+            assert(map(C,C,i -> id_(C_i)) == id_C)
         Text
-            In the second, we construct a map of chain complexes via a block matrix
-            whose individual entries are already maps of chain complexes.
-            We illustrate by constructing a mapping cone.
+            For direct sums, each entry of a block matrix is a map between the
+            corresponding summands or zero. The nonzero block maps must have
+            compatible degrees.
         Example
-            f = extend(D,C,id_(R^1))
-            assert(degree f == 0)
-            g = map(D, C[-1], f[-1], Degree => -1) -- a variant of f having degree -1
-            cf = map(E = C[-1] ++ D, E, {
-                    {dd^(C[-1]),    0}, 
-                    {         g, dd^D}
-                    })
-            assert isWellDefined cf
-            assert(degree cf == -1)
-        Text
-            We convert this map of complexes {\tt cf} into the differential of the mapping cone.
-            For the following constructor, the source and target of
-            the input must be identical, in this case the chain complex $E$.
-        Example
-            conef = complex cf 
-            assert isWellDefined conef
-            assert(conef == cone f)
+            D = C ++ C;
+            f = map(D,D,{{0,id_C},{id_C,0}});
+            assert(f*f == id_D and isFactorizationMorphism f)
     SeeAlso
-        "Making maps between chain complexes"
-        (map, Complex, Complex, HashTable)
-        (degree, ComplexMap)
-        (extend, Complex, Complex, Matrix)
-        (cone, ComplexMap)
+        (map, ZZdFactorization, ZZdFactorization, HashTable)
+        (isFactorizationMorphism, ZZdFactorizationMap)
 ///
-*-
-
 
 doc ///
     Key
@@ -2604,59 +2483,6 @@ doc ///
         (id, ZZdFactorization)
 ///
 
--*
-doc ///
-    Key
-        (map, ZZdFactorization, ZZdFactorization, Function)
-    Headline
-        make a map of ZZ/d-graded factorizations
-    Usage
-        f = map(D, C, fcn)
-    Inputs
-        C:ZZdFactorization
-        D:ZZdFactorization
-        fcn:Function
-            whose values at integers are the maps between
-            the corresponding terms
-        Degree => ZZ
-            the degree of the resulting map
-        DegreeLift => 
-            unused
-        DegreeMap =>
-            unused
-    Outputs
-        f:ZZdFactorizationMap
-    Description
-        Text
-            A map of complexes $f : C \rightarrow D$ of degree $d$ is a
-            sequence of maps $f_i : C_i \rightarrow D_{d+i}$.  
-            No relationship between the maps $f_i$ and 
-            and the differentials of either $C$ or $D$ is assumed.
-            
-            We construct a map of chain complexes by specifying a
-            function which determines the maps between the terms.
-        Example
-            R = ZZ/101[x]/x^3;
-            M = coker vars R
-            C = freeResolution(M, LengthLimit => 6)
-            D = C[1]
-            f = map(D, C, i -> 
-                if odd i then 
-                    map(D_i, C_i, {{x}})
-                else map(D_i, C_i, {{x^2}})
-                )
-            assert isWellDefined f
-            assert isCommutative f
-            assert(source f == C)
-            assert(target f == D)
-    SeeAlso
-        ComplexMap
-        (isWellDefined, ComplexMap)
-        (isCommutative, ComplexMap)
-        (source, ComplexMap)
-        (target, ComplexMap)
-///
-*-
 
 doc ///
     Key
@@ -2686,8 +2512,8 @@ doc ///
             induced by the matrix of $f_i$.
             
             One use for this function is to get the new map of ZZ/d-graded factorizations obtained by shifting 
-            the source or target of an existing chain map.  For example, one can regard the differential
-            on a factorization can be regarded as a map of degree zero between shifted factorizations.
+            the source or target of an existing factorization map. For example, the differential
+            can be regarded as a degree-zero map between shifted factorizations.
         Example
             S = ZZ/101[a,b,c]
             R = S/(a^2+b^2+c^2);
@@ -2769,11 +2595,8 @@ doc ///
             zero, then information about the nature of any failure is
             displayed.
         Text
-            Unlike the @TO (isWellDefined, ZZdFactorization)@,
-            the basic constructors for ZZ/d-graded factorization maps are all but
-            assured to be well defined. The only case that could cause
-            a problem is if one constructs the source or target
-            complex, and those are not well defined.
+            For presented modules, each component matrix must send the relations
+            of its source to zero in its target.
         Example
             S = ZZ/101[a,b,c]
             R = S/(a^2+b^2+c^2);
@@ -2810,12 +2633,12 @@ doc ///
             @UL {
                 TEX "The underlying hash table has exactly the expected keys,
                 namely, {\\tt source, target, degree, map, cache}",
-                "The ring of the source and target are the same",
-                "The source and target are well defined complexes",
+                "The source and target have the same ring and period",
+                "The source and target are well-defined factorizations",
                 "The degree is an integer",
                 TEX "All keys in the {\\tt map} field are integers,
-                in the range of the concentration of the source",
-                TEX "The source and target of each $f_i$ is as expected",
+                indexing residues in the period of the source",
+                TEX "Each $f_i$ defines a map on the specified source and target modules",
                 TEX "If the {\\tt isCommutative} key is present in the cache
                 table, then commutativity of the map with the differentials
                 is checked"
@@ -3171,7 +2994,7 @@ doc ///
             g^0 == id_C
         Text
             When $n$ is negative, the result is the $n$-fold power
-            of the inverse complex map, if it exists.
+            of the inverse factorization map, if it exists.
         Example
             h = randomFactorizationMap(C, C)
             h^-1
@@ -3208,8 +3031,8 @@ doc ///
        the identity map, or a scalar multiple of the identity map.
    Description
      Text
-       Two ZZ/d-graded factorization maps are equal if they have the same source,
-       the same target, and $f_i = g_i$ for all $i$.
+       Two nonzero factorization maps are equal when their sources and targets agree,
+       their degrees are congruent modulo the period, and $f_i=g_i$ for every $i$.
      Example
        S = ZZ/101[a,b,c];
        R = S/(a^2+b^2+c^2);
@@ -3234,7 +3057,7 @@ doc ///
        assert(prune h == 0)
      Text
        Testing whether a map is equal to 1 is a shorthand for determining
-       if the complex map is the identity.
+       whether the factorization map is the identity.
        Although the matrices may appear to be the identity, the map is not the
        identity when the source and target are not equal.
      Example
@@ -3242,8 +3065,8 @@ doc ///
        h = inducedMap(coker g, target g)
        assert(h != 1)
      Text
-       Testing for equality is not the same testing for isomorphism.
-       In particular, different presentations of a complex need not be equal.
+       An isomorphism can relate unequal presentations.
+       In particular, different presentations of a factorization need not be equal.
      Example
        D = prune image g
        p = D.cache.pruningMap
@@ -3277,8 +3100,9 @@ doc ///
       For a ZZ/p-graded factorization map $f : C \to D$ of degree $d$, this method
       checks whether, for all $i$, we have
       $dd^D_{i+d} f_i = t^{-d} f_{i-1} dd^C_i$,
-      where $t=-1$ in period two and $t$ is the distinguished primitive
-      $p$th root of unity for higher periods. Every index is read cyclically.
+      where $t=-1$ in period two. For $p>2$ and $d$ nonzero modulo $p$, the
+      coefficient ring must specify a root of the $p$th cyclotomic polynomial.
+      Every index is read cyclically.
     Text
       We first construct a random factorization map which commutes with the differential.
     Example
@@ -3328,7 +3152,7 @@ doc ///
         (Hom, Module, ZZdFactorizationMap)
         (Hom, Ring, ZZdFactorizationMap)
     Headline
-        the map of factorizations between Hom complexes
+        the induced map between Hom factorizations
     Usage
         h = Hom(f,g)
     Inputs
@@ -3338,7 +3162,7 @@ doc ///
         h:ZZdFactorizationMap
     Description
         Text
-            The maps $f : C \to D$ and $g : E \to F$ of ZZ/d-graded factorizations induces the map
+            The maps $f : C \to D$ and $g : E \to F$ of ZZ/d-graded factorizations induce the map
             $h = Hom(f,g) : Hom(D,E) \to Hom(C,F)$.
             On a Hom element $\phi$ of homological degree $i$, it acts by
             $\phi\mapsto t^{-(2\deg(f)+\deg(g))i}g\phi f$, where $t=-1$
@@ -3406,20 +3230,19 @@ doc ///
         h:ZZdFactorizationMap
     Description
         Text
-            The maps $f : C \to D$ and $g : E \to F$ of ZZ/d-graded factorizations induces the map
-            $h = Hom(f,g) : Hom(D,E) \to Hom(C,F)$ defined by $\phi \mapsto g \phi f$.
+            The complex map is folded to the period of the factorization. On a Hom
+            element of degree $i$, the induced map acts by
+            $\phi\mapsto t^{-(2\deg(f)+\deg(g))i}g\phi f$.
+            See @TO (Hom, ZZdFactorizationMap, ZZdFactorizationMap)@ for the convention.
         Example
-            S = ZZ/101[a,b];
-            R = S/(a^3+b^3);
-            m = ideal vars R
-            C = tailMF m
-            D = tailMF (m^2)
-	    K = koszulComplex vars S
-	    H = Hom(K, C)
-	    potential H
-	    H' = Hom(D, K)
-	    potential H'
-	    isZZdComplex (H**H')
+            R = QQ[x];
+            K = complex{id_(R^1)};
+            A = ZZdfactorization{R^1,R^1};
+            g = map(A,A,i -> id_(R^1),Degree=>1);
+            h = Hom(id_K,g);
+            k = Hom(Fold(id_K,2),g);
+            assert(degree h == 1 and h_1 == k_1)
+            assert(Hom(g,id_K) == Hom(g,Fold(id_K,2)))
     SeeAlso
         (homomorphism, ZZdFactorizationMap)
         (homomorphism', ZZdFactorizationMap)
@@ -3444,53 +3267,31 @@ doc ///
         (Hom, ZZdFactorizationMap, Ring, Symbol)
 	(Hom, ZZdFactorizationMap, Ring, RingElement)
     Headline
-        the map of factorizations between Hom complexes
+        the induced map between Hom factorizations
     Usage
         h = Hom(f,g,t)
     Inputs
         f:ZZdFactorizationMap
         g:ZZdFactorizationMap
-	t:Symbol
-	   optional input specifying the symbol used to represent the distinguished root of unity, 
-	   required only if the underlying ring does not have a specified root of unity and the period is > 2
+        t:Symbol
+            or a ring generator whose name is used for the root of unity
     Outputs
         h:ZZdFactorizationMap
     Description
         Text
-            The maps $f : C \to D$ and $g : E \to F$ of ZZ/d-graded factorizations induces the map
-            $h = Hom(f,g) : Hom(D,E) \to Hom(C,F)$ by the graded pre- and
-            postcomposition described in @TO (Hom, ZZdFactorizationMap, ZZdFactorizationMap)@. When the period
-	    of a factorization is greater than $2$, one should adjoin a root of unity in order
-	    for the Hom factorization to be defined.
+            For maps $f : C \to D$ and $g : E \to F$, the result goes from
+            $Hom(D,E)$ to $Hom(C,F)$ over one common cyclotomic extension.
+            It acts by the graded pre- and postcomposition described in
+            @TO (Hom, ZZdFactorizationMap, ZZdFactorizationMap)@.
+            An object in either map position stands for its identity.
         Example
-            S = ZZ/101[a,b];
-	    C = linearMF(a^3+b^3, t)
-	    C.cache.?rootOfUnity
-	    H = Hom(C,C) --no need to adjoin root of unity
-	    A = ZZdfactorization {a,a,a}
-	    A.cache.?rootOfUnity
-	    H' = Hom(A,A,t) --need to adjoin root of unity
-        Text
-            If one instead wants to define a new factorization over the same ambient ring, use
-	    the tensor product instead.
-        Example
-            St = ring C;
-	    At = A**St
-	    Ht = Hom(At,At)
-	    Ht**H
-	    isZZdComplex Ht
-	Text
-	    The homomorphism and homomorphism' commands are also implemented for factorizations
-	    of longer length, as well as @TO randomFactorizationMap@.
-	Example
-	    e = randomFactorizationMap(C,C, Cycle => true)
-            phi = homomorphism' e
-        Text
-            If either of the arguments is a @TO "ZZdFactorization"@, that argument is
-            understood to be the identity map on the factorization.
-        Example
-            assert(Hom(e, C) == Hom(e, id_C))
-            assert(Hom(C, e) == Hom(id_C, e))
+            S = QQ[a,b];
+            A = ZZdfactorization{a,a,a}; B = ZZdfactorization{b,b,b};
+            h = Hom(id_A,id_B,symbol w);
+            T = ring h;
+            assert(h == id_(source h) and isFactorizationMorphism h)
+            assert(T.rootOfUnity^2 + T.rootOfUnity + 1 == 0)
+            assert(potential source h == sub(a^3-b^3,T))
     SeeAlso
         (homomorphism, ZZdFactorizationMap)
         (homomorphism', ZZdFactorizationMap)
@@ -3514,16 +3315,16 @@ doc ///
             $E = \operatorname{Hom}(C, D)$ for some factorizations $C$ and $D$
     Outputs
         g:ZZdFactorizationMap
-            the corresponding map of chain complexes from $C$ to $D$ of degree $i$
+            the corresponding map of factorizations from $C$ to $D$ of degree $i$
     Description
         Text
             An element of the factorization $\operatorname{Hom}(C, D)$ corresponds to a map of 
             factorizations from $C$ to $D$.  Given an element in the $i$-th term, this
-            method returns the corresponding map of complexes of degree $i$.
+            method returns the corresponding map of factorizations of degree $i$.
         Text
-            As a first example, consider two Koszul complexes $C$ and $D$.
+            Here $C$ and $D$ are tails of resolutions over the same hypersurface.
             From a random map $f \colon R^1 \to Hom(C, D)$, we construct 
-            the corresponding map of chain complexes $g \colon C \to D$.
+            the corresponding map of factorizations $g \colon C \to D$.
         Example
             S = ZZ/101[a,b];
             R = S/(a^3+b^3);
@@ -3566,17 +3367,17 @@ doc ///
     Inputs
         f:ZZdFactorizationMap
             a map of the form $f : R^1 \to Hom(C, D)$, where
-            $C$ and $D$ are factorization,
+            $C$ and $D$ are factorizations,
             $Hom(C,D)$ has been previously computed, and $R$ is
-            the underlying ring of these complexes
+            the underlying ring of these factorizations
     Outputs
         g:ZZdFactorizationMap
-            the corresponding map of chain complexes from $C$ to $D$
+            the corresponding map of factorizations from $C$ to $D$
     Description
         Text
-            As a first example, consider two Koszul complexes $C$ and $D$.
+            Here $C$ and $D$ are tails of resolutions over the same hypersurface.
             From a random map $f : R^1 \to Hom(C, D)$, we construct 
-            the corresponding map of chain complexes $g : C \to D$.
+            the corresponding map of factorizations $g : C \to D$.
         Example
 	    S = ZZ/101[a,b];
             R = S/(a^3+b^3);
@@ -3618,7 +3419,7 @@ doc ///
             homomorphism' g1 == f1
             homomorphism' g2 == f1
     SeeAlso
-        "Working with Ext"
+        "Complexes :: Working with Ext"
         (homomorphism, Matrix)
         (homomorphism, ZZ, Matrix, ZZdFactorization)
         (homomorphism', ZZdFactorizationMap)
@@ -3629,10 +3430,13 @@ doc ///
 doc ///
     Key
         (homomorphism', ZZdFactorizationMap)
+        [homomorphism', DegreeLimit]
+        [homomorphism', MinimalGenerators]
+        [homomorphism', Strategy]
     Headline
         get the element of Hom from a map of factorizations
     Usage
-        f = homomorphism g
+        f = homomorphism' g
     Inputs
         g:ZZdFactorizationMap
             from $C$ to $D$
@@ -3643,8 +3447,7 @@ doc ///
     Description
         Text
             As a first example, consider two matrix factorizations $C$ and $D$.
-            From a random map $f : R^1 \to Hom(C, D)$, we construct 
-            the corresponding map of ZZ/d-graded factorizations $g : C \to D$.
+            Starting with a random map $g : C \to D$, we construct the corresponding element of $Hom(C,D)$.
         Example
             S = ZZ/101[a,b];
             R = S/(a^3+b^3);
@@ -3692,8 +3495,9 @@ doc ///
         h:ZZdFactorizationMap
     Description
         Text
-            The map $f : C \to D$ of ZZ/d-graded factorizations over the ring $S$ induces the map
-            $h = Hom(f, S^1) : Hom(D, S^1) \to Hom(C,S^1)$ defined by $\phi \mapsto \phi f$.
+            Duality sends a morphism $f:C\to D$ to a morphism
+            from the dual of $D$ to the dual of $C$. In degree zero its
+            components are the transposes of the components of $f$ in the opposite residues.
         Example
             S = ZZ/101[a,b];
             R = S/(a^3+b^3);
@@ -3708,7 +3512,7 @@ doc ///
         Example
             D' = tailMF (trim m^3)
             f' = randomFactorizationMap(D, D')
-            dual(f * f') == dual f' * dual f
+            assert(dual(f * f') == dual f' * dual f)
     SeeAlso
         (Hom, ZZdFactorizationMap, ZZdFactorizationMap)
         (randomFactorizationMap, ZZdFactorization, ZZdFactorization)
@@ -3738,25 +3542,15 @@ doc ///
         h:ZZdFactorizationMap
     Description
         Text
-            The map $f : C \to D$ of ZZ/d-graded factorizations over the ring $S$ induces the map
-            $h = Hom(f, S^1) : Hom(D, S^1) \to Hom(C,S^1)$ defined by $\phi \mapsto \phi f$. If
-	    the period of the factorization is >2, then there must be a root of unity adjoined
-	    in order for the dual to be defined.
-
-	    The dual is a factorization of the negative of the potential.
+            The last argument names the root to adjoin. Over the extended ring,
+            duality reverses the direction of the morphism and negates the potentials
+            of its source and target.
         Example
-            S = ZZ/101[a..c]
-            C = linearMF(a^3+b^3, t)
-	    St = ring C;
-	    D = (koszulComplex {a,b})**St
-            f = randomFactorizationMap(C,D**C, Cycle => true)
-            h = dual f
-            assert isWellDefined h
-        Text
-            This routine is functorial.
-        Example
-            D' = C**D
-            f' = randomFactorizationMap(D**C, D')
+            R = QQ[x,y,z];
+            C = ZZdfactorization{x,y,z};
+            h = dual(id_C,symbol w);
+            assert(h == id_(source h))
+            assert(potential source h == sub(-x*y*z,ring h))
     SeeAlso
         (Hom, ZZdFactorizationMap, ZZdFactorizationMap)
         (randomFactorizationMap, ZZdFactorization, ZZdFactorization)
@@ -3778,13 +3572,9 @@ doc ///
        that is true when {\tt C} determines a well defined factorization
    Description
     Text
-      This routine does NOT check that the differential of {\tt C} composes to a scalar multiple
-      of the identity. Use @TO isdFactorization@ to check this.
-      It checks that the underlying data in {\tt C} is a properly formed
-      ZZdFactorization object in Macaulay2. If the variable {\tt debugLevel} is set to a value greater than zero,
-      then information about the nature of any failure is displayed.
-    Text
-      Most of the basic constructors will by default yield a well-defined factorization.
+      This checks the cyclic module indices, the differential and the component maps
+      on the presented modules. Set @TT "debugLevel = 1"@ to show why a check fails.
+      Use @TO isdFactorization@ to test the scalar equation for the differential.
     Example
       R = ZZ/101[a..d];
       K = koszulMF(ideal vars R, a^2+b^2+c^2+d^2)
@@ -3793,13 +3583,14 @@ doc ///
       K.dd^2
       isdFactorization K
     Text
-      The direct sum of factorizations is considered well-defined, but it is NOT a ZZ/d-graded factorization
-      since the differential does not compose to a scalar multiple of the identity.
+      A direct sum of two factorizations of the same potential again factors that potential.
+      With distinct potentials on nonzero free summands, the power of its differential has
+      two distinct diagonal blocks.
     Example
-      C1 = randomTailMF(a^3+b^3, 2,6,2)
-      C2 = randomTailMF(a^3+b^3+c^3,2,6,2)
-      isWellDefined (C1++C2)
-      isdFactorization (C1++C2)
+      C1 = ZZdfactorization{a,b};
+      C2 = ZZdfactorization{a,c};
+      assert(potential(C1++C1) == a*b)
+      assert(isWellDefined(C1++C2) and not (isdFactorization(C1++C2))#0)
     Text
       The zero factorization is well-defined, regardless of the specified period.
     Example
@@ -3864,6 +3655,7 @@ doc ///
     Key
         (symbol**, ZZdFactorizationMap, ZZdFactorizationMap)
         (tensor, ZZdFactorizationMap, ZZdFactorizationMap)
+        [(tensor, ZZdFactorizationMap, ZZdFactorizationMap), RootOfUnity]
         (symbol**, ZZdFactorization, ZZdFactorizationMap)
         (symbol**, ZZdFactorizationMap, ZZdFactorization)
         (symbol**, ZZdFactorizationMap, Module)
@@ -3873,6 +3665,7 @@ doc ///
     Usage
         h = f ** g
         h = tensor(f, g)
+        h = tensor(f, g, RootOfUnity => symbol w)
     Inputs
         f:ZZdFactorizationMap
         g:ZZdFactorizationMap
@@ -3885,7 +3678,8 @@ doc ///
             On the source summand $C_j\otimes E_k$, its component is
             $t^{-\deg(g)j-2\deg(f)k}(f_j\otimes g_k)$.
             In period two this is the usual sign $(-1)^{\deg(g)j}$;
-            degree-zero maps have no sign factor.
+            degree-zero maps have no sign factor. The @TO [(tensor, ZZdFactorization, ZZdFactorization), RootOfUnity]@
+            option forms the tensor product over the named cyclotomic extension.
         Example
             S = ZZ/101[a,b];
             R = S/(a^3+b^3);
@@ -3943,16 +3737,18 @@ doc ///
         h:ZZdFactorizationMap
     Description
         Text
-            The maps $f : C \to D$ and $g : E \to F$ of ZZ/d-graded factorizations induce the map
-            $h = f \otimes g : C \otimes E \to D \otimes F$ defined by $c \otimes e \mapsto f(c) \otimes g(e)$.
+            Fold the complex map to the period of the factorization map.
+            The signed tensor rule on the summand indexed by $(j,k)$ is
+            $t^{-\deg(g)j-2\deg(f)k}(f_j\otimes g_k)$.
+            See @TO (symbol**, ZZdFactorizationMap, ZZdFactorizationMap)@.
         Example
-            S = ZZ/101[a..c]
-            C = freeResolution coker vars S
-            D = (freeResolution coker matrix{{a^2,a*b,b^3}})[-1]
-            f = randomComplexMap(D,C)
-	    m = ideal vars (S/(a^3+b^3))
-	    g = randomFactorizationMap(tailMF m, tailMF (m^2), Cycle => true)
-	    isWellDefined (g**f)
+            R = QQ[x];
+            K = complex{id_(R^1)};
+            A = ZZdfactorization{R^1,R^1};
+            g = map(A,A,i -> id_(R^1),Degree=>1);
+            h = id_K ** g;
+            k = Fold(id_K,2) ** g;
+            assert(degree h == 1 and h_1 == k_1)
     SeeAlso
         (symbol**, ZZdFactorization, ZZdFactorization)
         (randomFactorizationMap, ZZdFactorization, ZZdFactorization)
@@ -4053,37 +3849,36 @@ doc ///
 
 
 
--*
-(inducedMap, ZZdFactorization, ZZdFactorization, ZZdFactorizationMap)
-*-
-
 doc ///
     Key
         (inducedMap, ZZdFactorization, ZZdFactorization)
+        (inducedMap, ZZdFactorization, ZZdFactorization, ZZdFactorizationMap)
+        [inducedMap, Degree]
+        [inducedMap, Verify]
     Headline
-        make the map of ZZ/d-graded factorizations induced at each term by the identity map
+        induce a factorization map on subquotients, component by component
     Usage
         f = inducedMap(D, C)
+        f = inducedMap(D, C, g)
     Inputs
         C:ZZdFactorization
         D:ZZdFactorization
         Degree => ZZ
-            specify the degree of the map of ZZ/d-graded factorizations, if not 0
+            the degree of the resulting map, by default the degree of $g$, or zero when $g$ is omitted
         Verify => Boolean
             if true, check that the resulting maps are well-defined
     Outputs
         f:ZZdFactorizationMap
     Description
         Text
-            Let $d$ be the value of the optional argument {\tt
-            Degree}, or zero, if not given.  For each $i$, the terms
-            $D_{i+d}$ and $C_i$ must be subquotients of the same
-            ambient free module.  This method returns the factorization map
-            induced by the identity on each of these free modules.
-            
-            If {\tt Verify => true} is given, then this method
-            also checks that these identity maps induced well-defined 
-            maps.  This can be a relatively expensive computation.
+            The component in degree $i$ is the module map from $C_i$ to $D_{i+d}$
+            induced by $g_i$. Omitting $g$ uses the identity of the common ambient
+            free module at each position. @TT "Verify => true"@ checks that the
+            ambient maps induce the specified maps on subquotients.
+        Example
+            R = QQ[x,y];
+            A = ZZdfactorization{x,y};
+            assert(inducedMap(A,A,x*id_A,Verify=>true) == x*id_A)
         Text
             We illustrate this method by inducing some of the natural inclusions and surjections
 	    induced by taking kernels/cokernels of morphisms of factorizations.
@@ -4139,7 +3934,7 @@ doc ///
         :ZZdFactorizationMap
     Description
         Text
-            The set of ZZ/d-graded factorizations maps forms a module over the underlying @TO2((ring, ZZdFactorizationMap), "ring")@.
+            For a fixed source, target, and homological degree, the factorization maps form a module over the underlying @TO2((ring, ZZdFactorizationMap), "ring")@.
             These methods implement the basic operations of addition, subtraction, and scalar multiplication.
 	Example
 	    S = ZZ/101[a,b];
@@ -4280,7 +4075,7 @@ doc ///
           that is the direct sum of the input ZZ/d-graded factorization maps
     Description
         Text
-            The direct sum of two ZZ/d-graded factorization maps is a a ZZ/d-graded factorization map
+            The direct sum of two ZZ/d-graded factorization maps is a ZZ/d-graded factorization map
             from the direct sum of the sources to the direct sum of
             the targets.
 
@@ -4416,6 +4211,9 @@ doc ///
 doc ///
   Key
     (kernel, ZZdFactorizationMap)
+    [kernel, DegreeLimit]
+    [kernel, Strategy]
+    [kernel, SubringLimit]
   Headline
     make the kernel of a map of ZZ/d-graded factorizations
   Usage
@@ -4511,13 +4309,13 @@ doc ///
     :ZZdFactorization
   Description
     Text
-      Given a morphism $f \colon B \to C$, the mapping cone is the factorization
-      whose $i$-th term is $B_{i-1} \oplus C_i$, and whose $i$-th 
-      differential is given by
-      \[ \begin{bmatrix} -\operatorname{dd}^{B[-1]} & 0 \\ f[-1] & \operatorname{dd}^C \end{bmatrix}. \]
+      In period two, for a morphism $f:B\to C$ the $i$th term of the cone
+      is $B_{i-1}\oplus C_i$ and its differential is
+      $\left(\begin{smallmatrix}-d^B_{i-1}&0\\ f_{i-1}&d^C_i\end{smallmatrix}\right)$.
+      In higher periods the cone is constructed by pushing out the embedding
+      into the injective cover of $B$ along $f$.
     Text
-      A map between modules induces a map between their free resolutions,
-      and we compute the associated mapping cone.
+      Here both factorizations come from resolutions over a hypersurface.
     Example
       S = ZZ/101[a,b];
       R = S/(a^3+b^3);
@@ -4532,9 +4330,8 @@ doc ///
       cone inducedMap(coker f, target f)
       isdFactorization oo
     Text
-      The mapping cone fits into a canonical short exact
-      sequence of factorizations:
-      $$0 \to C \to \operatorname{cone}(f) \to B[1] \to 0.$$
+      The cone sequence has subobject $C$ and quotient the suspension of $B$. In period two
+      the quotient is the signed cyclic shift of $B$.
   SeeAlso
     "Making ZZdFactorizations"
     "Making maps between factorizations"
@@ -4567,7 +4364,7 @@ doc ///
             identities.
 
             One can access these maps as follows.  First, we define
-            some non-trivial maps of chain complexes.
+            some maps of matrix factorizations.
         Example
             S = ZZ/101[a,b];
             R = S/(a^3+b^3);
@@ -4590,7 +4387,7 @@ doc ///
             h^[0] == (D1 ++ D2)^[0] * h
             h^[1] == (D1 ++ D2)^[1] * h
         Text
-            These can be combined to obtain the blocks of the map of chain complexes.
+            These can be combined to obtain the blocks of the map of matrix factorizations.
         Example
             h_[0]^[0] == f
             h_[1]^[1] == g
@@ -4625,16 +4422,18 @@ doc ///
     Headline
         a random map of ZZ/d-graded factorizations
     Usage
-        f = randomFactorizationMap(C,D)
+        f = randomFactorizationMap(D,C)
     Inputs
-        C:ZZdFactorization
         D:ZZdFactorization
+            the target
+        C:ZZdFactorization
+            the source
         Boundary => Boolean
             whether the constructed {\tt f} is null-homotopic
         Cycle => Boolean
             whether the constructed {\tt f} commutes with the differentials
         Degree => ZZ
-            the degree of the constructed map of chain complexes
+            the homological degree of the map
         InternalDegree => List
             or @ofClass ZZ@
     Outputs
@@ -4650,12 +4449,12 @@ doc ///
             C = tailMF m
             D = tailMF (m^2)
 	    f = randomFactorizationMap(D,C)
-            assert isWellDefined f
+            assert(isWellDefined f and source f === C and target f === D)
             assert not isCommutative f
             --assert not isNullHomotopic f
         Text
             When the random element in the factorization $Hom(C,D)$ lies in the kernel
-            of the differential, the associated map of complexes commutes
+            of the differential, the associated factorization map commutes
             with the differential.
         Example
             g = randomFactorizationMap(D,C, Cycle => true, InternalDegree => 2)
@@ -4729,30 +4528,29 @@ doc ///
     Key
         (homology, ZZdFactorizationMap)
         (homology, ZZ, ZZdFactorizationMap)
-	(cohomology, ZZ, ZZdFactorizationMap)
+        (cohomology, ZZ, ZZdFactorizationMap)
+        (homology, ZZ, ZZ, ZZdFactorizationMap)
     Headline
-        induced map on homology or cohomology
+        induced map on homology of periodic complexes
     Usage
-        h = HH f
+        HH f
+        HH_i f
+        homology(i,j,f)
     Inputs
         f:ZZdFactorizationMap
+            a commuting map between periodic complexes
     Outputs
-        h:ZZdFactorizationMap
+        :ZZdFactorizationMap
+            for total homology in period two or for all components of one amplitude
+            in higher periods. A component of homology is @ofClass Matrix@.
     Description
         Text
-            Homology defines a functor from the category of ZZ/d-graded complexes
-            to itself.  Given a map of ZZ/d-graded complexes $f : C \to D$,
-            this method returns the induced map $HH f : HH C \to HH D$.
-        Text
-            To directly obtain the $n$-th map in $h$, use {\tt HH_n f} or
-            {\tt HH^n f}.  By definition {\tt HH^n f === HH_(-n) f}.
-            This can be more efficient, as it will compute only the desired
-            induced map. Note that this method does not check whether the
-	    differentials in the factorization compose to 0, so the user should
-	    verify this for themselves using @TO isZZdComplex@ or a direct check.
-        Text
-            If $f$ commutes with the differentials, then these induced
-            maps are well defined.
+            In period two, @TT "HH f"@ is the map on both homology modules,
+            and @TT "HH_i f"@ is its component in degree $i$.
+            In period $p>2$, @TT "HH_j f"@ collects the induced maps of amplitude
+            $j$ for $1\leq j<p$. The component in degree $i$ is
+            @TT "homology(i,j,f)"@. See @TO (homology,ZZ,ZZ,ZZdFactorization)@
+            for the cycles and boundaries defining these modules.
         Example
             S = ZZ/101[a,b];
             R = S/(a^3+b^3);
@@ -4810,7 +4608,7 @@ doc ///
 	    being commuted.
             This method implements this isomorphism for ZZ/2-graded factorizations.
         Text
-            Using two term complexes of small rank,
+            Using period-two factorizations of small rank,
             we see that this isomorphism need not be the identity map.
         Example
             S = ZZ/101[a,b];
@@ -4855,7 +4653,7 @@ doc ///
             assert(f*h1 == id_(D**C))
     Caveat
         This method will still run when the factorizations have period > 2, but the resulting
-	map will not be a well-defined morphism of factorizations.
+	map need not commute with the differentials.
     SeeAlso
         (tensorCommutativity, Module, Module)
         (tensorAssociativity, ZZdFactorization, ZZdFactorization, ZZdFactorization)
@@ -4884,10 +4682,10 @@ doc ///
             the associativity of tensor products of ZZ/d-graded factorizations.
             This method implements this isomorphism for ZZ/d-graded factorizations. Note
 	    that although @TO tensorCommutativity@ requires the factorizations to have
-	    period 2 to be a well defined morphism, this function returns a well-defined
+	    period 2 for its commutativity guarantee, this function returns a well-defined
 	    factorization morphism regardless of the period.
         Text
-            Using two term complexes of small rank,
+            Using period-two factorizations of small rank,
             we see that this isomorphism need not be the identity map.
         Example
             S = ZZ/101[a,b];
@@ -4965,12 +4763,15 @@ doc ///
 doc ///
     Key
         (isQuasiIsomorphism, ZZdFactorizationMap)
+        [isQuasiIsomorphism, Concentration]
     Headline
          whether a map of ZZ/d-graded factorizations is a quasi-isomorphism
     Usage
          isQuasiIsomorphism f
     Inputs
          f:ZZdFactorizationMap
+         Concentration => Sequence
+             optional inclusive bounds on the homological degrees to test
     Outputs
          :Boolean
              that is true when $f$ is a morphism of ZZ/d-graded factorizations
@@ -4978,9 +4779,20 @@ doc ///
              isomorphisms
     Description
         Text
-            The @TO2((cone, ZZdFactorizationMap), "cone")@ of a 
-            map $f \colon C \to D$ is acyclic
-            exactly when $f$ is a quasi-isomorphism.
+            For periodic complexes this tests the maps on homology induced by a
+            degree-zero morphism. By default it checks every residue. With
+            {\tt Concentration => (a,b)} it checks the residues represented
+            by the integers $a,\ldots,b$ modulo the period $p$. At each
+            selected residue it tests all amplitudes $1,\ldots,p-1$.
+        Example
+            R = QQ[x];
+            A = ZZdfactorization{0_R,0_R,0_R};
+            m = id_(R^1);
+            h = map(A,A,{m,m,0*m});
+            assert isQuasiIsomorphism id_A
+            assert(isFactorizationMorphism h and not isQuasiIsomorphism h)
+            assert isQuasiIsomorphism(h, Concentration => (0,1))
+            assert(homology(2,1,h) == 0 and homology(2,1,A) == R^1)
         Example
             S = ZZ/101[a,b];
             R = S/(a^3+b^3);
@@ -5226,11 +5038,13 @@ doc ///
 	   an integer specifying the period of the resulting factorization or factorization map
     Outputs
         :ZZdFactorization
+            for a complex, or @ofClass ZZdFactorizationMap@ for a complex map
     Description
         Text
-            Any complex can be viewed as a ZZ/d-graded factorization of 0 by
-	    grouping all terms in homological degrees that are the same, modulo
-	    the period.
+            Folding a bounded complex groups its terms by homological degree modulo $d$.
+            For $d\ge 2$, the folded differential has $d$th power zero because the
+            original differential squares to zero. In period one the first power
+            is the differential itself.
         Example
 	    Q = QQ[x_1..x_3];
 	    K = koszulComplex vars Q
@@ -5242,17 +5056,20 @@ doc ///
 	    f3K.dd^2
 	    isZZdComplex(f3K)
 	Text
-	    When the specified period is longer than the actual complex, the
-	    output will just be the complex but viewed with additional zero positions.
+	    If the support lies in an interval of fewer than $d$ consecutive degrees,
+            each occupied residue contains just one term of the original complex.
 	Example
 	    K' = koszulComplex {x_1,x_2}
 	    Fold(K',4)
 	    Fold(K',5)
 	Text
-	    The Fold function is also functorial and can be applied to complex maps.
+	    Folding preserves degree-zero morphisms and their compositions. For a map
+            of degree $n$ in period $d>2$, supply a ring with the distinguished root
+            $t$. The component at ordinary degree $k$ is multiplied by
+            $(-1/t)^{nk+n(n-1)/2}$ to convert the chain-map sign to the periodic
+            commutation convention.
 	Example
-	    Fold(id_K, 2)
-	    oo == id_(Fold(K,2))
+            assert(Fold(id_K,2) == id_(Fold(K,2)))
 	    f = randomComplexMap(K, K', Cycle => true)
 	    ff = Fold(f,2)
 	    isCommutative Fold(f, 2)
@@ -5296,8 +5113,8 @@ doc ///
 	    C2.dd
 	    C2.dd^2
     Caveat
-        There are no checks implemented for whether the ambient ring is actually a hypersurface. The user
-	should make sure the input module $M$ satisfies the conditions put forth above.
+        Supply a module over a hypersurface. A module of finite projective dimension
+        has zero stable tail.
     SeeAlso
         "Making ZZdFactorizations"
         koszulMF
@@ -5325,8 +5142,8 @@ doc ///
         Text
             Constructs a Koszul matrix factorization from a list and a polynomial, where the factorization is built
 	    by writing the ring element as a linear combination of the ring elements in the list. If the list is instead
-	    and ideal, then the factorization is built with respect to a generating set of the ideal. If no list or ring is specified,
-	    then the command constructs the factorization with respect the the homogeneous maximal ideal.
+	    an ideal, then the factorization uses its generators. If the polynomial is the only argument,
+	    then the command constructs the factorization with respect to the homogeneous maximal ideal.
         Example
             R = QQ[x,y,z]
             I = ideal(x^2*y, y^3*z)
@@ -5343,8 +5160,7 @@ doc ///
 	    isNullHomotopic id_K3
 	    nullHomotopy id_K3
     Caveat
-        This method does not actually check if the ring element can be written as
-	a linear combination of the elements in the list.
+        The specified generators must generate an ideal containing the polynomial.
     SeeAlso
         "Making ZZdFactorizations"
         tailMF
@@ -5449,12 +5265,17 @@ doc ///
             A symbol or RingElement representing the name assigned to the new indeterminate
     Outputs
         :Ring
+            for ring input. For a factorization or a factorization map the output
+            is the corresponding object over the extended ring.
     Description
         Text
-            When working with ZZ/d-graded factorizations of period > 2, the operations are often
-	    dependent on the existence of a distinguished primitive root of unity. The {\tt adjoinRoot} command
-	    allows the user to adjoin or specify a distinguished root of unity to either a ring or
-	    a @TO ZZdFactorization@/@TO ZZdFactorizationMap@.
+            In period $d>2$, operations such as tensor products use a distinguished
+            element $t$ of the coefficient ring satisfying $\Phi_d(t)=0$, where
+            $\Phi_d$ is the $d$th cyclotomic polynomial. Over a field of
+            characteristic prime to $d$, this means that $t$ has order $d$.
+            The ring overload constructs $R[t]/(\Phi_d(t))$ and records the
+            residue class of $t$. The object and map overloads extend scalars
+            along the same ring map.
 	Text
 	    We will illustrate all of the methods of adjoining a distinguished root of unity, including
 	    the advantages/disadvantages of using certain methods.
@@ -5465,8 +5286,7 @@ doc ///
 	    Qt.rootOfUnity --stores the root of unity in the ring
 	    {t, t^2, t^3}
 	Text
-	    Any factorization of length > 2 constructed over the ring $Qt$ will automatically
-	    cache the distinguished root of unity $t$.
+            The resulting ring records a root for period $d$.
 	Example
             Dt = ZZdfactorization {x_1*1_Qt,x_2*1_Qt,x_3*1_Qt}
 	    Dt.cache.rootOfUnity
@@ -5484,19 +5304,18 @@ doc ///
 	    Ct' = C**St
 	    Ct'.cache.rootOfUnity
 	Text
-	    Sometimes a ring already has a distinguished root of unity without the need to adjoin
-	    a new variable. The user can specify such a distinguished root of unity in this case, and
-	    all constructions for factorizations of larger period will go through using this
-	    distinguished root of unifty.
-	Example
-	    R = ZZ/3[x,y,z]
-	    R.rootOfUnity = 1_R
+            A root already in the coefficient field can be specified directly.
+            In characteristic seven, 2 is a primitive cube root of unity.
+        Example
+            R = ZZ/7[x,y,z]
+            R.rootOfUnity = 2_R
+            assert(2_R^3 == 1 and 2_R != 1)
 	    Cx = ZZdfactorization {x,x,x}
 	    Cy = ZZdfactorization {y,y,y}
 	    Cz = ZZdfactorization {z,z,z}
 	    Cxyz = Cx**Cy**Cz
 	    Cxyz.dd
-	    Cxyz.dd^3
+	    assert(Cxyz.dd^3 == (x^3+y^3+z^3)*id_Cxyz)
         Text
 	    The user can also adjoin roots of unity directly to maps of factorizations, if needed.
 	Example
@@ -5516,16 +5335,17 @@ doc ///
     Headline
         Construct a trivial d-fold factorization of a monomial
     Usage
-        monomialMF(RingElement)
+        monomialMF(f)
     Inputs
-        RingElement:RingElement
-            A monomial in some polynomial ring
+        f:RingElement
+            A monomial in a standard-graded polynomial ring or a ring with variables of degree zero
     Outputs
         :ZZdFactorization
     Description
         Text
-            Constructs a trivial d-fold factorization of a degree d monomial, which is given by multiplying
-	    all variables of the monomial.
+            The period is the ordinary total degree of the nonconstant monomial.
+            Each occurrence of a variable contributes one rank-one differential.
+            The coefficient multiplies one differential, so every cyclic product equals the input.
         Example
 	    Q = QQ[x..z]
             f = x*y^2*z^3
@@ -5552,11 +5372,13 @@ doc ///
     Headline
         Constructs a Koszul d-fold factorization of a homogeneous element of degree d
     Usage
-        linearMF(RingElement)
+        linearMF(f)
+        linearMF(f,t)
     Inputs
-        RingElement:RingElement
-            A ring element and a Symbol of RingElement, specifying the name of a distinguished
-	    root of unity if one needs to be adjoined.
+        f:RingElement
+            a polynomial homogeneous in ordinary total degree. Use a standard-graded
+            polynomial ring or give all variables degree zero. The optional symbol or
+            ring generator $t$ names the root of unity to adjoin.
     Outputs
         :ZZdFactorization
     Description
@@ -5590,16 +5412,15 @@ doc ///
     Headline
         Generates a linear d-fold factorization of a random degree d polynomial
     Usage
-        randomLinearMF(ZZ, Ring)
+        randomLinearMF(d, R)
+        randomLinearMF(d, R, t)
     Inputs
-        ZZ:ZZ
-            An integer representing the degree
-        Ring:Ring
-            The ring object
-        RingElement:RingElement
-            An element in the ring
-        Symbol:Symbol
-            A symbol representing the indeterminate
+        d:ZZ
+            the positive degree of the random polynomial
+        R:Ring
+            a standard-graded polynomial ring
+        t:Symbol
+            optional symbol or ring generator naming the root to adjoin
     Outputs
         :ZZdFactorization
     Description
@@ -5631,11 +5452,10 @@ doc ///
         :ZZ
     Description
          Text
-            Calculates the Euler characteristic of a ZZdFactorization. To be well-defined, the input should be a complex.
-            This method calculates the Euler characteristic by computing
-	    $$\ell_R (H_0 (C)) - \ell_R (H_1 (C))$$
-	    where $C$ is some ZZ/2-graded complex. An easy way to construct such complexes is to take
-	    the endomorphisms of a matrix factorization arising from an isolated singularity.
+            For a two-periodic complex $C$ whose two homology modules have finite length,
+            the Euler characteristic is
+            $$\ell_R(H_0(C))-\ell_R(H_1(C)).$$
+            Endomorphisms of matrix factorizations over isolated singularities give examples.
          Example
             S = ZZ/101[a..c]
 	    C = koszulMF(a^3+b^3+c^3)
@@ -5646,8 +5466,6 @@ doc ///
 	    D = koszulMF(a*b - c*d)
 	    F = Hom(D,D)
 	    euler(F)
-    Caveat
-        In order to be well-defined, the input should be a complex (ie, the differential should square to 0).
     SeeAlso
         "Making ZZdFactorizations"
 ///
@@ -5662,30 +5480,33 @@ doc ///
     Headline
         Converts a factorization into a complex
     Usage
-        unfold(ZZdFactorization, L)
-        unfold(ZZdFactorization, d)
+        unfold(F,L)
+        unfold(F,d)
     Inputs
-        ZZdFactorization:ZZdFactorization
-            A ZZdFactorization
+        F:ZZdFactorization
+            or @ofClass ZZdFactorizationMap@
         L:List
-            A list specifying the endpoint homological degrees
+            the inclusive homological endpoints $a,b$ with $a\leq b$
         d:ZZ
-            An integer representing the endpoint homological degree
+            the right endpoint when the left endpoint is zero
     Outputs
         :Complex
+            for a factorization, or @ofClass ComplexMap@ for a map
     Description
         Text
-            Converts a factorization into a complex, where the list specifies the endpoint homological degrees.
-            This method converts a factorization into a complex by specifying the homological degrees.
-	    If a single integer is provided, it takes homological endpoints from degrees 0 to d.
+            The term in each degree $i$ of the interval is $F_i$. Only
+            differentials with both endpoints in the interval are retained.
         Example
             S = ZZ/101[a..c];
 	    C = koszulMF(a^3+b^3+c^3)
 	    E = Hom(C,C)
-	    Eu = unfold(E, {-3,3})
-	    isWellDefined Eu
-	    concentration Eu
-	    prune HH_0 Eu == prune HH_0 E
+            Eu = unfold(E, {-3,3})
+            assert isWellDefined Eu
+            assert(concentration Eu == (-3,3))
+            assert(prune HH_0 Eu == prune HH_0 E)
+            A = ZZdfactorization{S^1,S^2};
+            V = unfold(A,{1,3});
+            assert(V_1 == A_1 and V_2 == A_2 and HH_2 V == A_2)
 	Text
 	    If only one integer is specified, then the start point of the unfolded object is assumed
 	    to be homological degree 0. Beware as well that unfolding a factorization of a
@@ -5703,10 +5524,13 @@ doc ///
 	    E'.dd_0 --the information of the 0th differential has been lost
 	    Fold(unfold(E,2), 2)
 	Text
-	    This method is also functorial, applying to factorization maps with the same syntax.
+	    For a map of degree $k$, the source interval is $[a,b]$ and the target
+            interval is $[a+k,b+k]$. The component in degree $i$ is multiplied by
+            $((-1)^k t^k)^{i-a}$ to use the ordinary chain-map sign, where $t$ is the
+            distinguished root for the cyclic differential. In period two this factor is one.
 	Example
 	    Id = unfold(id_E, {-2,2})
-	    Id == id_(source Id)
+	    assert(Id == id_(source Id))
 	    isCommutative Id
     SeeAlso
         Fold
@@ -5799,16 +5623,18 @@ doc ///
     Headline
         Constructs the trivial matrix factorization of an element f
     Usage
+        trivialMF(M, f)
+        trivialMF(d, M, f)
         trivialMF(d, i, M, f)
     Inputs
         d:ZZ
-            The period of the desired factorization
+            The positive period of the desired factorization
 	i:ZZ
-	    The homological degree that the module M will appear in
+            The index of the differential given by multiplication by f
         M:Module
             A module
-        RingElement:RingElement
-            An element in the ring of M
+        f:RingElement
+            an element of the ring of $M$, or an integer in the four-argument form
     Outputs
         :ZZdFactorization
     Description
@@ -5848,8 +5674,10 @@ doc ///
         :RingElement
     Description
         Text
-            This method determines the potential of the factorization $C$ by first checking if $C$ a well-defined factorization using the isdFactorization function.
-	    If it is, it returns the potential \( f \); otherwise, it throws an error.
+            This method uses @TO isdFactorization@ to find $f$ satisfying
+            $(d^C)^d=f\,\mathrm{id}_C$, and raises an error if no such scalar exists.
+            On presented modules the potential is determined modulo the common
+            annihilator of the components. If $(d^C)^d=0$, this method returns zero.
         Example
             Q = ZZ/101[a..d]
 	    f = a^2+b^2+c^2+d^2
@@ -5896,11 +5724,9 @@ doc ///
 	    isCommutative g
 	    prune ker g
 	    oo.dd
-	Text
-	    It turns out that the kernel of this projective when the period is 2 is isomorphic
-	    to the shift of the original factorization. In general, the kernel of the projective
-	    covering map gives a canonical method of defining the @TO suspension@ of a d-fold
-	    factorization.
+        Text
+            The kernel of a projective cover and the cokernel of an injective cover give
+            the syzygy and suspension constructions, respectively.
     SeeAlso
         suspension
 	injectiveCover
@@ -5939,12 +5765,9 @@ doc ///
 	    isCommutative g
 	    F = prune coker g
 	    oo.dd
-	    F == D[1]
-	Text
-	    In this case, using the cokernel into the injective cover gives a factorization
-	    that is directly equal to the shift of a 2-periodic factorization. In general the
-	    cokernel of this inclusion natural defines a suspension functor on the category
-	    of d-fold factorizations.
+            assert(F == suspension D)
+        Text
+            The cokernel of the canonical inclusion gives the @TO suspension@ after pruning.
 ///
 
 doc ///
@@ -5963,26 +5786,26 @@ doc ///
         ZZdFactorization:ZZdFactorization
             A ZZdFactorization object representing a d-fold factorization
         ZZ:ZZ
-            An integer representing the dimension
+            the number of iterations
         ZZdFactorizationMap:ZZdFactorizationMap
             A ZZdFactorizationMap object representing a map of factorizations
     Outputs
         :ZZdFactorization
+            for a factorization, or @ofClass ZZdFactorizationMap@ for a morphism
     Description
         Text
-	    The suspension of a d-fold factorization may be canonically defined by taking the cokernel
-	    of the natural embedding of a factorization into its injective cover. When $d=2$, this recovers
-	    the shift functor of a factorization, but when $d > 2$ this object is an indecomposable yet
-	    nonminimal ZZ/d-graded factorization. 
+            Suspension takes the cokernel of the embedding into the injective cover,
+            followed by pruning. A morphism induces a map between these cokernels.
+            In period two the following example displays an isomorphism with the signed shift.
         Example
-           Q = ZZ/101[a,b,c];
-	   D = koszulMF(a^3+b^3+c^3)
-	   D.dd
-	   suspension D
-	   oo == D[1]
-	   suspension(2, D) == D
+            Q = ZZ/101[a,b,c];
+            D = ZZdfactorization{a,b};
+            V = suspension D; W = D[1];
+            u = map(W,V,i -> map(W_i,V_i,1));
+            assert(isCommutative u and u^-1*u == id_V and u*u^-1 == id_W)
 	   C = linearMF(a^3+b^3,t)
 	   sC = suspension(C)
+           assert(suspension id_C == id_sC)
 	   sC.dd
 	   sC.dd^3
 	   suspension(3,C)
@@ -6000,38 +5823,36 @@ doc ///
 doc ///
     Key
         randomTailMF
+        WellDefined
         (randomTailMF, RingElement, ZZ, ZZ, ZZ)
+        [randomTailMF, WellDefined]
 	(randomTailMF, RingElement, ZZ, ZZ)
 	(randomTailMF, RingElement)
     Headline
         Construct a matrix factorization from a high syzygy of a random module over a hypersurface
     Usage
+        randomTailMF(f)
+        randomTailMF(f, n, m)
         randomTailMF(f, n, m, deg)
     Inputs
         f:RingElement
             A ring element representing a nonzerodivisor on the ambient ring
         n:ZZ
-            \( n \): The bound controlling the size of the presentation of the module
-	m:ZZ
-            - \( m \): The bound controlling the size of the presentation of the module
-	deg:ZZ
-            - \( d \): The degree bound on the generators
+            number of rows in the random presentation
+        m:ZZ
+            number of columns in the random presentation
+        deg:ZZ
+            upper bound on the random row shifts
+        WellDefined => Boolean
+            whether to retry until the component ranks agree
     Outputs
         :ZZdFactorization
-	    A matrix factorization built from a high syzygy of a random coker presented as the cokernel
-	    of a map $R^m \to R^n$ with entries at most degree $d$.
+            the tail associated to the cokernel of this presentation over the hypersurface
     Description
         Text
-            If no degree is specified, then a random list of degrees with values ranging from 1 to 10 is chosen.
-	    If no parameters on the presentation matrix are specified, then random values between 1 and 10
-	    are chosen. It is highly recommended that one specifies bounds when working over a ring with
-	    more than 3 variables, since the computations may get out of hand if the presentation size
-	    is randomly chosen to be too large.
-	    This function is mostly meant as a helper function for generating interesting examples of
-	    matrix factorizations en masse. Note that for certain parameters this function may take some time
-	    to run, since the code will continue to generate examples until it obtains a well-defined
-	    matrix factorization (if it does not do this, the ranks of the modules in resulting factorization
-	    may not be equal).
+            The row shifts are sampled between one and the degree bound. Omitting the bound
+            selects it from 1 through 10. With only $f$ as input the row count $n$ is chosen
+            from 1 through 10 and the column count from $n+2$ through $n+10$.
         Example
             Q = ZZ/101[x_1..x_3]
             f = random(2,Q)
@@ -6047,8 +5868,7 @@ doc ///
 	    E = randomTailMF(g)  --without specifying presentation bounds or degree bounds
 	    isdFactorization E
 	Text
-	    If the user does not care about whether the output is a well-defined factorization, use the option
-	    {\tt WellDefined => false}.
+            To keep the first random presentation regardless of the component ranks, pass @TT "WellDefined => false"@.
 	Example
 	    E' = randomTailMF(g, 1, 2, 2, WellDefined => false)
     SeeAlso
@@ -6080,18 +5900,19 @@ doc ///
         Text
             For each sequence of elements $f_1 , \dots , f_c \in S$ annihilating the homology of a complex,
 	    there is an associated system of higher homotopies that can be used to construct a matrix
-	    factorization of $f_1 t_1 + f_2 t_2 + \cdots + f_c t_c \in S[t_1, \dots , t_c]$. When $c= 1$,
-	    this simply recovers a matrix factorization of $f = f_1$. This function uses existing
-	    commands from the @TO CompleteIntersectionResolutions@ package.
+            factorization of $\sum_{i=1}^c f_i t_i$ over $S[t_1,\ldots,t_c]$.
+            A singleton list still introduces $t_1$. Passing a ring element $f$
+            directly constructs a factorization of $f$ over $S$.
         Example
             S = ZZ/101[x,y,z]
 	    K = koszulComplex vars S
 	    L = {x^2,y^2,z^2}
 	    H = higherHomotopyFactorization(L, K)
 	    H.dd
-	    isdFactorization H
-	    H' = higherHomotopyFactorization(x^3+y^3+z^3, K)
-	    H'.dd
+            T = ring H;
+            assert(potential H == sum(#L,i -> sub(L#i,T)*T_i))
+            H' = higherHomotopyFactorization(x^3+y^3+z^3, K)
+            assert(potential H' == x^3+y^3+z^3)
 	Text
 	    The terms of the higher homotopies can be accessed from the differentials. For instance,
 	    each component of a higher homotopy is a map $C_i \to C_{i+t}$ for some odd integer $t$.
@@ -6115,8 +5936,6 @@ doc ///
 	    Cn = higherHomotopyFactorization(x^3+y^3, C)
 	    Cn.dd
 	    Cn.dd^2
-	Text
-	    This function can also be used to construct matrix factor
     SeeAlso
         "Making ZZdFactorizations"
 	toBranchedCover
@@ -6127,18 +5946,15 @@ doc ///
         toBranchedCover
         (toBranchedCover, ZZdFactorization, Symbol)
 	(toBranchedCover, ZZdFactorization, RingElement)
-	zeroOutDegrees
-	(zeroOutDegrees, Ring)
-	(zeroOutDegrees, ZZdFactorization)
     Headline
-        Converts a d-fold matrix factorization into a maximal Cohen-Macaulay module over a d-fold branched cover of the potential
+        Present a maximal Cohen-Macaulay module on a branched cover
     Usage
         toBranchedCover(C, z)
     Inputs
         C: ZZdFactorization
-            The input d-fold matrix factorization
+            a matrix factorization over a ring whose variables have degree zero
         z: Symbol
-            The symbol representing the new variable in the branched cover
+            or a ring generator naming the new variable in the cover
     Outputs
         :Matrix
 	    A matrix, whose cokernel is a maximal Cohen-Macaulay module over the ring $R[z]/(z^d + f)$,
@@ -6148,10 +5964,8 @@ doc ///
             This method converts a d-fold matrix factorization into a d-fold branched cover of the potential,
             where the potential is the polynomial associated with the factorization.
             The Symbol z specifies the name of the new variable introduced in the branched cover.
-            The input is assumed to be a well-defined factorization.
-            In the following example, the zeroOutDegrees function is used to ensure that modules
-	    over the resulting branched cover are well-behaved with respect to the pushforward
-	    along the natural map $S \to S[z]/(z^d + f)$.
+            For $d>2$ the coefficient ring needs a distinguished $d$th root of unity.
+            In the following example @TO zeroOutDegrees@ gives the base variables degree zero.
         Example
             S = zeroOutDegrees (ZZ/101[a..c])
 	    C = koszulMF(a^3+b^3+c^3)
@@ -6161,29 +5975,65 @@ doc ///
 	Text
 	    This method works for factorizations of arbitrary period:
 	Example
-	    D = linearMF(a^4 + b^4, t)
+	    Q = adjoinRoot(4,S,symbol t);
+            A = ZZdfactorization toList(4:sub(a,Q));
+            B = ZZdfactorization toList(4:sub(b,Q));
+            D = A**B;
+            assert(period D == 4 and potential D == sub(a^4+b^4,Q))
 	    N = toBranchedCover(D, z)
 	    liftN = sub(N, ambient ring N)
 	    prune ker liftN == 0 --again, must be MCM
 	Text
-	    The user can convert the MCM module over a branched cover back into a factorization
-	    using the @TO branchedToMF@ function. Composing these functors yields a folded version
-	    of the original factorization (with a negative sign), an insight originally noted by Knorrer.
+	    The following examples convert the presentation back using @TO branchedToMF@.
+            Multiplication by the branch coordinate on its cokernel is the
+            differential in each position. Its $d$th power is the negative
+            of the original potential.
 	Example
 	    bC = branchedToMF(M, S) --specifying S substitutes back into the original ring
 	    bC.dd
 	    C.dd
-	    isdFactorization bC
+            assert(potential bC == -potential C)
 	    bD = branchedToMF(N, ring D)
-	    bD.dd --notice the block structure
-	    D.dd
-	    isdFactorization bD
+            assert(period bD == period D)
+            assert(potential bD == -potential D)
     SeeAlso
         "Making ZZdFactorizations"
 	branchedToMF
         higherHomotopyFactorization
 ///
-
+doc ///
+    Key
+        zeroOutDegrees
+        (zeroOutDegrees, Ring)
+        (zeroOutDegrees, ZZdFactorization)
+    Headline
+        Give the polynomial variables degree zero
+    Usage
+        zeroOutDegrees R
+        zeroOutDegrees C
+    Inputs
+        R:Ring
+            a polynomial ring or a quotient of a polynomial ring
+        C:ZZdFactorization
+            a factorization over such a ring
+    Outputs
+        :Ring
+            for a ring, or @ofClass ZZdFactorization@ after changing the ring of a factorization
+    Description
+        Text
+            For polynomial towers the method flattens the presentation, retaining
+            the defining relations and assigning degree zero to all the variables.
+            A distinguished root of unity is carried to its image in the new ring.
+        Example
+            P = QQ[x];
+            R = P/(x^2);
+            S = zeroOutDegrees R;
+            assert(S_0^2 == 0 and degree S_0 == {0})
+            C = ZZdfactorization{R_0,R_0};
+            assert isZZdComplex zeroOutDegrees C
+    SeeAlso
+        toBranchedCover
+///
 
 doc ///
     Key
@@ -6199,20 +6049,21 @@ doc ///
 	branchedToMF(M, R)
     Inputs
         M: Module
-            The input module, a MCM over the branched cover $S[z]/(z^d + f)$
+            a module over the branched cover $S[z]/(z^d + f)$, or a
+            @TO Matrix@ presenting the module as its cokernel
+        R: Ring
+            optional target for changing scalars from $S$
     Outputs
         :ZZdFactorization
 	    A ZZ/d-graded factorization with potential $-f$.
     Description
         Text
-            This method converts a maximal Cohen-Macaulay module over a d-fold branched cover
-	    into a ZZ/d-graded factorization. This method is designed to try to order the rows and
-	    columns of the matrices in such a way that one can deduce the decomposable block structure,
-	    should one exist. We first illustrate how to obtain a factorization from a high syzygy
-	    of a module over a branched cover.
-	    In the following, the zeroOutDegrees function is used to ensure that modules
-	    over the resulting branched cover are well-behaved with respect to the pushforward
-	    along the natural map $S \to S[z]/(z^d + f)$.
+            Restricting scalars makes multiplication by $z$ an $S$-linear
+            endomorphism $T$ of $M$. Since $T^d=-f\,\mathrm{id}_M$, the
+            periodic sequence with $T$ at every differential has potential
+            $-f$. For matrix input the method first groups the generators
+            and relations by degree modulo $d$ and takes the cokernel.
+            The following example computes this sequence from a high syzygy.
         Example
             S = zeroOutDegrees (ZZ/101[a..c]) 
             f = a^3 + b^3 + c^3;
@@ -6239,15 +6090,16 @@ doc ///
 	Text
 	    This method works for d-fold factorizations with d > 2 in the same way:
 	Example
-            Q = adjoinRoot(4, zeroOutDegrees (ZZ/101[a..b]), t)
-	    g = a^4+b^4
-	    bQ = Q[z]/(z^4 + g)
-	    G = freeResolution(ideal(a,b,z), LengthLimit => 3)
-	    D = branchedToMF G.dd_3
-	    D.dd
+            A = zeroOutDegrees (ZZ/101[a,b]);
+            Q = adjoinRoot(4,A,symbol t);
+            g = sub(A_0^4+A_1^4,Q);
+            bQ = Q[w]/(w^4 + g);
+            G = freeResolution(ideal(sub(A_0,bQ),sub(A_1,bQ),w), LengthLimit => 3);
+            D = branchedToMF G.dd_3
+            assert(period D == 4 and potential D == -g)
 	Text
-	    In this case, we obtain something that looks like a fold of the Koszul factorization of the potential, but padded with
-	    additional identity maps so that the resulting period is 4.
+            The fourfold composite acts by multiplication by $-g$, since the
+            branch coordinate satisfies $w^4=-g$.
     SeeAlso
         "Making ZZdFactorizations"
 	toBranchedCover
@@ -6298,23 +6150,23 @@ doc ///
         (rk1MCM2gen, List, ZZ)
 	(rk1MCM2gen, List)
     Headline
-        Construct every possible rank 1, 2-generated maximal Cohen-Macaulay module over the cubic Fermat hypersurface in 4 variables
+        Construct a family of rank-one MCM modules on a Fermat cubic
     Usage
         rk1MCM2gen(L,d)
     Inputs
         L:List
 	    any permutation of the set {2,3,4}
 	d:ZZ
-	    any integer specifying the characteristic of the ambient field
+            zero for rational coefficients, or a prime for positive characteristic
     Outputs
         :ZZdFactorization
 	    A matrix factorization corresponding to a rank 1, 2-generated maximal Cohen-Macaulay module over
 	    the cubic Fermat hypersurface in 4 variables.
     Description
         Text
-            This method constructs every possible rank 1, 2-generated maximal Cohen-Macaulay module
-	    (up to isomorphism) over the cubic Fermat hypersurface in 4 variables. It is known that such
-            MCM modules are parametrized by all permutations of $\{ 2, 3 ,4 \}$.
+            Each permutation of $\{2,3,4\}$ selects a determinantal presentation of
+            $x_1^3+x_2^3+x_3^3+x_4^3$. Its parameters $a,b$ satisfy
+            $a^2-a+1=b^2-b+1=0$. Specializing these parameters gives members of this family.
         Example
             H = hashTable for i in permutations {2,3,4} list i => rk1MCM2gen(i,0);
 	    H#{2,3,4}.dd
@@ -6323,7 +6175,7 @@ doc ///
 	    H#{4,3,2}.dd
 	    H#{4,2,3}.dd
 	    H#{3,4,2}.dd
-	    for i in permutations {2,3,4} list potential H#i
+            assert all(values H,F -> (Q := ring F; potential F == sum(4,i -> Q_i^3)))
     SeeAlso
         mooreMF
         adjointFactorization
@@ -6338,32 +6190,189 @@ doc ///
         adjointFactorization
 	(adjointFactorization, Matrix)
     Headline
-        Constructs matrix factorization of a determinant of a matrix
+        Factor a determinant using the adjugate matrix
     Usage
         adjointFactorization M
     Inputs
         M: Matrix
-	    A square matrix
+	    a square matrix between free modules
     Outputs
         : ZZdFactorization
             The matrix factorization of the determinant of M determined by the adjoint matrix
     Description
         Text
-            Given a matrix $M$, the adjoint matrix $M'$ is the matrix satisfying $M \cdot M' = M' \cdot M = \det(M) id$.
-	    This means that any square matrix induces a matrix factorization of its determinant, and this
-	    function implements this induced matrix factorization.
+            For $M : P \to Q$, the first differential is $M$ and the return
+            differential is its adjugate $M' : Q \to P$, the transpose of
+            the cofactor matrix. The two components retain the given module
+            gradings of $P$ and $Q$. The composites are $MM'=\det(M)\,\mathrm{id}_Q$
+            and $M'M=\det(M)\,\mathrm{id}_P$. For the empty matrix, the
+            determinant is one and both modules are zero. Every scalar acts
+            as zero on these modules, so @TO potential@ returns zero.
         Example
             Q = QQ[x_(1,1)..x_(3,3)]
 	    M = genericMatrix(Q,3,3)
 	    F = adjointFactorization M
 	    F.dd
-	    potential F == determinant M
+            assert(F.dd_1 == M and potential F == determinant M)
+            assert(F.dd^2 == det(M)*id_F)
     SeeAlso
         mooreMF
         rk1MCM2gen
 	"Preprogrammed examples and operations"
 ///
 
+
+
+doc ///
+    Key
+        (extend, ZZdFactorization, ZZdFactorization, Matrix)
+        (extend, ZZdFactorization, ZZdFactorization, Matrix, Sequence)
+        [extend, Verify]
+    Headline
+        extend one component to a commuting map around the period
+    Usage
+        extend(D,C,m)
+        extend(D,C,m,(j,i))
+    Inputs
+        D:ZZdFactorization
+            the target
+        C:ZZdFactorization
+            the source, of the same period and over the same ring
+        m:Matrix
+            a map from $C_i$ to $D_j$
+        Verify => Boolean
+            the component extension is checked for either value of this option
+    Outputs
+        :ZZdFactorizationMap
+    Description
+        Text
+            The method solves the cyclic commutation equations for a map of degree $j-i$
+            whose component at $i$ equals $m$. The default pair is $(0,0)$.
+            If the prescribed component has no commuting extension, the method raises an error.
+        Example
+            R = QQ[x,y];
+            C = ZZdfactorization{x,y};
+            g = extend(C,C,id_(C_1),(1,1));
+            assert(g_1 == id_(C_1) and isCommutative g)
+    SeeAlso
+        (inducedMap, ZZdFactorization, ZZdFactorization)
+        (isCommutative, ZZdFactorizationMap)
+///
+
+doc ///
+    Key
+        (support, ZZdFactorization)
+    Headline
+        list the residues with a nonzero component module
+    Usage
+        support C
+    Inputs
+        C:ZZdFactorization
+    Outputs
+        :List
+            the occupied residues in increasing order, from zero through the period minus one
+    Description
+        Example
+            R = QQ[x,y];
+            C = ZZdfactorization(R^1,3,Base=>-1);
+            assert(support C == {2} and period C == 3)
+    SeeAlso
+        (period, ZZdFactorization)
+///
+
+doc ///
+    Key
+        (basis, ZZ, ZZdFactorization)
+        (basis, List, ZZdFactorization)
+        [basis, Degree]
+        [basis, Limit]
+        [basis, SourceRing]
+        [basis, Strategy]
+        [basis, Truncate]
+        [basis, Variables]
+    Headline
+        take a basis in a specified internal degree
+    Usage
+        basis(a,C)
+    Inputs
+        a:ZZ
+            or a list giving a multidegree
+        C:ZZdFactorization
+    Outputs
+        :ZZdFactorization
+    Description
+        Text
+            With degree-zero homogeneous differentials, applying @TT "basis"@ to the
+            component matrices gives their action on the chosen graded pieces.
+            For a single occupied residue, the method returns the source of the
+            module basis map at that residue. Options are passed to the underlying module or matrix basis computation.
+        Example
+            R = QQ[x,y];
+            C = ZZdfactorization(R^1,3,Base=>2);
+            B = basis(2,C);
+            assert(support B == {2} and rank B_2 == 3 and period B == 3)
+    SeeAlso
+        (support, ZZdFactorization)
+        (truncate, ZZ, ZZdFactorization)
+///
+
+doc ///
+    Key
+        (truncate, ZZ, ZZdFactorization)
+        (truncate, List, ZZdFactorization)
+    Headline
+        truncate a factorization in its internal grading
+    Usage
+        truncate(a,C)
+    Inputs
+        a:ZZ
+            or a list giving a multidegree
+        C:ZZdFactorization
+    Outputs
+        :ZZdFactorization
+    Description
+        Text
+            Apply @TO truncate@ in internal degree $a$ to the component matrices.
+            For an object concentrated in one residue this is the module truncation
+            at that residue. The homological period is preserved.
+        Example
+            R = QQ[x,y];
+            C = ZZdfactorization(R^1,3,Base=>2);
+            T = truncate(2,C);
+            assert(T_2 == truncate(2,C_2) and support T == {2} and period T == 3)
+    SeeAlso
+        (basis, ZZ, ZZdFactorization)
+///
+
+doc ///
+    Key
+        (net, ZZdFactorization)
+        (net, ZZdFactorizationMap)
+        (expression, ZZdFactorizationMap)
+    Headline
+        display the periodic terms or component maps
+    Usage
+        net C
+        net f
+        expression f
+    Inputs
+        C:ZZdFactorization
+            or a @ofClass ZZdFactorizationMap@
+    Outputs
+        :Net
+            for @TT "net"@, or @ofClass Expression@ for @TT "expression"@
+    Description
+        Text
+            The net of a factorization shows one period with residue zero repeated
+            at the end. The net of a map shows its component matrices with their
+            source and target indices. The expression gives the corresponding
+            symbolic display.
+        Example
+            R = QQ[x,y];
+            C = ZZdfactorization{x,y};
+            net C
+            expression (id_C)
+///
 
 doc ///
     Key
@@ -6375,26 +6384,26 @@ doc ///
         fullCollapse(X, n, r)
     Inputs
         X: ZZdFactorization
-            The input d-fold factorization
+            a factorization of period $d\ge 3$
         n: ZZ
             Starting position for composing maps
         r: ZZ
-            Number of maps to compose
+            the number of maps in the first product, from $1$ through $d-1$
     Outputs
         : ZZdFactorization
             The resulting 2-fold factorization
     Description
         Text
-            This method converts a d-fold factorization into a 2-fold factorization by composing the maps in the specified positions.
-            It starts composing maps from position n and continues composing r maps.
-            The resulting 2-fold factorization is returned.
+            The first differential is the product $d_n d_{n+1}\cdots d_{n+r-1}$.
+            The second is the product of the remaining $d-r$ differentials, starting
+            at $n+r$. Both composites have the original potential.
         Example
 	    Q = ZZ/101[a,b];
 	    C = linearMF(a^4+b^4, t)
 	    C.dd
 	    C.dd^4
 	    C' = fullCollapse(C,2,1)
-	    isdFactorization C'
+	    assert(period C' == 2 and potential C' == potential C)
 	    E = Hom(C,C)
 	    prune HH_1 fullCollapse(E,2,1)
     SeeAlso
