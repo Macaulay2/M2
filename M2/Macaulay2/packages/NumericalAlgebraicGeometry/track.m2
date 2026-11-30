@@ -1182,6 +1182,26 @@ assert all(sols, s -> member(DecreasePrecision, first \ s.cache#"PrecisionHistor
 assert all(sols, s -> precision ring matrix s == 128)
 ///
 
+TEST /// -- adaptive precision: the scale of the equations does not matter
+-- The precision criterion works with magnitudes that are far outside the range
+-- of a double once squared (or multiplied with each other).
+needsPackage "NumericalAlgebraicGeometry"
+R = CC[x,t]
+scan({155, 200, -155}, e -> (
+	H = matrix{{10.^e*(x-1-t)}};
+	s = first trackHomotopy(H, {point{{1}}}, Precision=>infinity, EndZoneFactor=>0);
+	assert(status s === Regular and s.cache.LastT == 1);
+	assert(s.cache#"MaxPrecision" == 53); -- nothing here calls for more precision
+	assert areEqual(s, point{{2}}, Tolerance=>1e-6);
+	))
+-- equations of very different scales
+R = CC[x,y,t]
+H = matrix{{1e160*(x-1-t)}, {1e-160*(y-1+t/2)}}
+s = first trackHomotopy(H, {point{{1,1}}}, Precision=>infinity, EndZoneFactor=>0)
+assert(status s === Regular and s.cache#"MaxPrecision" == 53)
+assert areEqual(s, point{{2,1/2}}, Tolerance=>1e-6)
+///
+
 TEST /// -- example with speedup from tbb_for loop 
 needsPackage "ExampleSystems"                                                                                     
 T = katsura(10,CC_53)                                                                                             

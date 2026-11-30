@@ -106,6 +106,7 @@ struct HomotopyAlgorithm<M2::ARingRRR> {
 */
 
 class SLEvaluator;
+struct ScaledMagnitude;  // a magnitude of any size, for adaptive precision (SLP-imp.hpp)
 
 class M2SLEvaluator : public MutableEngineObject
 {
@@ -169,8 +170,11 @@ class SLEvaluatorConcrete : public SLEvaluator
   bool evaluate(const DMat<RT>& inputs, DMat<RT>& outputs);
   // bound[i] = first-order bound on the rounding error of output i of the last
   // evaluate() on this thread, in units of 2^-precision (see SLP-imp.hpp);
-  // false if compiled or nothing evaluated yet. Not virtual: RR/CC only.
-  bool evaluationErrorBound(std::vector<double>& bound);
+  // false if compiled or nothing evaluated yet. Not virtual: CC only (fixed
+  // or arbitrary precision).
+  bool evaluationErrorBound(std::vector<ScaledMagnitude>& bound);
+  // the error model behind it, for T = double or ScaledMagnitude
+  template <typename T> void errorModel(std::vector<T>& bound);
   void text_out(buffer& o) const;
   Homotopy* createHomotopy(SLEvaluator* Hxt, SLEvaluator* HxH);
 

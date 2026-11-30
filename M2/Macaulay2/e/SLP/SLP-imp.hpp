@@ -8,6 +8,7 @@
 //#include "m2tbb.hpp"
 #include <cstdlib>
 #include <cmath>
+#include <cfenv>
 #include <algorithm>
 #include <dlfcn.h>
 #include <gc/gc.h>
@@ -292,6 +293,146 @@ bool SLEvaluatorConcrete<RT>::evaluate(const DMat<RT>& inputs,
   }
 }
 
+// Magnitudes in the adaptive-precision error model and criterion may be far
+// outside the range of a double (MPFR numbers are, and so is the square of
+// 1e155), so they are never held in a plain double:
+//  - the criterion in the tracker works with base-2 logarithms (zero is
+//    -infinity);
+//  - the error model, which does arithmetic at every node of the program,
+//    works with ScaledMagnitude below, which costs little more than a double.
+
+// log2(2^a + 2^b)
+inline double log2Add(double a, double b)
+{
+  double hi = (a < b) ? b : a, lo = (a < b) ? a : b;
+  double d = lo - hi;
+  if (std::isnan(d)) return d;
+  if (d < -64) return hi;  // also lo = -infinity
+  return hi + std::log2(1.0 + std::exp2(d));
+}
+// A nonnegative number m * 2^e. The mantissa m is zero, infinite/NaN, or kept
+// within [2^-256, 2^256], so that a sum, product or quotient of two mantissas
+// can not overflow or underflow; the exponent is touched only when a result
+// leaves that range, i.e. hardly ever for numbers of ordinary size (e = 0).
+#define SM_INLINE inline __attribute__((always_inline))
+struct ScaledMagnitude
+{
+  double m;
+  long e;
+  ScaledMagnitude() : m(0.0), e(0) {}
+  SM_INLINE ScaledMagnitude(double m0, long e0 = 0) : m(m0), e(e0)
+  {
+    const double BIG = 0x1p256, SMALL = 0x1p-256;
+    if (__builtin_expect(m > BIG or (m < SMALL and m != 0.0), 0)) rescale();
+  }
+  // out of line: the rare case of a mantissa that left the range
+  __attribute__((noinline)) void rescale()
+  {
+    if (std::isinf(m)) return;
+    int k;
+    m = std::frexp(m, &k);
+    e += k;
+  }
+  bool isZero() const { return m == 0.0; }
+  double log2() const { return std::log2(m) + static_cast<double>(e); }
+};
+// the rare case of a sum of numbers with different exponents
+__attribute__((noinline)) inline ScaledMagnitude addRescaled(
+    const ScaledMagnitude& a,
+    const ScaledMagnitude& b)
+{
+  if (a.m == 0.0) return b;
+  if (b.m == 0.0) return a;
+  // a term too small to matter underflows to zero in ldexp
+  const long BIG_SHIFT = 2000;
+  if (a.e > b.e)
+    return ScaledMagnitude(
+        a.m + std::ldexp(b.m, (int)std::max(b.e - a.e, -BIG_SHIFT)), a.e);
+  return ScaledMagnitude(
+      b.m + std::ldexp(a.m, (int)std::max(a.e - b.e, -BIG_SHIFT)), b.e);
+}
+SM_INLINE ScaledMagnitude operator+(const ScaledMagnitude& a, const ScaledMagnitude& b)
+{
+  if (__builtin_expect(a.e == b.e, 1)) return ScaledMagnitude(a.m + b.m, a.e);
+  return addRescaled(a, b);
+}
+SM_INLINE ScaledMagnitude operator*(const ScaledMagnitude& a, const ScaledMagnitude& b)
+{
+  return ScaledMagnitude(a.m * b.m, a.e + b.e);
+}
+SM_INLINE ScaledMagnitude operator/(const ScaledMagnitude& a, const ScaledMagnitude& b)
+{
+  return ScaledMagnitude(a.m / b.m, a.e - b.e);
+}
+inline bool operator<(const ScaledMagnitude& a, const ScaledMagnitude& b)
+{
+  return (a.e == b.e) ? a.m < b.m : a.log2() < b.log2();
+}
+
+inline ScaledMagnitude magnitude(const M2::ARingCC&, const M2::ARingCC::ElementType& a)
+{
+  double s = a.re * a.re + a.im * a.im;
+  if (s < 0x1p500 and s > 0x1p-500) return ScaledMagnitude(std::sqrt(s));
+  if (a.re == 0.0 and a.im == 0.0) return ScaledMagnitude();
+  return ScaledMagnitude(std::hypot(a.re, a.im));  // tiny or huge
+}
+inline ScaledMagnitude magnitude(const M2::ARingCCC& C, const M2::ARingCCC::ElementType& a)
+{
+  // re = mr * 2^er, im = mi * 2^ei with 1/2 <= |mr|, |mi| < 1 (or zero)
+  mpfr_srcptr re = &C.realPartReference(a);
+  mpfr_srcptr im = &C.imaginaryPartReference(a);
+  long er = 0, ei = 0;
+  double mr = mpfr_zero_p(re) ? 0.0 : mpfr_get_d_2exp(&er, re, MPFR_RNDN);
+  double mi = mpfr_zero_p(im) ? 0.0 : mpfr_get_d_2exp(&ei, im, MPFR_RNDN);
+  if (mi == 0.0) return ScaledMagnitude(std::fabs(mr), er);
+  if (mr == 0.0) return ScaledMagnitude(std::fabs(mi), ei);
+  if (er < ei)
+    {
+      std::swap(er, ei);
+      std::swap(mr, mi);
+    }
+  mi = std::ldexp(mi, (int)std::max(ei - er, -2000L));
+  return ScaledMagnitude(std::sqrt(mr * mr + mi * mi), er);
+}
+// log2 of the 2-norm of the first n entries of column 0
+template <typename RT>
+inline double log2Norm(const DMat<RT>& v, size_t n)
+{
+  ScaledMagnitude r;
+  for (size_t i = 0; i < n; i++)
+    {
+      ScaledMagnitude a = magnitude(v.ring(), v.entry(i, 0));
+      r = r + a * a;
+    }
+  return 0.5 * r.log2();
+}
+
+// The error model below is written once for two kinds of numbers:
+// ScaledMagnitude, which is always right, and double, which is several times
+// faster and right unless something overflows or underflows on the way.
+inline bool isZeroMagnitude(double a) { return a == 0.0; }
+inline bool isZeroMagnitude(const ScaledMagnitude& a) { return a.isZero(); }
+inline double log2Magnitude(double a) { return std::log2(a); }
+inline double log2Magnitude(const ScaledMagnitude& a) { return a.log2(); }
+inline void setMagnitude(double& result, const M2::ARingCC&, const M2::ARingCC::ElementType& a)
+{
+  result = std::sqrt(a.re * a.re + a.im * a.im);
+}
+template <typename RT>
+inline void setMagnitude(ScaledMagnitude& result, const RT& C, const typename RT::ElementType& a)
+{
+  result = magnitude(C, a);
+}
+// the fast attempt is made in machine precision only: with MPFR numbers the
+// cost of the error model is negligible, and their range is not that of a double
+inline void setMagnitude(double& result, const M2::ARingCCC& C, const M2::ARingCCC::ElementType& a)
+{
+  ScaledMagnitude r = magnitude(C, a);
+  result = std::ldexp(r.m, (int)std::max(std::min(r.e, 5000L), -5000L));
+}
+inline bool tryDoubleErrorModel(const M2::ARingCC&) { return true; }
+inline bool tryDoubleErrorModel(const M2::ARingCCC&) { return false; }
+
 // First-order rounding-error bound for the last evaluate() on this thread.
 // Every node value v computed in precision p carries an error e(v) (in units
 // of u = 2^-p) with
@@ -305,24 +446,19 @@ bool SLEvaluatorConcrete<RT>::evaluate(const DMat<RT>& inputs,
 // result rather than by the (large) magnitudes of its terms. Complex
 // arithmetic costs a small constant factor more; that is left to the safety
 // margin of the caller. Det is bounded crudely via row 1-norms.
+// bound[i] is the bound for output i: zero for an exact zero and infinite for
+// a division by zero. T is double or ScaledMagnitude.
 template <typename RT>
-bool SLEvaluatorConcrete<RT>::evaluationErrorBound(std::vector<double>& bound)
+template <typename T>
+__attribute__((noinline)) void SLEvaluatorConcrete<RT>::errorModel(std::vector<T>& bound)
 {
-  if (isCompiled) return false;
   auto& values = mThreadValues.local();
-  if (values.size() != this->values.size()) return false;
-  const auto& R = ring().real_ring();
   const size_t N = values.size();
-  std::vector<double> mag(N), err(N, 0.0);
-  typename RT::RealRingType::Element a2(R);
-  for (size_t i = 0; i < N; i++)
-    {
-      ring().abs_squared(a2, values[i]);
-      mag[i] = std::sqrt(R.coerceToDouble(a2));
-    }
+  std::vector<T> mag(N), err(N, T(0.0));  // |v|, e(v)
+  for (size_t i = 0; i < N; i++) setMagnitude(mag[i], ring(), values[i]);
   const size_t nIn = slp->inputCounter;
   for (size_t i = 0; i < nIn; i++) err[i] = mag[i];  // constants, parameters
-  for (auto p : varsPos) err[p] = 0.0;                // variables
+  for (auto p : varsPos) err[p] = T(0.0);             // variables
   auto nIt = slp->mNodes.begin();
   auto numInputsIt = slp->mNumInputs.begin();
   auto ipIt = slp->mInputPositions.begin();
@@ -331,12 +467,12 @@ bool SLEvaluatorConcrete<RT>::evaluationErrorBound(std::vector<double>& bound)
       {
         case SLProgram::MSum:
           {
-            double acc = 0.0, e = 0.0;
+            T acc(0.0), e(0.0);
             for (int i = 0; i < *numInputsIt; i++)
               {
                 size_t j = k + (*ipIt++);
-                acc += mag[j];
-                e += err[j] + acc;
+                acc = acc + mag[j];
+                e = e + err[j] + acc;
               }
             numInputsIt++;
             err[k] = e;
@@ -344,12 +480,12 @@ bool SLEvaluatorConcrete<RT>::evaluationErrorBound(std::vector<double>& bound)
           }
         case SLProgram::MProduct:
           {
-            double acc = 1.0, e = 0.0;
+            T acc(1.0), e(0.0);
             for (int i = 0; i < *numInputsIt; i++)
               {
                 size_t j = k + (*ipIt++);
                 e = e * mag[j] + acc * err[j] + acc * mag[j];
-                acc *= mag[j];
+                acc = acc * mag[j];
               }
             numInputsIt++;
             err[k] = e;
@@ -359,11 +495,11 @@ bool SLEvaluatorConcrete<RT>::evaluationErrorBound(std::vector<double>& bound)
           {
             size_t ja = k + (*ipIt++);
             size_t jb = k + (*ipIt++);
-            if (mag[jb] == 0.0)
-              err[k] = HUGE_VAL;
+            if (isZeroMagnitude(mag[jb]))
+              err[k] = T(HUGE_VAL);
             else
               {
-                double q = mag[ja] / mag[jb];
+                T q = mag[ja] / mag[jb];
                 err[k] = (err[ja] + q * err[jb]) / mag[jb] + q;
               }
             break;
@@ -371,19 +507,19 @@ bool SLEvaluatorConcrete<RT>::evaluationErrorBound(std::vector<double>& bound)
         case SLProgram::Det:
           {
             int n = static_cast<int>(sqrt(*numInputsIt++));
-            std::vector<double> rowMag(n, 0.0), rowErr(n, 0.0);
+            std::vector<T> rowMag(n, T(0.0)), rowErr(n, T(0.0));
             for (int i = 0; i < n; i++)
               for (int j = 0; j < n; j++)
                 {
                   size_t jj = k + (*ipIt++);
-                  rowMag[i] += mag[jj];
-                  rowErr[i] += err[jj];
+                  rowMag[i] = rowMag[i] + mag[jj];
+                  rowErr[i] = rowErr[i] + err[jj];
                 }
-            double B = 1.0;  // Hadamard-type bound on |det|
-            for (int i = 0; i < n; i++) B *= rowMag[i];
-            double e = double(n) * double(n) * B;
+            T B(1.0);  // Hadamard-type bound on |det|
+            for (int i = 0; i < n; i++) B = B * rowMag[i];
+            T e = T(double(n) * double(n)) * B;
             for (int i = 0; i < n; i++)
-              if (rowMag[i] > 0.0) e += rowErr[i] * (B / rowMag[i]);
+              if (not isZeroMagnitude(rowMag[i])) e = e + rowErr[i] * (B / rowMag[i]);
             err[k] = e;
             break;
           }
@@ -397,14 +533,40 @@ bool SLEvaluatorConcrete<RT>::evaluationErrorBound(std::vector<double>& bound)
   if (M2_numericalAlgebraicGeometryTrace > 9)
     {
       size_t imax = 0;
-      for (size_t i = 1; i < N; i++) if (mag[i] > mag[imax]) imax = i;
+      for (size_t i = 1; i < N; i++)
+        if (log2Magnitude(mag[imax]) < log2Magnitude(mag[i])) imax = i;
       std::cout << "evaluationErrorBound: " << nIn << " inputs, " << N - nIn
-                << " nodes; largest magnitude " << mag[imax] << " at " << imax
-                << (imax < nIn ? " (input)" : "") << ", err " << err[imax]
-                << "; input magnitudes:";
-      for (size_t i = 0; i < nIn; i++) std::cout << " " << mag[i];
+                << " nodes; largest log2 magnitude " << log2Magnitude(mag[imax])
+                << " at " << imax << (imax < nIn ? " (input)" : "")
+                << ", log2 err " << log2Magnitude(err[imax])
+                << "; input log2 magnitudes:";
+      for (size_t i = 0; i < nIn; i++) std::cout << " " << log2Magnitude(mag[i]);
       std::cout << std::endl;
     }
+}
+
+template <typename RT>
+bool SLEvaluatorConcrete<RT>::evaluationErrorBound(std::vector<ScaledMagnitude>& bound)
+{
+  if (isCompiled) return false;
+  if (mThreadValues.local().size() != this->values.size()) return false;
+  if (tryDoubleErrorModel(ring()))
+    {
+      // In doubles first. Whatever overflows or underflows on the way raises
+      // a floating-point exception flag (the squares of 1e155 and of 1e-170
+      // do); with no flag raised every operation was accurate and so is the
+      // result. An infinite bound from a division by zero raises neither.
+      std::vector<double> boundD;
+      std::feclearexcept(FE_OVERFLOW | FE_UNDERFLOW);
+      errorModel(boundD);
+      if (not std::fetestexcept(FE_OVERFLOW | FE_UNDERFLOW))
+        {
+          bound.resize(boundD.size());
+          for (size_t i = 0; i < bound.size(); i++) bound[i] = ScaledMagnitude(boundD[i]);
+          return true;
+        }
+    }
+  errorModel(bound);
   return true;
 }
 
@@ -714,24 +876,28 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
     DMat<RT> LUws(C, n, n);
     std::vector<size_t> permws(n);
     RealElement absP(R), absMax(R);
-    // adaptive precision: ||H_t||^2 and ||dx1||^2 at the current point give
-    // the lower bound ||dx1||/||H_t|| <= ||J^{-1}|| (dx1 = -J^{-1} H_t)
-    RealElement ht_norm2(R), dx1_norm2(R);
-    std::vector<double> evalErr;  // per-output rounding-error bounds
-    // max rounding-error bounds (units of u = 2^-prec) of the Jacobian block
-    // and of the last column of an n x (n+1) evaluation (H or H_t)
+    // adaptive precision: ||H_t|| and ||dx1|| at the current point give
+    // the lower bound ||dx1||/||H_t|| <= ||J^{-1}|| (dx1 = -J^{-1} H_t).
+    // All magnitudes of the precision check are base-2 logarithms, so that
+    // no scale of the homotopy can overflow or underflow them.
+    double log2_ht_norm = -HUGE_VAL;
+    std::vector<ScaledMagnitude> evalErr;  // per-output rounding-error bounds
+    // log2 of the max rounding-error bounds (units of u = 2^-prec) of the
+    // Jacobian block and of the last column of an n x (n+1) evaluation (H or H_t)
     auto errorBounds = [&evalErr, n](EType& ev, double& jmax, double& lastmax) -> bool {
       if (not ev.evaluationErrorBound(evalErr)) return false;
-      jmax = lastmax = 0;
+      ScaledMagnitude j, last;
       for (size_t i = 0; i < n; i++)
         {
           for (size_t jj = 0; jj < n; jj++)
-            jmax = std::max(jmax, evalErr[i * (n + 1) + jj]);
-          lastmax = std::max(lastmax, evalErr[i * (n + 1) + n]);
+            j = std::max(j, evalErr[i * (n + 1) + jj]);
+          last = std::max(last, evalErr[i * (n + 1) + n]);
         }
+      jmax = j.log2();
+      lastmax = last.log2();
       return true;
     };
-    double psiH_x0 = 0;        // rounding-error bound of H at the current point
+    double psiH_x0 = 0;        // log2 of the rounding-error bound of H at the current point
     bool have_psiH = false;    // ... is known (from the corrector that accepted it)
     int precision_needed = 0;  // verdict at the current point, for the decrease rule
 
@@ -778,7 +944,7 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
           TIME(evaluateTime, mHxH.evaluate(x0c0, HxH));
           if (errorBounds(mHxH, jmax, hmax))
             {
-              psiH_x0 = std::sqrt((double)n) * hmax;
+              psiH_x0 = 0.5 * std::log2((double)n) + hmax;
               have_psiH = true;
             }
         }
@@ -830,13 +996,13 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
           RHS = submatrix(Hxt, 0, n, n, 1);
           MatrixOps::negateInPlace(RHSmat);
 
-          if (checkPrecision) normSquared(submatrix(RHSmat), ht_norm2);  // ||H_t||^2
+          if (checkPrecision) log2_ht_norm = log2Norm(RHSmat, n);  // ||H_t||
           TIME(solveLinearTime,
                linearSolve_success =
                    solveSquareNoAlloc(C, LHSmat, RHSmat, dx1, LUws, permws, absP, absMax));
           solveLinearCount++;
 
-          if (checkPrecision and linearSolve_success and not R.is_zero(ht_norm2))
+          if (checkPrecision and linearSolve_success and log2_ht_norm != -HUGE_VAL)
             {
               // Precision check at the current point (x0,t0), after
               // Bates-Hauenstein-Sommese-Wampler (adaptive multiprecision
@@ -857,23 +1023,25 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
               int tolerance_bits = (tol2d > 0 and tol2d < 1)
                                        ? (int)std::ceil(-0.5 * std::log2(tol2d))
                                        : 0;
-              normSquared(submatrix(dx1), dx1_norm2);
-              double jinv = std::sqrt(R.coerceToDouble(dx1_norm2) / R.coerceToDouble(ht_norm2));
-              normSquared(submatrix(x0c0, 0, 0, n, 1), x_norm2);
-              double xnorm = std::sqrt(R.coerceToDouble(x_norm2));
+              // jinv, xnorm, psiH, psiJ below are the base-2 logarithms of
+              // these quantities.
+              double jinv = log2Norm(dx1, n) - log2_ht_norm;
+              double xnorm = log2Norm(x0c0, n);
               double psiH = have_psiH ? psiH_x0 : xnorm;  // fallback: H evaluated to ~u relative
-              double psiJ = 0, jmax, htmax;
-              if (errorBounds(mHxt, jmax, htmax)) psiJ = (double)n * jmax;  // Hxt: J then H_t
-              // bits needed to resolve an amplification factor; an infinite
-              // or NaN bound (overflow in the error model) asks for more than
-              // any precision on the ladder
-              auto bitsFor = [](double amp) -> int {
-                if (std::isnan(amp) or amp > 1e300) return 1 << 20;
-                return (amp > 1) ? (int)std::ceil(std::log2(amp)) : 0;
+              double psiJ = -HUGE_VAL, jmax, htmax;
+              if (errorBounds(mHxt, jmax, htmax))
+                psiJ = std::log2((double)n) + jmax;  // Hxt: J then H_t
+              // bits needed to resolve an amplification factor given by its
+              // logarithm; an infinite or NaN one (a division by zero in the
+              // evaluation) asks for more than any precision on the ladder
+              auto bitsFor = [](double log2amp) -> int {
+                if (std::isnan(log2amp) or log2amp > (1 << 20)) return 1 << 20;
+                return (log2amp > 0) ? (int)std::ceil(log2amp) : 0;
               };
-              double ampC = (xnorm > 0) ? jinv * psiH / xnorm + 1 : jinv * psiH;
+              double ampC = (xnorm != -HUGE_VAL) ? log2Add(jinv + psiH - xnorm, 0.0)
+                                                 : jinv + psiH;
               int condition_bits = bitsFor(ampC);
-              int jacobian_bits = bitsFor(jinv * psiJ);
+              int jacobian_bits = bitsFor(jinv + psiJ);
               precision_needed =
                   PRECISION_SAFETY_BITS +
                   std::max(tolerance_bits + condition_bits, jacobian_bits);
@@ -885,7 +1053,7 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
                           << tolerance_bits << "(tolerance) + "
                           << condition_bits << "(condition), "
                           << jacobian_bits << "(jacobian)), current = " << prec
-                          << "; |J^-1| >= " << jinv << ", psiH = " << psiH
+                          << "; log2: |J^-1| >= " << jinv << ", psiH = " << psiH
                           << ", psiJ = " << psiJ << ", |x| = " << xnorm
                           << ", low-need streak = " << low_need_streak
                           << ", status = " << status << std::endl;
@@ -1042,7 +1210,7 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
                   double jmax, hmax;
                   if (errorBounds(mHxH, jmax, hmax))
                     {
-                      psiH_x0 = std::sqrt((double)n) * hmax;
+                      psiH_x0 = 0.5 * std::log2((double)n) + hmax;
                       have_psiH = true;
                     }
                 }
