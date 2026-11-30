@@ -301,7 +301,7 @@ readeval(file:TokenFile,returnLastvalue:bool,returnIfError:bool):Expr := (
      haderror := when ret is Error do True else False;
      lastexiterror := dummyError;
      hook := getGlobalVariable(fileExitHooks);
-     when hook is x:List do foreach f in x.v do (
+     when hook is x:List do foreach f in elements(x) do (
 	  r := applyEE(f,haderror);
 	  when r is err:Error do (
 	       if lastexiterror != dummyError && !lastexiterror.printed then printErrorMessage(lastexiterror); -- or else it gets bumped
@@ -726,12 +726,12 @@ runBasicTests(e:Expr):Expr := (
      else WrongNumArgs(0));
 setupfun("runBasicTests",runBasicTests);
 
-getHistory(e:Expr):Expr := (
-    when e is n:ZZcell do if isInt(n)
-    then toExpr(tostring(getHistory(toInt(n))))
-    else WrongArgSmallInteger()
-    else WrongArgZZ());
-setupfun("getHistory", getHistory);
+getStdioSource(e:Expr):Expr := (
+    when e is s:Sequence do
+    if length(s) == 0 then toExpr(getStdioSource())
+    else WrongNumArgs(0)
+    else WrongNumArgs(0));
+setupfun("getStdioSource", getStdioSource);
 
 readHistory(e:Expr):Expr := (
     when e is filename:stringCell
