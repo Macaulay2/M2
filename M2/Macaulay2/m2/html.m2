@@ -63,6 +63,9 @@ defaultHEAD = title -> HEAD splice { TITLE title, defaultCharset(), defaultStyle
     SCRIPT {"src" => getStyleFile "prism.js", ""},
     SCRIPT {"var current_version = '", version#"VERSION", "';"},
     SCRIPT {"src" => getStyleFile "version-select.js"},
+    SCRIPT {"src" => getStyleFile "lunr.min.js", ""},
+    SCRIPT {"src" => getStyleFile "search-data.js", ""},
+    SCRIPT {"src" => getStyleFile "search.js", ""},
     LINK {
 	"rel" => "icon", "type" => "image/x-icon",
 	"href" => getStyleFile "icon.gif"}}
@@ -170,7 +173,7 @@ html MENU := x -> html redoMENU x
 
 html INDENT := x -> html DIV append(toList x, "class"=>"indent")
 
-html TO   := x -> html TO2{tag := x#0, format tag | if x#?1 then x#1 else ""}
+html TO   := x -> html TO2 x
 html TO2  := x -> (
     (tag, name) := (x#0, x#1);
     -- TODO: add this to htmlLiteral? what is it even for?
@@ -232,4 +235,7 @@ urlEncode = method()
 urlEncode Nothing := identity
 urlEncode String := s -> concatenate apply(s, c -> (
 	if percentEncoding#?c then percentEncoding#c
-	else percentEncoding#c = "%" | toUpper changeBase(first ascii c, 16)))
+	else (
+	    a := first ascii c;
+	    percentEncoding#c = concatenate("%", if a < 0x10 then "0" else "",
+		toUpper changeBase(a, 16)))))

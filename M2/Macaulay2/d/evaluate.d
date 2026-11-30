@@ -22,6 +22,7 @@ threadLocal export backtrace := true;
 threadLocal export profiling := false;
 threadLocal lastCode := dummyCode;
 threadLocal lastCodePosition := Position("",ushort(0),ushort(0),ushort(0),ushort(0),ushort(0),ushort(0),ushort(0));
+export threadLocal finishTargetDepth := -1;
 export chars := new array(Expr) len 256 do (
     i := 0;
     while i<256 do (
@@ -107,6 +108,22 @@ export storeInDictionary(dc:DictionaryClosure,i:Code,rhs:Code):Expr := (
      is Error do ival
      else printErrorMessageE(i,"expected a string"));
 
+export changeLength(x:List, newlen:int):void := (
+    newcapacity := max(4, x.capacity);
+    while newcapacity < newlen do newcapacity = (
+        -- don't overflow
+        if newcapacity < 1073741824 then 2 * newcapacity
+        else 2147483647);
+    while newcapacity >= 8 && newcapacity / 4 > newlen
+    do newcapacity = newcapacity / 2;
+    if newcapacity != x.capacity then (
+	x.v = new Sequence len newcapacity do (
+	    for i from 0 to min(newlen, length(x.v)) - 1 do provide x.v.i;
+	    while true do provide nullE);
+	x.capacity = newcapacity)
+    else for i from newlen to length(x.v) - 1 do x.v.i = nullE;
+    Ccode(void, x.v, "->len = ", newlen));
+
 assignvector(m:List,i:Code,rhs:Code):Expr := (
      x := m.v;
      ival := eval(i);
@@ -119,13 +136,8 @@ assignvector(m:List,i:Code,rhs:Code):Expr := (
 	       if k < 0 then return printErrorMessageE(i,"negative subscript out of bounds 0 .. "+tostring(length(x)-1));
 	       val := eval(rhs);
 	       when val is Error do return val else (
-		    if k >= length(x) then (
-			 x = new Sequence len k+1 do (
-			      foreach t in x do provide t;
-			      while true do provide nullE;
-			      );
-			 m.v = x; );
-	       	    x.k = val;
+		    if k >= length(x) then changeLength(m, k + 1);
+	       	    m.v.k = val;
 	       	    val))
 	  else printErrorMessageE(i,"expected small integer"))
      is Error do ival
@@ -390,7 +402,7 @@ evalForCode(c:forCode):Expr := (
 	  invalue := eval(c.inClause);
 	  when invalue is Error do return invalue
 	  is ww:Sequence do w = ww
-	  is vv:List do w = vv.v
+	  is vv:List do w = elements(vv)
 	  else (
 	      iter = getIterator(invalue);
 	      if iter != nullE
@@ -1399,7 +1411,7 @@ parallelAssignmentFun(x:parallelAssignmentCode):Expr := (
 			then AssignNewOfFromFun(CodeSequence(
 				y.newClause, y.ofClause, y.fromClause, c))
 			else ParallelAssignmentErrorAt(i + 1))
-		    is nullCode do nullE
+		    is nullCode do values.i
 		    else ParallelAssignmentErrorAt(i + 1);
 		    when r
 		    is Error do (
@@ -1649,12 +1661,13 @@ augmentedAssignmentFun(x:augmentedAssignmentCode):Expr := (
 		    convertGlobalOperator(AdjacentS.symbol), y.lhs, y.rhs, c)))
 	is y:unaryCode do (
 	    UnaryInstallValueFun(convertGlobalOperator(y.oper), y.rhs, c))
-	is nullCode do nullE -- for use w/ parallel assignment
+	is nullCode do eval(c) -- for use w/ parallel assignment
 	else buildErrorPacket(
 	    "augmented assignment not implemented for this code")));
 
 -----------------------------------------------------------------------------
 steppingFurther(c:Code):bool := steppingFlag && (
+    if finishTargetDepth > 0 then return recursionDepth > finishTargetDepth;
      p := codePosition(c);
      if p == dummyPosition || p.loadDepth < errorDepth then return true;
      if stepCount >= 0 then (
@@ -1679,6 +1692,7 @@ steppingFurther(c:Code):bool := steppingFlag && (
 handleError(c:Code,e:Expr):Expr := (
      when e is err:Error do (
 	  p := codePosition(c);
+	  -- TODO: consider splitting SuppressErrors and the message errors
 	  if SuppressErrors
 	  || err.message == returnMessage
 	  || err.message == continueMessage || err.message == continueMessageWithArg
@@ -1686,6 +1700,7 @@ handleError(c:Code,e:Expr):Expr := (
 	  || err.message == breakMessage
 	  || err.message == unwindMessage
 	  || err.message == throwMessage
+	  || err.message == finishMessage
 	  then (
 	       -- an error message that is really being used to transfer control must be passed up the line
 	       -- the position is plugged in just in case it's unhandled
@@ -1721,6 +1736,11 @@ handleError(c:Code,e:Expr):Expr := (
 					);
 				   eval(c))
 			      else if z.message == continueMessage then eval(c)
+			      else if z.message == finishMessage   then (
+				  finishTargetDepth = recursionDepth - 1;
+				  setSteppingFlag();
+				  eval(c)
+				  )
 			      else e)
 			 else e)
 		    else (
@@ -1741,6 +1761,7 @@ export evalraw(c:Code):Expr := (
      -- better would for cancellation requests to set exceptionFlag:
      -- Ccode(void,"pthread_testcancel()");
      e := (
+	  -- at some point we should check !steppingFurther(c)
 	  if test(exceptionFlag) && !steppingFurther(c) then (    -- compare this code to the code in evalexcept() below
 	       if steppingFlag then (
 		    clearSteppingFlag();
@@ -1979,7 +2000,7 @@ continueFun(a:Code):Expr := (
 	       e,false,dummyFrame)));
 setupop(continueS,continueFun);
 
-stepFun(a:Code):Expr := (
+export stepFun(a:Code):Expr := (
      e := if a == dummyCode then nullE else eval(a);
      when e is Error do e else (
 	  Expr(Error(dummyPosition,
@@ -1991,6 +2012,11 @@ breakFun(a:Code):Expr := (
      e := if a == dummyCode then dummyExpr else eval(a);
      when e is Error do e else Expr(Error(dummyPosition,breakMessage,e,false,dummyFrame)));
 setupop(breakS,breakFun);
+
+finishFun(a:Code):Expr := (
+     e := if a == dummyCode then nullE else eval(a);
+     when e is Error do e else Expr(Error(dummyPosition,finishMessage,e,false,dummyFrame)));
+setupop(finishS,finishFun);
 
 addTestS := setupvar("addTest", nullE); -- will be overwritten in testing.m2
 testfun(c:Code):Expr := (
