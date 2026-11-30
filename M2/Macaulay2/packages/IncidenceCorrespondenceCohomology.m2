@@ -918,7 +918,7 @@ hasWLP(PolynomialRing, Ideal) := opts -> (R,I) -> (
         -- Each coordinate matrix is constant, since B and C are homogeneous bases in consecutive degrees.
         targetRank := min(HF#d,HF#(d+1));
         special := lift(((sum Avars)*B)//C,k);
-	--We try first the sum of the variable as is a less expensive calulation,
+	--We try first the sum of the variable as is a less expensive calculation,
 	--if this rank is maximal we have the WLP, if not we check for a general linear form
         if rank special < targetRank then (
             M := sum(n, i -> S_i * sub(lift((Avars#i*B)//C,k),S));
