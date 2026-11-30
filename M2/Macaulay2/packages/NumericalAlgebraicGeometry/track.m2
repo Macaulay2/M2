@@ -860,14 +860,16 @@ trackHomotopy(Homotopy,List) := List => o -> (H,solsS) -> (
 		 history := {}; -- (status, t, precision) at each precision change, recorded in the cache
 	     	 while not ( 
 		     member(status s, {Regular,Infinity,Origin}) 
-		     or realPart(1-s.cache.LastT) < o.EndZoneFactor
+		     -- in the end zone the precision is not raised any further: the path stops with the status it has;
+		     -- a path asking for less precision is healthy and is finished (see below)
+		     or status s =!= DecreasePrecision and realPart(1-s.cache.LastT) < o.EndZoneFactor
 		     or currentPrec === null 
 		     or nResumes >= maxResumes
 		     ) do ( 
 		     nResumes = nResumes + 1; -- the path is resumed from LastT at the new precision
 		     history = append(history, (status s, s.cache.LastT, currentPrec));
 		     if status s === DecreasePrecision then (
-			 if nDecreases < maxDecreases then (
+			 if nDecreases < maxDecreases and realPart(1-s.cache.LastT) >= o.EndZoneFactor then (
 			     nDecreases = nDecreases + 1;
 			     currentPrec = lowerPrecision#currentPrec;
 			     if currentPrec === null then error "precision can not be lowered (this is a bug)";
@@ -1140,6 +1142,44 @@ assert all(sols, s -> status s === Regular)
 assert all(sols, s -> precision ring matrix s == 53) -- came back down to double precision
 assert areEqual(sols#0, point{{1+f1}}, Tolerance=>1e-7)
 assert areEqual(sols#1, point{{1-f1}}, Tolerance=>1e-7)
+///
+
+TEST /// -- adaptive precision: a path asking for less precision ends as Regular
+-- Same family of homotopies as in the previous test.
+needsPackage "NumericalAlgebraicGeometry"
+R = CC[x,t]
+delta = 2^-20
+setC = c -> (
+    H = matrix{{(x-1)^2 - (t-c)^12 - delta^2}};
+    f0 = sqrt(c^12 + delta^2); f1 = sqrt((1-c)^12 + delta^2);
+    solsS = {point{{1+f0}}, point{{1-f0}}};
+    )
+verify = sols -> (
+    assert all(sols, s -> status s === Regular and s.cache.LastT == 1);
+    assert areEqual(sols#0, point{{1+f1}}, Tolerance=>1e-7);
+    assert areEqual(sols#1, point{{1-f1}}, Tolerance=>1e-7);
+    )
+-- (1) c = 3/8: the precision goes up to 128 bits approaching t = c; the spare
+-- bits are noticed only at the step that lands on t = 1. A path that is done
+-- is Regular, with or without an end zone: no DecreasePrecision is reported.
+setC(3/8)
+scan({0.05, 0.}, ez -> (
+	sols = trackHomotopy(H,solsS,Precision=>infinity,CorrectorTolerance=>1e-8,tStep=>0.005,EndZoneFactor=>ez);
+	verify sols;
+	assert all(sols, s -> not member(DecreasePrecision, first \ s.cache#"PrecisionHistory"));
+	))
+-- (2) c = 1/4: less precision is asked for at t ~ 0.8.
+-- Outside the end zone the path comes down to 53 bits; ...
+setC(1/4)
+sols = trackHomotopy(H,solsS,Precision=>infinity,CorrectorTolerance=>1e-8,tStep=>0.005,EndZoneFactor=>0.05)
+verify sols
+assert all(sols, s -> member(DecreasePrecision, first \ s.cache#"PrecisionHistory"))
+assert all(sols, s -> precision ring matrix s == 53)
+-- ... inside the end zone the path is finished at the precision it has.
+sols = trackHomotopy(H,solsS,Precision=>infinity,CorrectorTolerance=>1e-8,tStep=>0.005,EndZoneFactor=>0.5)
+verify sols
+assert all(sols, s -> member(DecreasePrecision, first \ s.cache#"PrecisionHistory"))
+assert all(sols, s -> precision ring matrix s == 128)
 ///
 
 TEST /// -- example with speedup from tbb_for loop 

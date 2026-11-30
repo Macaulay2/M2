@@ -1072,11 +1072,13 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
             }
 
           if (status == PROCESSING and checkPrecision and linearSolve_success and
-              is_successful)
+              is_successful and not t0equals1)
             {
               // Decrease rule: the next lower precision (ladder 53, 128, 256,
               // ...) had spare bits at the point just left; decrease only once
               // this has held for several consecutive accepted steps.
+              // Not asked for once the end of the path is reached: there is
+              // nothing left to track, the path is REGULAR.
               int prec = (int)R.get_precision();
               int lower_prec = (prec <= 128) ? 53 : prec / 2;
               if (prec > 53 and
