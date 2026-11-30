@@ -115,6 +115,10 @@ assert( (for (a,b,c) from (0,0,0) to (0,1,1) list (a,b,c)) == {(0,0,0),(0,0,1),(
 assert( (for (a,b) from (0,0) to (1,2) when a == 0 list b) == {0,1,2} )
 assert( (for (a,b) from (1,0) to (0,1) list a+b) == {} )
 assert( (for ab from (0,0) to (1,1) list ab) == {(0,0),(0,1),(1,0),(1,1)} )
+assert( (for (a,b) from (-2000000000,0) to (2000000000,0) when a < -1999999999 list (a,b)) == {(-2000000000,0)} )
+assert( (for (a,b) from (2000000000,0) to (-2000000000,0) when a == 2000000000 list (a,b)) == {} )
+assert( (for (a,b) from (2147483646,0) to (2147483647,1) list (a,b)) ==
+    {(2147483646,0),(2147483646,1),(2147483647,0),(2147483647,1)} )
 
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/basictests A77.okay"

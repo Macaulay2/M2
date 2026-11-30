@@ -986,8 +986,6 @@ export sequenceRange(v:Sequence,w:Sequence,methodkey:SymbolClosure):Expr := (
      if n == 0 then return Expr(Sequence(emptySequenceE));
      ranges := new array(Sequence) len n do provide emptySequence;
      lengths := new array(int) len n do provide 0;
-     total := 1;
-     maxint := Ccode(int,"INT_MAX");
      for i from 0 to n-1 do (
 	  r := dotDotValue(v.i,w.i,methodkey);
 	  when r
@@ -995,10 +993,14 @@ export sequenceRange(v:Sequence,w:Sequence,methodkey:SymbolClosure):Expr := (
 	  is s:Sequence do (
 	       ranges.i = s;
 	       lengths.i = length(s);
-	       if lengths.i == 0 then return emptySequenceE;
-	       if total > maxint / lengths.i then return buildErrorPacket("Sequence .. Sequence: very long sequence requested");
-	       total = total * lengths.i)
+	       if lengths.i == 0 then return emptySequenceE)
 	  else return buildErrorPacket("expected sequence range component to be a sequence"));
+     -- An empty axis can make an otherwise oversized product empty.
+     total := 1;
+     maxint := Ccode(int,"INT_MAX");
+     for i from 0 to n-1 do (
+	  if total > maxint / lengths.i then return buildErrorPacket("Sequence .. Sequence: very long sequence requested");
+	  total = total * lengths.i);
      indexes := new array(int) len n do provide 0;
      Expr(new Sequence len total do (
 	  for outputIndex from 0 to total-1 do (

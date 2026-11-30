@@ -364,14 +364,14 @@ fillForLoopIndexBounds(value:Expr, source:Code, bounds:array(int)):Expr := (
      is s:Sequence do fillForLoopIndexBoundsFromSequence(s,source,bounds)
      is l:List do fillForLoopIndexBoundsFromSequence(l.v,source,bounds)
      else printErrorMessageE(source,"expected a sequence or list of integers"));
-advanceForLoopIndexes(indexes:array(int), lengths:array(int), starts:array(int), values:array(Expr)):bool := (
+advanceForLoopIndexes(indexes:array(int), starts:array(int), finishes:array(int), values:array(Expr)):bool := (
      k := length(indexes)-1;
      while k >= 0 do (
-	  indexes.k = indexes.k + 1;
-	  if indexes.k < lengths.k then (
-	       values.k = toExpr(starts.k + indexes.k);
+	  if indexes.k < finishes.k then (
+	       indexes.k = indexes.k + 1;
+	       values.k = toExpr(indexes.k);
 	       return true);
-	  indexes.k = 0;
+	  indexes.k = starts.k;
 	  values.k = toExpr(starts.k);
 	  k = k - 1);
      false);
@@ -383,7 +383,7 @@ evalForCode(c:forCode):Expr := (
      w := emptySequence;				    -- the list x when it's "for i in w ..."
      n := 0;				    -- the upper bound on j, if there is a toClause.
      starts := new array(int) len 0 do provide 0;
-     lengths := new array(int) len 0 do provide 0;
+     finishes := new array(int) len 0 do provide 0;
      indexes := new array(int) len 0 do provide 0;
      indexValues := new array(Expr) len 0 do provide nullE;
      iter := nullE;                         -- iterator
@@ -439,8 +439,7 @@ evalForCode(c:forCode):Expr := (
 	       if !singleLoopVariable && length(variableFrameIndices) != dimension then return printErrorMessageE(
 		    c.variablePosition, "expected loop variable list of length " + tostring(dimension));
 	       starts = new array(int) len dimension do provide 0;
-	       finishes := new array(int) len dimension do provide 0;
-	       lengths = new array(int) len dimension do provide 0;
+	       finishes = new array(int) len dimension do provide 0;
 	       indexes = new array(int) len dimension do provide 0;
 	       if hasFromClause then (
 		    e := fillForLoopIndexBounds(fromvalue,c.fromClause,starts);
@@ -449,8 +448,8 @@ evalForCode(c:forCode):Expr := (
 	       when e is Error do return e else nothing;
 	       multiIndexActive = true;
 	       for k from 0 to dimension-1 do (
-		    lengths.k = finishes.k - starts.k + 1;
-		    if lengths.k <= 0 then multiIndexActive = false);
+		    indexes.k = starts.k;
+		    if starts.k > finishes.k then multiIndexActive = false);
 	       indexValues = new array(Expr) len dimension at k do provide toExpr(starts.k))
 	  else (
 	       if hasFromClause then (
@@ -474,7 +473,7 @@ evalForCode(c:forCode):Expr := (
 	       if singleLoopVariable then localFrame.values.(singleFrameIndex) = Expr(
 		    new Sequence len multiIndexDimension at k do provide indexValues.k)
 	       else for k from 0 to multiIndexDimension-1 do localFrame.values.(variableFrameIndices.k) = indexValues.k;
-	       multiIndexActive = advanceForLoopIndexes(indexes,lengths,starts,indexValues))
+	       multiIndexActive = advanceForLoopIndexes(indexes,starts,finishes,indexValues))
 	  else (
 	       if toLimit && j > n then break;
 	       if listLoop && j >= length(w) then break;
