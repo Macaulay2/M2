@@ -332,7 +332,9 @@ export robustPrintNet(e:Expr):Net := (
     see := lookup(Class(e), RobustPrintNetE);
     if see != notfoundE then
     when applyEEpointer(see, e)
-    is n:Net do n else dummyNet);
+    is n:Net do n
+    is s:stringCell do toNet(s.v)
+    else dummyNet);
 
 export robustPrintNetWithTab(e:Expr):string := (
     n := robustPrintNet(e);
