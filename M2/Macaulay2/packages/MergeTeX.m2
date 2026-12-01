@@ -9,10 +9,11 @@ newPackage(
         Headline => "Run Macaulay2 code inside a LaTeX file",
 	Keywords => {"System"},
         DebuggingMode => false,
-	AuxiliaryFiles => true
+	AuxiliaryFiles => true,
+	PackageImports => {"Style"}
         )
 
-export {"mergeTeX", "mergeTeXFile", "Path", "TeX"}
+export {"generateListingsLanguage", "mergeTeX", "mergeTeXFile", "Path", "TeX"}
 
 debug Core
 
@@ -99,6 +100,13 @@ mergeTeX = { Path => null } >> o -> s -> (
 -* ex of use (assuming ex.tex is in the current directory)
 "ex-parsed.tex" << mergeTeX get "ex.tex" << close
 *-
+
+-- write the definition of the Macaulay2 language for the listings package
+generateListingsLanguage = method()
+generateListingsLanguage String := outfn -> generateGrammar(
+    MergeTeX#"auxiliary files" | "lst-Macaulay2.tex.in",
+    outfn, x -> demark(",%" | newline, x))
+generateListingsLanguage () := () -> generateListingsLanguage "lst-Macaulay2.tex"
 
 -----------------
 lastprompt:=""; -- borrowed from startup.m2.in
@@ -190,15 +198,42 @@ multidoc ///
 
     It then produces a new file where the output of the code has been inserted in place of the input.
     The LaTeX file should contain @TT "\\usepackage{listings}"@ and should include a definition of the Macaulay2 language;
-    this can be found in the auxiliary file @TT "lst-Macaulay2.tex"@.
+    this can be generated with @TO generateListingsLanguage@.
 
     It also replaces automatically commands of the form @TT "\\macoutput{n}"@ with the nth output of Macaulay2.
 
     @TT "mergeTeX"@ takes as input the TeX source as a string and returns the output as a string,
     whereas @TT "mergeTeXFile"@ takes as arguments the names of the source LaTeX file and of the target LaTeX file (the two can be identical;
     @TT "mergeTeXFile"@ acts idempotently).
+ Node
+  Key
+   generateListingsLanguage
+   (generateListingsLanguage, String)
+   1:(generateListingsLanguage)
+  Headline
+   write the Macaulay2 language definition for the LaTeX package listings
+  Usage
+   generateListingsLanguage filename
+   generateListingsLanguage()
+  Inputs
+   filename:String
+    the file to write, by default @CODE "lst-Macaulay2.tex"@ in the current directory
+  Description
+   Text
+    This writes a file defining the Macaulay2 language for the LaTeX package "listings",
+    with highlighting for the keywords, types, functions and constants of the running version of Macaulay2.
+    Include it in the preamble of a LaTeX file processed by @TO mergeTeX@ with @CODE "\\input lst-Macaulay2.tex"@.
+  SeeAlso
+   mergeTeX
 ///
 
+
+TEST ///
+fn = temporaryFileName() | ".tex"
+generateListingsLanguage fn
+assert match("morekeywords=\\[3\\]\\{[^}]*\\bres\\b", get fn)
+removeFile fn
+///
 
 TEST ///
 mergeTeXFile(MergeTeX # "auxiliary files" | "ex.tex","ex-parsed1.tex")
