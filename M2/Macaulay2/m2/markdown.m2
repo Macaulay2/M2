@@ -140,9 +140,8 @@ markdown PRE  := x -> concatenate(newline, "```",
     then "M2", newline,
     shorten apply(x, y -> if instance(y, CODE) then apply(y, markdown) else markdown y),
     "```", newline)
-markdown TT   := x -> concatenate("`", apply(x, markdown), "`")
-markdown CODE := x -> concatenate(
-    newline, "```M2", newline, shorten apply(x, markdown), "```", newline)
+markdown TT   :=
+markdown CODE := x -> concatenate("`", apply(x, markdown), "`")
 
 -- Blockquotes
 -- TODO: new lines should also start with >
