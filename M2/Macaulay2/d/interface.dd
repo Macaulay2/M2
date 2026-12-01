@@ -511,8 +511,8 @@ export rawRRi(e:Expr):Expr := (
 setupfun("rawRRi",rawRRi);
 
 export rawCCi(e:Expr):Expr := (
-     when e is prec:ZZcell do if !isInt(prec) then WrongArgSmallInteger(1)
-     else toExpr(Ccode(RawRingOrNull, "IM2_Ring_CCi(",toInt(prec),")" ))
+     when e is prec:ZZcell do if !isULong(prec) then WrongArgSmallUInteger(1)
+     else toExpr(Ccode(RawRingOrNull, "IM2_Ring_CCi(",toULong(prec),")" ))
      else WrongArgZZ(1));
 setupfun("rawCCi",rawCCi);
 
@@ -2939,7 +2939,10 @@ setupfun("rawMutableMatrixFillRandom",rawMutableMatrixFillRandom);
 export rawLinAlgRank(e:Expr):Expr := (
      when e
      is m:RawMutableMatrixCell
-     do toExpr(Ccode(long, "rawLinAlgRank(", m.p, ")" ))
+     do (
+         r := Ccode(long, "rawLinAlgRank(", m.p, ")" );
+         if r == long(-1) then engineErrorMessage()
+         else toExpr(r))
      else WrongArgMutableMatrix());
 setupfun("rawLinAlgRank",rawLinAlgRank);
 
