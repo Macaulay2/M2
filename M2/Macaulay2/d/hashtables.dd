@@ -336,11 +336,11 @@ export robustPrintNet(e:Expr):Net := (
     is s:stringCell do toNet(s.v)
     else dummyNet);
 
-export robustPrintNetWithTab(e:Expr):string := (
+export robustPrintNetWithTab(e:Expr):Net := (
     n := robustPrintNet(e);
     if n != dummyNet
-    then toString(HorizontalJoin(array(Net)(toNet("\t"), n)))
-    else "\t<<unknown>>");
+    then HorizontalJoin(array(Net)(toNet("\t"), n))
+    else toNet("\t<<unknown>>"));
 
 export robustPrintString(e:Expr):string := (
     see := lookup(Class(e), RobustPrintStringE);
@@ -351,7 +351,8 @@ export robustPrintString(e:Expr):string := (
 KeyNotFound(object:string, key:Expr):Expr := (
     -- TODO: implement a similar trick to call synonym(object)
     msg := "key not found in " + object;
-    if !SuppressErrors then msg = msg + ":\n" + robustPrintNetWithTab(key);
+    if !SuppressErrors
+    then msg = msg + ":\n" + toString(robustPrintNetWithTab(key));
     buildErrorPacket(msg));
 
 export lookup1(object:HashTable,key:Expr,keyhash:hash_t):Expr := (

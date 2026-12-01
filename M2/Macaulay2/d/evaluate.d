@@ -1100,14 +1100,15 @@ export applyEEEE(g:Expr,e0:Expr,e1:Expr,e2:Expr):Expr := (
 
 export MissingMethod(method:string, x:Expr):Expr := (
     msg := "no method found for applying " + quoteit(method);
-    if !SuppressErrors then msg = msg + " to:\n" + robustPrintNetWithTab(x);
+    if !SuppressErrors
+    then msg = msg + " to:\n" + toString(robustPrintNetWithTab(x));
     buildErrorPacket(msg));
 export MissingMethodPair(method:string, x:Expr, y:Expr):Expr := (
     msg := "no method found for applying " + quoteit(method);
     if !SuppressErrors then msg = (
         msg + " to:\n" +
-        robustPrintNetWithTab(x) + "\n" +
-        robustPrintNetWithTab(y));
+        toString(robustPrintNetWithTab(x)) + "\n" +
+        toString(robustPrintNetWithTab(y)));
     buildErrorPacket(msg));
 
 export unarymethod(right:Expr,methodkey:SymbolClosure):Expr := (
