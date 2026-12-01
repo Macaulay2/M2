@@ -151,7 +151,7 @@ Net#{TeX,Print} = x -> (
 -- afterprint
 
 texAfterPrint :=  x -> (
-    if class x === Sequence then x = RowExpression deepSplice { x };
+    if class x === Sequence then x = RowExpression nonnull deepSplice { x };
     << on() | " : ";
     printFunc x;
     )
