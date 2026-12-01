@@ -135,7 +135,11 @@ markdown IMG := x -> (
     concatenate("![", format o#"alt", "](", toURL o#"src", ")"))
 
 -- Code and Syntax Highlighting
-markdown PRE  := x -> markdown concatenate x -* TODO: syntax highlighting *-
+markdown PRE  := x -> concatenate(newline, "```",
+    if any(x, y -> instance(y, CODE) and isMember("language-macaulay2", htmlClass y))
+    then "M2", newline,
+    shorten apply(x, y -> if instance(y, CODE) then apply(y, markdown) else markdown y),
+    "```", newline)
 markdown TT   := x -> concatenate("`", apply(x, markdown), "`")
 markdown CODE := x -> concatenate(
     newline, "```M2", newline, shorten apply(x, markdown), "```", newline)
@@ -158,6 +162,6 @@ markdown BR := x -> "<br/>\n"
 -- | zebra stripes | are neat      |    $1 |
 markdown TABLE := x -> (
     c := (parseAttr(TABLE, x))#"class";
-    concatenate(shorten markdown new CODE from toSequence x, if c =!= null then ("{:.", c, "}\n")))
+    concatenate(apply(x, markdown), if c =!= null then ("{:.", c, "}\n")))
 markdown TR    :=
 markdown TD    := x -> concatenate(apply(x, markdown), newline)
