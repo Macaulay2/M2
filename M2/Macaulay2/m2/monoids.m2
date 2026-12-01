@@ -137,6 +137,20 @@ listForm RingElement := f -> (
     (cc, mm) := rawPairs(raw k, raw f);
     toList apply(cc, mm, (c, m) -> (exponents(n, m), promote(c, k))))
 
+fromListForm = method()
+fromListForm(Ring, List) := RingElement => (R, v) -> (
+    if #v == 0 then 0_R
+    else (
+        kk := coefficientRing ambient R ?? R;
+        promote(
+            rawSum apply(toSequence v, mc -> (
+                    if not instance(mc, Sequence) or #mc =!= 2
+                    then error "expected a list of pairs";
+                    rawTerm(raw R, raw mc#1_kk,
+                        rawMakeMonomialFromExponents mc#0))),
+            R)))
+fromListForm(RingFamily, List) := RingElement => (R, v) -> fromListForm(default R, v)
+
 -- declared in engine.m2, where exponents(ZZ, RawMonomial) is defined
 exponents MonoidElement := lookup(listForm, MonoidElement)
 exponents RingElement   := f -> first \ listForm f

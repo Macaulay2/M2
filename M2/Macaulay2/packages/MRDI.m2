@@ -21,7 +21,7 @@
 newPackage(
     "MRDI",
     Version => "0.2",
-    Date => "September 5, 2026",
+    Date => "November 30, 2026",
     Headline => "serializing algebraic data with .mrdi files",
     Authors => {
 	{
@@ -38,8 +38,8 @@ newPackage(
 
 -*
 
-0.2 (2026-09-05, M2 1.26.11)
-* use new List_Ring method for deserializing polynomials
+0.2 (2026-11-30, M2 1.26.12)
+* use new fromListForm method for deserializing polynomials
 * update documentation and tests (thanks Keller and the Atlanta workshop
   participants!)
 * update my contact info
@@ -310,9 +310,9 @@ mrdiToCoefficient QQ := R -> a -> value a#0 / value a#1
 
 mrdiToPolynomial = (R, f) -> (
     if #f == 0 then 0_R
-    else (apply(f, term -> (
+    else fromListForm(R, apply(f, term -> (
         value \ toList term#0,
-        (mrdiToCoefficient coefficientRing R) term#1)))_R)
+        (mrdiToCoefficient coefficientRing R) term#1))))
 addLoadMethod("RingElement", (params, data) -> (
 	mrdiToPolynomial(params, data)))
 addLoadMethod("Ideal", (params, data) -> (

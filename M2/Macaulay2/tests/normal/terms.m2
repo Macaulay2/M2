@@ -168,99 +168,99 @@ scan({"Flint", "FlintBig", "New", "Old"}, s -> (
     F := GF(9, Strategy => s);
     assert Equation(new F from rawTerm(raw F, raw 2_(ZZ/3), m), 2*F_0)))
 
----------------
--- List_Ring --
----------------
+------------------
+-- fromListForm --
+------------------
 
 R = QQ[x,y,z]
-assert Equation({({2,0,3}, 1/2)}_R, 1/2*x^2*z^3)
-assert Equation({({0,0,0}, 3/4)}_R, 3/4)
-assert Equation({({2}, 1)}_R, x^2)  -- short exponent vectors pad with zeros
-assert Equation({({}, 5)}_R, 5)
-assert Equation({}_R, 0)            -- the empty sum, not the empty product
-assert(ring {}_R === R)
+assert Equation(fromListForm(R, {({2,0,3}, 1/2)}), 1/2*x^2*z^3)
+assert Equation(fromListForm(R, {({0,0,0}, 3/4)}), 3/4)
+assert Equation(fromListForm(R, {({2}, 1)}), x^2)  -- short exponent vectors pad with zeros
+assert Equation(fromListForm(R, {({}, 5)}), 5)
+assert Equation(fromListForm(R, {}), 0)            -- the empty sum, not the empty product
+assert(ring fromListForm(R, {}) === R)
 
 -- coefficients are promoted
-assert Equation({({1,0,0}, 3)}_R, 3*x)
+assert Equation(fromListForm(R, {({1,0,0}, 3)}), 3*x)
 
 -- the terms need not be sorted, repeated monomials are collected
-assert Equation({({0,1,0}, 1), ({2,0,0}, 1)}_R, x^2+y)
-assert Equation({({1,0,0}, 1), ({1,0,0}, 2)}_R, 3*x)
-assert Equation({({1,0,0}, 1), ({1,0,0}, -1)}_R, 0)
-assert Equation({({1,0,0}, 0)}_R, 0)
+assert Equation(fromListForm(R, {({0,1,0}, 1), ({2,0,0}, 1)}), x^2+y)
+assert Equation(fromListForm(R, {({1,0,0}, 1), ({1,0,0}, 2)}), 3*x)
+assert Equation(fromListForm(R, {({1,0,0}, 1), ({1,0,0}, -1)}), 0)
+assert Equation(fromListForm(R, {({1,0,0}, 0)}), 0)
 
 f = x^2*z^3 - 1/2*y + 7
-assert Equation((listForm f)_R, f)
+assert Equation(fromListForm(R, listForm f), f)
 
-assert try {{1,1,1}}_R then false else true       -- pairs, not lists
-assert try {({1,1,1}, 1, 1)}_R then false else true
-assert try {(1, 2)}_R then false else true        -- exponents must be a list
-assert try {({1/2,0,0}, 1)}_R then false else true
-assert try {({1,1,1,1}, 1)}_R then false else true -- too many exponents
-assert try {({-1,0,0}, 1)}_R then false else true  -- negative, not Laurent
-assert try {({1,0,0}, 1_(ZZ/2))}_R then false else true -- no promotion
+assert try fromListForm(R, {{1,1,1}}) then false else true       -- pairs, not lists
+assert try fromListForm(R, {({1,1,1}, 1, 1)}) then false else true
+assert try fromListForm(R, {(1, 2)}) then false else true        -- exponents must be a list
+assert try fromListForm(R, {({1/2,0,0}, 1)}) then false else true
+assert try fromListForm(R, {({1,1,1,1}, 1)}) then false else true -- too many exponents
+assert try fromListForm(R, {({-1,0,0}, 1)}) then false else true  -- negative, not Laurent
+assert try fromListForm(R, {({1,0,0}, 1_(ZZ/2))}) then false else true -- no promotion
 
 R = ZZ/101[x,y]
-assert Equation({({1,1}, 3)}_R, 3*x*y)
+assert Equation(fromListForm(R, {({1,1}, 3)}), 3*x*y)
 f = 3*x*y + 5
-assert Equation((listForm f)_R, f)
+assert Equation(fromListForm(R, listForm f), f)
 
 R = QQ[x,y, Inverses => true, MonomialOrder => Lex]
-assert Equation({({-2,3}, 1)}_R, x^(-2)*y^3)
-assert Equation({({-2,-3}, 1/2)}_R, 1/2*x^(-2)*y^(-3))
+assert Equation(fromListForm(R, {({-2,3}, 1)}), x^(-2)*y^3)
+assert Equation(fromListForm(R, {({-2,-3}, 1/2)}), 1/2*x^(-2)*y^(-3))
 f = x^(-2)*y^3 + x*y^(-1)
-assert Equation((listForm f)_R, f)
+assert Equation(fromListForm(R, listForm f), f)
 
 R = QQ[x,y]/ideal(x^2-y)
-assert Equation({({3,1}, 1)}_R, x*y^2)  -- reduced modulo the ideal
+assert Equation(fromListForm(R, {({3,1}, 1)}), x*y^2)  -- reduced modulo the ideal
 f = x*y^2 + 1
-assert Equation((listForm f)_R, f)
+assert Equation(fromListForm(R, listForm f), f)
 
 R = QQ[x,dx, WeylAlgebra => {x => dx}]
-assert Equation({({1,2}, 1)}_R, x*dx^2)
+assert Equation(fromListForm(R, {({1,2}, 1)}), x*dx^2)
 f = x*dx^2 + dx
-assert Equation((listForm f)_R, f)
+assert Equation(fromListForm(R, listForm f), f)
 
 R = QQ[x,y,z, SkewCommutative => true]
-assert Equation({({1,0,1}, 1)}_R, x*z)
+assert Equation(fromListForm(R, {({1,0,1}, 1)}), x*z)
 f = x*z - y*z
-assert Equation((listForm f)_R, f)
-assert Equation({({2,0,0}, 1)}_R, 0)
-assert Equation({({2,0,0}, 1), ({1,0,1}, 1)}_R, x*z)
+assert Equation(fromListForm(R, listForm f), f)
+assert Equation(fromListForm(R, {({2,0,0}, 1)}), 0)
+assert Equation(fromListForm(R, {({2,0,0}, 1), ({1,0,1}, 1)}), x*z)
 
 R = QQ[a][x,y]
-assert Equation({({1,1}, 1)}_R, x*y)
-assert Equation({({1,1}, a^3)}_R, a^3*x*y)
+assert Equation(fromListForm(R, {({1,1}, 1)}), x*y)
+assert Equation(fromListForm(R, {({1,1}, a^3)}), a^3*x*y)
 f = (a^2+1)*x*y + a
-assert Equation((listForm f)_R, f)
+assert Equation(fromListForm(R, listForm f), f)
 
 F = GF 9
 R = F[x,y]
-assert Equation({({1,0}, F_0)}_R, F_0*x)
+assert Equation(fromListForm(R, {({1,0}, F_0)}), F_0*x)
 f = F_0*x + 1
-assert Equation((listForm f)_R, f)
+assert Equation(fromListForm(R, listForm f), f)
 
 R = frac(QQ[x,y])
-assert Equation({({1,-2}, 1)}_R, x/y^2)
-assert Equation({({1,0}, 1), ({0,-1}, 1)}_R, x + 1/y)
+assert Equation(fromListForm(R, {({1,-2}, 1)}), x/y^2)
+assert Equation(fromListForm(R, {({1,0}, 1), ({0,-1}, 1)}), x + 1/y)
 
 R = (ZZ/101)[x,y, Constants => true]
-assert Equation({({2,3}, 1)}_R, x^2*y^3)
-assert Equation({({2,3}, 1), ({1,0}, 5)}_R, x^2*y^3 + 5*x)
+assert Equation(fromListForm(R, {({2,3}, 1)}), x^2*y^3)
+assert Equation(fromListForm(R, {({2,3}, 1), ({1,0}, 5)}), x^2*y^3 + 5*x)
 
--- List _ RingFamily
-assert Equation({}_RR, 0)
-assert(ring {}_RR === RR_53)
-assert Equation({({}, 1)}_RR, 1_RR)
-assert(ring {({}, 1)}_RR === RR_53)
-assert Equation({({}, 1), ({}, 2)}_CC, 3_CC)
-assert(ring {({}, 1), ({}, 2)}_CC === CC_53)
+-- RingFamily
+assert Equation(fromListForm(RR, {}), 0)
+assert(ring fromListForm(RR, {}) === RR_53)
+assert Equation(fromListForm(RR, {({}, 1)}), 1_RR)
+assert(ring fromListForm(RR, {({}, 1)}) === RR_53)
+assert Equation(fromListForm(CC, {({}, 1), ({}, 2)}), 3_CC)
+assert(ring fromListForm(CC, {({}, 1), ({}, 2)}) === CC_53)
 
 -- rings without generators
 scan({ZZ, QQ, ZZ/101, RR_100, CC_100, RRi_53, CCi_53}, R -> (
-	assert Equation({({}, 3)}_R, 3_R);
-	assert Equation({({}, 1), ({}, 2)}_R, 3_R);
-	assert try {({5}, 3)}_R then false else true;
-	assert Equation({({0}, 3)}_R, 3_R)))
-assert Equation({({}, 1/2)}_QQ, 1/2)
-assert Equation({({}, 1/2)}_RR, 0.5)
+	assert Equation(fromListForm(R, {({}, 3)}), 3_R);
+	assert Equation(fromListForm(R, {({}, 1), ({}, 2)}), 3_R);
+	assert try fromListForm(R, {({5}, 3)}) then false else true;
+	assert Equation(fromListForm(R, {({0}, 3)}), 3_R)))
+assert Equation(fromListForm(QQ, {({}, 1/2)}), 1/2)
+assert Equation(fromListForm(RR, {({}, 1/2)}), 0.5)

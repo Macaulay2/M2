@@ -132,7 +132,7 @@ midpoint Ring := R -> (
 intervalPolyHelper := (func, f) -> (
     R := midpoint ring f;
     if R === ring f then f
-    else (apply(listForm f, (m, c) -> (m, func c)))_R)
+    else fromListForm(R, apply(listForm f, (m, c) -> (m, func c))))
 
 midpoint   RingElement := f -> intervalPolyHelper(midpoint,   f)
 left       RingElement := f -> intervalPolyHelper(left,       f)
