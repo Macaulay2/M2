@@ -148,7 +148,7 @@ markdown CODE := x -> concatenate("`", apply(x, markdown), "`")
 markdown BLOCKQUOTE := x -> concatenate("> ", apply(x, markdown), 2:newline)
 
 -- Horizontal Rule
-markdown HR := x -> "---"
+markdown HR := x -> concatenate(2:newline, "---", 2:newline)
 
 -- Line Breaks
 markdown BR := x -> "<br/>\n"
