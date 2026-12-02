@@ -46,7 +46,7 @@ class ARingRRi : public SimpleARing<ARingRRi>
   // ElementType informational ////
   /////////////////////////////////
 
-  bool is_unit(const ElementType &f) const { return !is_member((long)0,f); }
+  bool is_unit(const ElementType &f) const { return !is_zero(f); }
   bool is_zero(const ElementType &f) const { return mpfr_cmp_si(&(f.left), 0) == 0 and mpfr_cmp_si(&(f.right), 0) == 0; }
   bool is_equal(const ElementType &f, const ElementType &g) const
   {
