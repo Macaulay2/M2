@@ -734,16 +734,16 @@ isExterior Ring := A -> (
 
 toFreeAlgebraQuotient = method()
 toFreeAlgebraQuotient Ring := FreeAlgebraQuotient => R -> (
-   W := ambient R;
+   if isFreeAlgebraOrQuotient R then return R;
+   W := R;
+   while instance(W, QuotientRing) do W = ambient W;
+   if not instance(W, PolynomialRing) then error "expected a polynomial ring or a quotient of one";
+   if (options W).Inverses then error "conversion of Laurent polynomial rings is not supported";
    weyl := isWeylAlgebra W;
    if weyl and W.?homogenize then error "conversion of homogenized Weyl algebras is not supported";
-   Q := coefficientRing R;
-   gensA := new AngleBarList from ((gens R) / baseName | {Degrees=> degrees R});
-   A := Q gensA;
-   -- if only one generator and no relations, return the free algebra on one variable
-   if numgens R == 1 and ideal R == 0 then return A;
+   A := freeAlgebra(coefficientRing R, W.generatorSymbols | {Degrees => degrees R});
    phi := map(A,W,gens A);
-   skewCommIndices := if R.?SkewCommutative then R.SkewCommutative else {};
+   skewCommIndices := if W.?SkewCommutative then W.SkewCommutative else {};
    bothExter := (i,j) -> member(i,skewCommIndices) and member(j,skewCommIndices);
    commRelations := apply(subsets(numgens A,2), s -> (
       (i,j) := toSequence s;
@@ -751,8 +751,10 @@ toFreeAlgebraQuotient Ring := FreeAlgebraQuotient => R -> (
       else if bothExter(i,j) then A_i*A_j + A_j*A_i
       else A_i*A_j - A_j*A_i));
    extRelations := apply(skewCommIndices, i -> A_i^2);
-   I := ideal (commRelations | extRelations | ((flatten entries gens ideal R) / phi));
-   commIgb := gb ideal R;
+   J := ideal presentation(W,R);
+   I := ideal (commRelations | extRelations | ((flatten entries gens J) / phi));
+   if I == 0 then return A;
+   commIgb := gb J;
    maxDeg := (((flatten entries gens commIgb) / degree) | {{0}}) / sum // max;
    maxDeg = max(2,maxDeg);
    Igb := NCGB(I, 2*maxDeg);
@@ -955,10 +957,10 @@ freeProduct = method()
 freeProduct (Ring,Ring) := (A,B) -> (
    R := coefficientRing A;
    if R =!= (coefficientRing B) then error "Input rings must have same coefficient ring.";
-   gensA := gens A;
-   gensB := gens B;
-   newgens := gensA | gensB;     
-   if #unique(newgens) != (#gensA + #gensB) then error "Input rings have a common generator.";
+   A = toFreeAlgebraQuotient A;
+   B = toFreeAlgebraQuotient B;
+   newgens := A.generatorSymbols | B.generatorSymbols;
+   if #unique newgens != #newgens then error "Input rings have a common generator.";
 
    I := flatten entries gens ideal A;
    J := flatten entries gens ideal B;
@@ -968,8 +970,8 @@ freeProduct (Ring,Ring) := (A,B) -> (
     
    --- bring over heft vectors, etc, of the factors as well? 
    C := freeAlgebra(R, (newgens | {Degrees => (degrees A | degrees B)}));
-   gensAinC := take(gens C, #gensA);
-   gensBinC := drop(gens C, #gensA);
+   gensAinC := take(gens C, numgens A);
+   gensBinC := drop(gens C, numgens A);
    incA := map(C,A',gensAinC);
    incB := map(C,B',gensBinC);
    IinC := I / incA;

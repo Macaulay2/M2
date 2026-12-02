@@ -931,10 +931,12 @@ doc ///
      R : Ring
    Outputs
      S : FreeAlgebraQuotient
+         or @ TO FreeAlgebra @
    Description
       Text
-         This function converts commutative rings, quotients of exterior algebras,
-	 and ordinary Weyl algebras to a ring of type FreeAlgebraQuotient.
+         This function gives a free algebra presentation of a polynomial ring or
+         one of its quotients, including exterior algebras and ordinary Weyl algebras.
+         If $R$ is already a free algebra or a free algebra quotient, it is returned unchanged.
       Example
          R = QQ[a,b,c,d, SkewCommutative=>{2,3}]
 	 I = ideal(a*d-b*c)
@@ -1600,10 +1602,14 @@ doc ///
   Description
     Text
        This function returns the free product of the algebras A and B.
+       The inputs must have the same coefficient ring. Native polynomial rings
+       and their quotients are converted using @ TO toFreeAlgebraQuotient @.
     Example
-       A = QQ<|x,y,z|>
-       B = skewPolynomialRing(QQ,(-1)_QQ, {a,b,c})
+       A = QQ[x,y]
+       B = QQ<|z|>
        C = freeProduct(A,B)
+       C_0*C_1 == C_1*C_0
+       C_0*C_2 == C_2*C_0
 ///
 
 doc ///

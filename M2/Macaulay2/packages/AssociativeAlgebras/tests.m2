@@ -1327,6 +1327,40 @@ assert(all(flatten entries gens ideal A, r -> back r == 0));
 ///
 
 TEST ///
+-- Preserve the native commutation relations and both layers of quotient relations.
+P = QQ[a,b,Degrees=>{1,2}];
+Q = P/ideal(a^2);
+R = Q/ideal(Q_1^2);
+S = QQ[c];
+assert(class toFreeAlgebraQuotient S === FreeAlgebra);
+F = (
+    a0 := a;
+    c0 := c;
+    productRing := freeProduct(R,S);
+    assert(a === a0 and c === c0);
+    productRing);
+assert(degrees F == {{1},{2},{1}});
+assert(F_0^2 == 0 and F_1^2 == 0);
+assert(F_0*F_1 == F_1*F_0 and F_0*F_2 != F_2*F_0);
+T = qTensorProduct(R,S,-1);
+assert(T_0^2 == 0 and T_1^2 == 0);
+assert(T_0*T_1 == T_1*T_0 and T_2*T_0 == -T_0*T_2);
+-- A generator that reduces to a constant still has a name in the presentation.
+U = freeProduct(P/ideal(P_0-1),S);
+assert(U_0 == 1 and U_1*U_2 != U_2*U_1);
+///
+
+TEST ///
+-- Some native relations are not visible in the defining ideals of the inputs.
+E = QQ[e,SkewCommutative=>true];
+W = QQ[x,dx,WeylAlgebra=>{x=>dx}];
+F = freeProduct(E,W);
+assert(F_0^2 == 0 and F_0 != 0);
+assert(F_2*F_1-F_1*F_2 == 1);
+assert(F_0*F_1 != F_1*F_0);
+///
+
+TEST ///
 -- The action of gl(2) on the affine chart of P^1 gives an inhomogeneous graph ideal.
 R = QQ<|x,d|>;
 R = R/ideal(d*x-x*d-1);
