@@ -4,6 +4,12 @@
 
 #include <vector>
 
+#include "monomials/monordering.hpp"
+
+/** Monoid tests */
+
+/** ExponentVector tests */
+
 TEST(ExponentVector, All)
 {
   // Known exponent vectors pin arithmetic, order, and syzygy operations.
@@ -70,4 +76,52 @@ TEST(ExponentVector, All)
     EXPECT_TRUE(exponents::equal(n, left, expected));
     EXPECT_TRUE(exponents::is_one(n, right));
   }
+}
+
+/** MonomialOrdering tests */
+
+// Extra entries must be ignored, not written past the end of the buffer.
+TEST(MonomialOrdering, overlongWeightVector)
+{
+  auto* mo = MonomialOrderings::join(
+      {MonomialOrderings::Weights({0, 0, 0, 0, 0, 1, 2, 3}),
+       MonomialOrderings::Lex(4)});
+  ASSERT_EQ(MonomialOrderings::numberOfVariables(mo), 4);
+  EXPECT_EQ(MonomialOrderings::firstWeightVector(mo),
+            (std::vector<int> {0, 0, 0, 0}));
+  EXPECT_TRUE(MonomialOrderings::nonTermOrderVariables(mo).empty());
+
+  auto* negative = MonomialOrderings::join(
+      {MonomialOrderings::Weights({0, -1, 0, 0, 5, 6}),
+       MonomialOrderings::Lex(4)});
+  EXPECT_EQ(MonomialOrderings::firstWeightVector(negative),
+            (std::vector<int> {0, -1, 0, 0}));
+  EXPECT_EQ(MonomialOrderings::nonTermOrderVariables(negative),
+            (std::vector<int> {1}));
+}
+
+// A weight vector shorter than the number of variables is zero-padded.
+TEST(MonomialOrdering, shortWeightVector)
+{
+  auto* mo = MonomialOrderings::join(
+      {MonomialOrderings::Weights({1, 1}), MonomialOrderings::Lex(4)});
+  EXPECT_EQ(MonomialOrderings::firstWeightVector(mo),
+            (std::vector<int> {1, 1, 0, 0}));
+}
+
+// In a product, the Weights part of a later factor is shifted past the
+// variables of the earlier factors (zero-padded on the left).
+TEST(MonomialOrdering, productShiftsWeights)
+{
+  auto* mo = MonomialOrderings::product(
+      {MonomialOrderings::Lex(2),
+       MonomialOrderings::join({MonomialOrderings::Weights({3, 4}),
+                                MonomialOrderings::Lex(2)})});
+  ASSERT_EQ(MonomialOrderings::numberOfVariables(mo), 4);
+  EXPECT_EQ(MonomialOrderings::toString(mo),
+            "MonomialOrder => {\n"
+            "    Lex => 2,\n"
+            "    Weights => {0,0,3,4},\n"
+            "    Lex => 2\n"
+            "    }");
 }
