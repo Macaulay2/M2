@@ -1,18 +1,19 @@
 -- -*- coding: utf-8 -*-
 newPackage(
         "MergeTeX",
-        Version => "0.6",
-        Date => "April 15, 2022", -- "March 16, 2022",
+        Version => "0.7",
+        Date => "December 1, 2026",
         Authors => {{Name => "Paul Zinn-Justin",
                   Email => "pzinn@unimelb.edu.au",
                   HomePage => "https://blogs.unimelb.edu.au/paul-zinn-justin/"}},
         Headline => "Run Macaulay2 code inside a LaTeX file",
 	Keywords => {"System"},
         DebuggingMode => false,
-	AuxiliaryFiles => true
+	AuxiliaryFiles => true,
+	PackageImports => {"Style"}
         )
 
-export {"mergeTeX", "mergeTeXFile", "Path", "TeX"}
+export {"generateListingsLanguage", "mergeTeX", "mergeTeXFile", "Path", "TeX"}
 
 debug Core
 
@@ -45,6 +46,12 @@ mergeTeXFile("ex.tex","ex-parsed.tex")
 *-
 
 mergeTeX = { Path => null } >> o -> s -> (
+    dir := o.Path;
+    if dir =!= null then (
+        if instance(dir, String) then (
+            -- add trailing slash if missing
+            if #dir > 0 and dir#-1 != "/" then dir |= "/")
+        else error "expected Path to be a string");
     langRegex := "(\\[[^\\]]*language=)"|inputLanguage|"(\\]|,[\\s\\S]*?\\])";
     codeRegex := "(?:" | regexQuote codeBegin | langRegex | "\n([\\s\\S]*?)"|regexQuote codeEnd
     | "|" | regexQuote inputCmd | langRegex | "\\{(.*?)\\}" | ")"; -- phew
@@ -59,7 +66,12 @@ mergeTeX = { Path => null } >> o -> s -> (
 		substring(r#3,x) -- code
 		) else (
 		substring(r#4,x) | outputLanguage | substring(r#5,x) | "\n",
-		try get substring(r#6,x) else if o.Path =!= null then try get (o.Path | substring(r#6,x)) else ""
+		(
+		    fn := substring(r#6,x);
+		    if dir =!= null and not isAbsolutePath fn
+		    then fn = dir | fn;
+		    if fileExists fn then get fn
+		    else error("file '", fn, "' does not exist"))
 	       )
 	   ));
     outputs = new MutableHashTable;
@@ -99,6 +111,13 @@ mergeTeX = { Path => null } >> o -> s -> (
 -* ex of use (assuming ex.tex is in the current directory)
 "ex-parsed.tex" << mergeTeX get "ex.tex" << close
 *-
+
+-- write the definition of the Macaulay2 language for the listings package
+generateListingsLanguage = method()
+generateListingsLanguage String := outfn -> generateGrammar(
+    MergeTeX#"auxiliary files" | "lst-Macaulay2.tex.in",
+    outfn, x -> demark(",%" | newline, x))
+generateListingsLanguage () := () -> generateListingsLanguage "lst-Macaulay2.tex"
 
 -----------------
 lastprompt:=""; -- borrowed from startup.m2.in
@@ -151,7 +170,7 @@ Net#{TeX,Print} = x -> (
 -- afterprint
 
 texAfterPrint :=  x -> (
-    if class x === Sequence then x = RowExpression deepSplice { x };
+    if class x === Sequence then x = RowExpression nonnull deepSplice { x };
     << on() | " : ";
     printFunc x;
     )
@@ -190,16 +209,61 @@ multidoc ///
 
     It then produces a new file where the output of the code has been inserted in place of the input.
     The LaTeX file should contain @TT "\\usepackage{listings}"@ and should include a definition of the Macaulay2 language;
-    this can be found in the auxiliary file @TT "lst-Macaulay2.tex"@.
+    this can be generated with @TO generateListingsLanguage@.
 
     It also replaces automatically commands of the form @TT "\\macoutput{n}"@ with the nth output of Macaulay2.
 
     @TT "mergeTeX"@ takes as input the TeX source as a string and returns the output as a string,
     whereas @TT "mergeTeXFile"@ takes as arguments the names of the source LaTeX file and of the target LaTeX file (the two can be identical;
     @TT "mergeTeXFile"@ acts idempotently).
+
+    Relative file names in @CODE "\\lstinputlisting"@ commands are looked up in the directory given by the
+    option @CODE "Path"@, or in the current directory if it is not given; @CODE "mergeTeXFile"@ sets it to
+    the directory containing the source file.  Absolute file names are used as they are.  It is an error
+    if the file does not exist.
+ Node
+  Key
+   generateListingsLanguage
+   (generateListingsLanguage, String)
+   1:(generateListingsLanguage)
+  Headline
+   write the Macaulay2 language definition for the LaTeX package listings
+  Usage
+   generateListingsLanguage filename
+   generateListingsLanguage()
+  Inputs
+   filename:String
+    the file to write, by default @CODE "lst-Macaulay2.tex"@ in the current directory
+  Description
+   Text
+    This writes a file defining the Macaulay2 language for the LaTeX package "listings",
+    with highlighting for the keywords, types, functions and constants of the running version of Macaulay2.
+    Include it in the preamble of a LaTeX file processed by @TO mergeTeX@ with @CODE "\\input lst-Macaulay2.tex"@.
+  SeeAlso
+   mergeTeX
 ///
 
 
 TEST ///
+fn = temporaryFileName() | ".tex"
+generateListingsLanguage fn
+assert match("morekeywords=\\[3\\]\\{[^}]*\\bres\\b", get fn)
+removeFile fn
+///
+
+TEST ///
 mergeTeXFile(MergeTeX # "auxiliary files" | "ex.tex","ex-parsed1.tex")
+///
+
+TEST ///
+-- relative file names are looked up in Path, which needn't end in "/"
+dir = temporaryFileName()
+makeDirectory dir
+dir | "/a.m2" << "1+1" << endl << close
+s = "\\lstinputlisting[language=Macaulay2]{a.m2}\n"
+assert match("o1.*= `\\$2\\$`", mergeTeX(s, Path => dir))
+-- a missing file is an error, and doesn't leave Macaulay2 in TeX mode
+mode = topLevelMode
+assert try mergeTeX("\\lstinputlisting[language=Macaulay2]{" | dir | "/missing.m2}\n") then false else true
+assert(topLevelMode === mode)
 ///
