@@ -66,7 +66,12 @@ mergeTeX = { Path => null } >> o -> s -> (
 		substring(r#3,x) -- code
 		) else (
 		substring(r#4,x) | outputLanguage | substring(r#5,x) | "\n",
-		try get substring(r#6,x) else if o.Path =!= null then try get (o.Path | substring(r#6,x)) else ""
+		(
+		    fn := substring(r#6,x);
+		    if dir =!= null and not isAbsolutePath fn
+		    then fn = dir | fn;
+		    if fileExists fn then get fn
+		    else error("file '", fn, "' does not exist"))
 	       )
 	   ));
     outputs = new MutableHashTable;
@@ -211,6 +216,11 @@ multidoc ///
     @TT "mergeTeX"@ takes as input the TeX source as a string and returns the output as a string,
     whereas @TT "mergeTeXFile"@ takes as arguments the names of the source LaTeX file and of the target LaTeX file (the two can be identical;
     @TT "mergeTeXFile"@ acts idempotently).
+
+    Relative file names in @CODE "\\lstinputlisting"@ commands are looked up in the directory given by the
+    option @CODE "Path"@, or in the current directory if it is not given; @CODE "mergeTeXFile"@ sets it to
+    the directory containing the source file.  Absolute file names are used as they are.  It is an error
+    if the file does not exist.
  Node
   Key
    generateListingsLanguage
@@ -243,4 +253,17 @@ removeFile fn
 
 TEST ///
 mergeTeXFile(MergeTeX # "auxiliary files" | "ex.tex","ex-parsed1.tex")
+///
+
+TEST ///
+-- relative file names are looked up in Path, which needn't end in "/"
+dir = temporaryFileName()
+makeDirectory dir
+dir | "/a.m2" << "1+1" << endl << close
+s = "\\lstinputlisting[language=Macaulay2]{a.m2}\n"
+assert match("o1.*= `\\$2\\$`", mergeTeX(s, Path => dir))
+-- a missing file is an error, and doesn't leave Macaulay2 in TeX mode
+mode = topLevelMode
+assert try mergeTeX("\\lstinputlisting[language=Macaulay2]{" | dir | "/missing.m2}\n") then false else true
+assert(topLevelMode === mode)
 ///
