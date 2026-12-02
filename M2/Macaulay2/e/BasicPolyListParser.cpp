@@ -277,8 +277,9 @@ BasicPolyList parseBasicPolyListFromString(std::string contents, const Identifie
           continue;
         }
 
-      Fs.emplace_back();
-      parseBasicPoly(thisline, idenMap, Fs.back());
+      BasicPoly F;
+      parseBasicPoly(thisline, idenMap, F);
+      Fs.push_back(F);
     }
   return Fs;
 }
@@ -332,8 +333,9 @@ BasicPolyList parseMsolveFromString(std::string contents)
           continue;
         }
 
-      Fs.emplace_back();
-      parseBasicPoly(thisline, idenMap, Fs.back());
+      BasicPoly F;
+      parseBasicPoly(thisline, idenMap, F);
+      Fs.push_back(F);
     }
   return Fs;
 }
