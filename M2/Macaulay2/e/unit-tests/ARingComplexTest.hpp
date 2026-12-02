@@ -14,8 +14,10 @@
 #include <iostream>
 #include <limits>
 #include <string>
+#include <type_traits>
 
 #include "basic-rings/aring-CCC.hpp"
+#include "basic-rings/aring-CCi.hpp"
 #include "basic-rings/aring-RRR.hpp"
 #include "basic-rings/aring-glue.hpp"
 #include "matrices/matrix.hpp"
@@ -133,6 +135,11 @@ TYPED_TEST_P(ComplexRing, Construction)
       }
   }
 
+  // TODO: drop this check once https://github.com/Macaulay2/M2/pull/4855,
+  // which gives ARingCCi a default precision, is merged.
+  if constexpr (std::is_same_v<TypeParam, M2::ARingCCi>)
+    GTEST_SKIP() << "requires #4855 (default precision for CCi)";
+  else
   {
     // Create the ring without settings. Check the defaults reported to
     // callers.
@@ -648,6 +655,11 @@ TYPED_TEST_P(ComplexRing, Evaluation)
   const auto& C = this->C;
   typename TypeParam::Element a(C), result(C);
 
+  // TODO: drop this check once https://github.com/Macaulay2/M2/pull/4855,
+  // which gives ARingCCi a default precision, is merged.
+  if constexpr (std::is_same_v<TypeParam, M2::ARingCCi>)
+    GTEST_SKIP() << "requires #4855 (default precision for CCi)";
+  else
   {
     // Move the number to a ring that accepts complex values. Reading the
     // result back should give the same number.

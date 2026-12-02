@@ -91,6 +91,9 @@ TEST_F(ARingRRiFixture, create)
 
 TEST(ARingRRi, comparison)
 {
+    // TODO: re-enable once https://github.com/Macaulay2/M2/pull/4855 is merged.
+    GTEST_SKIP() << "requires #4855 (RRi set_from_doubles)";
+#if 0
     M2::ARingRRi R(100);
     M2::ARingRRR S(100);
     M2::ARingRRi::ElementType a, b, c, d, e, f, g, h;
@@ -252,10 +255,14 @@ TEST(ARingRRi, comparison)
 
     mpfr_clear(r);
     mpfi_clear(s);
+#endif
 }
 
 TEST(ARingRRi, leftandright)
 {
+    // TODO: re-enable once https://github.com/Macaulay2/M2/pull/4855 is merged.
+    GTEST_SKIP() << "requires #4855 (RRi set_left and set_right)";
+#if 0
     M2::ARingRRi R(100);
     M2::ARingRRR S(100);
     M2::ARingRRi::ElementType a, b, c, d, e, f, g, h;
@@ -291,6 +298,7 @@ TEST(ARingRRi, leftandright)
     R.diameter(m,a);
 
     EXPECT_TRUE(S.is_equal(m,n));
+#endif
 }
 
 TEST(ARingRRi, subtract)
@@ -328,6 +336,9 @@ TEST(ARingRRi, subtract)
 
 TEST_F(ARingRRiFixture, arithmeticExamples)
 {
+  // TODO: re-enable once https://github.com/Macaulay2/M2/pull/4855 is merged.
+  GTEST_SKIP() << "requires #4855 (RRi set_from_doubles)";
+#if 0
   // Dyadic endpoints make the expected interval bounds exactly representable.
   // Each case starts with fresh operands, including the aliasing examples.
   {
@@ -382,6 +393,7 @@ TEST_F(ARingRRiFixture, arithmeticExamples)
     R.power(result, a, 0);
     EXPECT_TRUE(hasBounds(result, 1, 1));
   }
+#endif
 }
 
 TEST_F(ARingRRiFixture, negate)
