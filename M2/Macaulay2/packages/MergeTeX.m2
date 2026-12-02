@@ -46,6 +46,12 @@ mergeTeXFile("ex.tex","ex-parsed.tex")
 *-
 
 mergeTeX = { Path => null } >> o -> s -> (
+    dir := o.Path;
+    if dir =!= null then (
+        if instance(dir, String) then (
+            -- add trailing slash if missing
+            if #dir > 0 and dir#-1 != "/" then dir |= "/")
+        else error "expected Path to be a string");
     langRegex := "(\\[[^\\]]*language=)"|inputLanguage|"(\\]|,[\\s\\S]*?\\])";
     codeRegex := "(?:" | regexQuote codeBegin | langRegex | "\n([\\s\\S]*?)"|regexQuote codeEnd
     | "|" | regexQuote inputCmd | langRegex | "\\{(.*?)\\}" | ")"; -- phew
