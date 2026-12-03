@@ -5876,7 +5876,6 @@ Subnodes
     moduleMetadata
     constructionData
     reduceWeylModule
-    reduceWeylModule
     isSubmoduleOf
     containsSubmodule
     equalSubmodules
