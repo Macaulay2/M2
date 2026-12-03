@@ -27,3 +27,6 @@ assert( (parse "for x from y to z when w list a do b") === {{"For",{"Token","x"}
 assert( (parse "new x of y from z") === {{"New",{"Token","x"},{"Token","y"},{"Token","z"}}} );
 assert( (parse "") === {} );
 assert( (parse "x;y\nz") === {{"Token","x"},{"Token","y"},{"Token","z"}} );
+
+-- #4857
+assert( (parse "0b1010E67") === {{"Adjacent",{"Token","0b1010"},{"Token","E67"}}} );

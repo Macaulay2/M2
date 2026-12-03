@@ -363,7 +363,9 @@ gettoken1(file:PosFile,sawNewline:bool):Token := (
 	       else while isdigit(peek(file)) do
 		    tokenbuf << char(getc(file));
 	       c := peek(file);
-	       if decimal && (c == int('.') && peek(file,1) != int('.') || c == int('p') || c == int('e')) || c == int('E')
+	       if decimal && (
+		   c == int('.') && peek(file,1) != int('.') ||
+		   c == int('p') || c == int('e') || c == int('E'))
 	       then (
 		    typecode = TCRR;
 		    if c == int('.') then (
