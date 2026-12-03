@@ -863,6 +863,8 @@ ovr := x -> ( -- borrowed from html.m2
 	"unrecognized option name(s): ", toString select(toList x, c -> instance(c, Option)));
     if op#"style" =!= null then op = op ++ for o in apply(separate(";",op#"style"),y->separate(":",y)) list (if #o==2 then o#0 => o#1 else continue);
     st := for o in pairs op list (if tikzconv#?(o#0) then tikzconv#(o#0) o#1 else continue);
+    -- arrow markers become TikZ's own arrow tips, since the markers themselves are in the defs
+    if op#?"marker-start" or op#?"marker-end" then st = append(st, (if op#?"marker-start" then "latex reversed" else "") | "-" | (if op#?"marker-end" then "latex" else ""));
     (op,sequence ct,st)
     )
 tex SVG := texMath SVG := x -> concatenate(
