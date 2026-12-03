@@ -878,12 +878,16 @@ tex SVG := texMath SVG := x -> concatenate(
 	);
     --st=append(st,"baseline=(current  bounding  box.center)");
     st=append(st,///baseline={([yshift=-\the\dimexpr\fontdimen22\textfont2\relax]current  bounding  box.center)}///);
-    if op#?"stroke" or op#?"fill" then st=append(st,"every path/.style={"|(try ("draw="|op#"stroke"|",") else "")|(try ("fill="|try op#"fill") else "")|"}"); -- important change: no default draw/fill
+    -- in a scope, since TikZ refuses draw on the \clip from the viewBox
+    pathStyle := {tikzconv#"stroke" (op#"stroke" ?? "currentColor")};
+    if op#?"fill" then pathStyle = append(pathStyle,tikzconv#"fill" op#"fill");
     if not op#?"stroke-linejoin" then st=append(st,"line join=round");
     "\\begin{tikzpicture}[",
     demark(",",st),
     "]\n",
+    "\\begin{scope}[every path/.style={",demark(",",pathStyle),"}]\n",
     apply(ct,tex),
+    "\\end{scope}\n",
     "\\end{tikzpicture}"
     )
 tex svgElement Circle := x -> concatenate(
