@@ -919,6 +919,12 @@ tex svgElement Ellipse := x -> concatenate(
 tex svgElement GraphicsHtml :=
 tex svgElement GraphicsText := x -> concatenate(
     (op,ct,st) := ovr x;
+    -- place the node where SVG places it: html at its top left, text at the start of its baseline
+    st = append(st, "anchor=" | if not instance(x, svgElement GraphicsText) then "north west" else (
+	    v := (hashTable {"middle" => "", "hanging" => "north", "text-top" => "north"})#(op#"dominant-baseline" ?? "") ?? "base";
+	    h := (hashTable {"middle" => "", "end" => "east"})#(op#"text-anchor" ?? "") ?? "west";
+	    a := demark(" ", select({v, h}, s -> s != ""));
+	    if a == "" then "center" else a));
     col := null;
      -- TODO interpret options correctly (stroke vs fill)
     --st = apply(st, s -> if substring(s,0,4) == "fill" or substring(s,0,4) == "draw" then if substring(s,5) != "none" then substring(s,5) else "" else s);
