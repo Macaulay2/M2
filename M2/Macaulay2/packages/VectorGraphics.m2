@@ -844,6 +844,7 @@ tikzconv1 := x -> y -> (
     else if y == "currentColor" then y="."; -- xcolor's name for the current color
     x|"="|y
     )
+paints := y -> not isMember(y, {"none", "transparent"});
 tikzconv := hashTable {
     "stroke" => tikzconv1 "draw", "fill" => tikzconv1 "fill",
     "stroke-opacity" => tikzconv1 "draw opacity", "fill-opacity" => tikzconv1 "fill opacity", "stroke-linejoin" => tikzconv1 "line join",
@@ -882,14 +883,14 @@ tex SVG := texMath SVG := x -> concatenate(
 	);
     --st=append(st,"baseline=(current  bounding  box.center)");
     st=append(st,///baseline={([yshift=-\the\dimexpr\fontdimen22\textfont2\relax]current  bounding  box.center)}///);
-    -- in a scope, since TikZ refuses draw on the \clip from the viewBox
-    pathStyle := {tikzconv#"stroke" (op#"stroke" ?? "currentColor")};
-    if op#?"fill" then pathStyle = append(pathStyle,tikzconv#"fill" op#"fill");
+    -- paint every path as the CSS does, but in a scope, since TikZ refuses draw on the \clip from the viewBox;
+    -- the colors are already set above, and clips other than the viewBox's are left unpainted
+    pathStyle := select({"draw" => op#"stroke" ?? "currentColor", "fill" => op#"fill" ?? "none"}, o -> paints o#1) / first;
     if not op#?"stroke-linejoin" then st=append(st,"line join=round");
     "\\begin{tikzpicture}[",
     demark(",",st),
     "]\n",
-    "\\begin{scope}[every path/.style={",demark(",",pathStyle),"}]\n",
+    "\\begin{scope}[every path/.append style={",demark(",",pathStyle),"},clip/.append style={draw=none,fill=none}]\n",
     apply(ct,tex),
     "\\end{scope}\n",
     "\\end{tikzpicture}"
@@ -931,7 +932,7 @@ tex svgElement GraphicsText := x -> concatenate(
 	    if a == "" then "center" else a));
     -- the fill of SVG text colors its glyphs, but on a node, fill and draw would paint a box
     st = select(st, s -> not match("^(fill|draw)=", s));
-    if not isMember(op#"fill" ?? "none", {"none", "transparent"}) then st = append(st, (tikzconv1 "text") op#"fill");
+    if paints(op#"fill" ?? "none") then st = append(st, (tikzconv1 "text") op#"fill");
     "\\node",
     if #st>0 then "["|demark(",",st)|"]",
     " at (",
