@@ -830,9 +830,11 @@ svglen = s -> try value s else if last s == "%" then 0.01*value substring(s,0,#s
 tikzconv1 := x -> y -> (
     if substring(y,0,3)=="hsl" then (
 	c := value replace("%","/100.",substring(y,3));
-	i := floor(6*c#0); f := 6*c#0-i;
-	F := if i==0 then {0,1-f,1} else if i==1 then {f,0,1} else if i==2 then {1,0,1-f} else if i==3 then {1,f,0} else if i==4 then {1-f,1,0} else if i==5 then {0,1,f} else {0,1,1};
-	rgb := c#2*({1,1,1}-c#1*F);
+	h := c#0/360; h = 6*(h-floor h); -- CSS hues are in degrees
+	i := floor h; f := h-i;
+	F := if i==0 then {0,1-f,1} else if i==1 then {f,0,1} else if i==2 then {1,0,1-f} else if i==3 then {1,f,0} else if i==4 then {1-f,1,0} else {0,1,f};
+	chroma := (1-abs(2*c#2-1))*c#1;
+	rgb := apply({1,1,1}-F, b -> c#2+chroma*(b-1/2));
 	y = "{rgb,1:red,"|jsString rgb#0|";green,"|jsString rgb#1|";blue,"|jsString rgb#2|"}";
 	) else if substring(y,0,3)=="rgb" then ( -- TODO cmy as well
 	c = value substring(y,3);
