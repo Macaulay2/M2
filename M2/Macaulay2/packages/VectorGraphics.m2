@@ -742,18 +742,18 @@ new SVG from GraphicsObject := (S,g) -> (
 	    Polygon { PointList => { vector {xmin,ymin,0,1}, vector {xmax,ymin,0,1}, vector {xmax,ymax,0,1}, vector {xmin,ymax,0,1} } },
 	    apply(ceiling(xmin*10^xscale)..floor(xmax*10^xscale), i -> ( x := promote(i / 10^xscale,RR); (
 			Line { vector {x, ymax}, vector {x, 0.995*ymax+0.05*ymin} },
-			if i%10 == 0 then GraphicsText { vector {x, 1.008*ymax-0.008*ymin}, toString x, FontSize => fs, "text-anchor" => "middle", "dominant-baseline" => "text-top", "fill"=>"black", "fill-width" => "0.2%", "stroke" => "none"},
+			if i%10 == 0 then GraphicsText { vector {x, 1.008*ymax-0.008*ymin}, toString x, FontSize => fs, "text-anchor" => "middle", "dominant-baseline" => "text-top", "fill"=>"currentColor", "fill-width" => "0.2%", "stroke" => "none"},
 			Line { vector {x, ymin}, vector {x, 0.995*ymin+0.05*ymax} },
-			if i%10 == 0 then GraphicsText { vector {x, 1.008*ymin-0.008*ymax}, toString x, FontSize => fs, "text-anchor" => "middle", "dominant-baseline" => "hanging", "fill"=>"black", "fill-width" => "0.2%", "stroke" => "none"}
+			if i%10 == 0 then GraphicsText { vector {x, 1.008*ymin-0.008*ymax}, toString x, FontSize => fs, "text-anchor" => "middle", "dominant-baseline" => "hanging", "fill"=>"currentColor", "fill-width" => "0.2%", "stroke" => "none"}
 			))),
 	    apply(ceiling(ymin*10^yscale)..floor(ymax*10^yscale), i -> ( y := promote(i / 10^yscale,RR); (
 			Line { vector {xmax, y}, vector {0.995*xmax+0.05*xmin,y} },
-			if i%10 == 0 then GraphicsText { vector {1.008*xmax-0.008*xmin,y}, toString y, FontSize => fs, "text-anchor" => "start", "dominant-baseline" => "middle", "fill"=>"black", "fill-width" => "0.2%", "stroke" => "none"},
+			if i%10 == 0 then GraphicsText { vector {1.008*xmax-0.008*xmin,y}, toString y, FontSize => fs, "text-anchor" => "start", "dominant-baseline" => "middle", "fill"=>"currentColor", "fill-width" => "0.2%", "stroke" => "none"},
 			Line { vector {xmin, y}, vector {0.995*xmin+0.05*xmax,y} },
-			if i%10 == 0 then GraphicsText { vector {1.008*xmin-0.008*xmax,y}, toString y, FontSize => fs, "text-anchor" => "end", "dominant-baseline" => "middle", "fill"=>"black", "fill-width" => "0.2%", "stroke" => "none"}
+			if i%10 == 0 then GraphicsText { vector {1.008*xmin-0.008*xmax,y}, toString y, FontSize => fs, "text-anchor" => "end", "dominant-baseline" => "middle", "fill"=>"currentColor", "fill-width" => "0.2%", "stroke" => "none"}
 			))),
 	    Perspective => p,
-	    "stroke" => "black", "stroke-width"=>"0.5%"
+	    "stroke" => "currentColor", "stroke-width"=>"0.5%"
 	    ) else (
 	    Line { Point1 => vector {xmin,0,0,1}, Point2 => vector {xmax,0,0,1}, "marker-end" => arr },
 	    Line { Point1 => vector {0,ymin,0,1}, Point2 => vector {0,ymax,0,1}, "marker-end" => arr },
@@ -763,7 +763,7 @@ new SVG from GraphicsObject := (S,g) -> (
 	    GraphicsHtml { symbol RefPoint => vector {0,ymax*1.06,0,1}, symbol TextContent => if instance(g.Axes,List) and #g.Axes>1 then g.Axes#1 else local y, FontSize => fs},
 	    if is3d g then GraphicsHtml { symbol RefPoint => vector {0,0,zmax*1.06,1}, symbol TextContent => if instance(g.Axes,List) and #g.Axes>2 then g.Axes#2 else local z, FontSize => fs},
 	    Perspective => p,
-	    "stroke"=>"black", "stroke-width"=>"0.5%"
+	    "stroke"=>"currentColor", "stroke-width"=>"0.5%"
 	    );
 	axes=svg axes0;
 	defsList = axes0.cache.Filter;
@@ -838,7 +838,8 @@ tikzconv1 := x -> y -> (
 	c = value substring(y,3);
 	y = "{rgb,255:red,"|jsString min(c#0,255)|";green,"|jsString min(c#1,255)|";blue,"|jsString min(c#2,255)|"}";
 	)
-    else if y == "transparent" then y="none";
+    else if y == "transparent" then y="none"
+    else if y == "currentColor" then y="."; -- xcolor's name for the current color
     x|"="|y
     )
 tikzconv := hashTable {
@@ -1135,7 +1136,7 @@ arrow = true >> o -> x -> (
 	"refY" => x,
 	svg(Polygon { symbol PointList => { vector {0,0}, vector {0,2*x}, vector {1.5*x,x} },
 		Perspective => matrix {{1,0,0,0},{0,-1,0,0},{0,0,1,0},{0,0,0,1}}*perspective(), -- eww
-		"fill" => "black", "stroke" => "none", o })
+		"fill" => "currentColor", "stroke" => "none", o })
 	}
     )
 
