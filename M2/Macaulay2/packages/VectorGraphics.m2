@@ -925,9 +925,9 @@ tex svgElement GraphicsText := x -> concatenate(
 	    h := (hashTable {"middle" => "", "end" => "east"})#(op#"text-anchor" ?? "") ?? "west";
 	    a := demark(" ", select({v, h}, s -> s != ""));
 	    if a == "" then "center" else a));
-    col := null;
-     -- TODO interpret options correctly (stroke vs fill)
-    --st = apply(st, s -> if substring(s,0,4) == "fill" or substring(s,0,4) == "draw" then if substring(s,5) != "none" then substring(s,5) else "" else s);
+    -- the fill of SVG text colors its glyphs, but on a node, fill and draw would paint a box
+    st = select(st, s -> not match("^(fill|draw)=", s));
+    if not isMember(op#"fill" ?? "none", {"none", "transparent"}) then st = append(st, (tikzconv1 "text") op#"fill");
     "\\node",
     if #st>0 then "["|demark(",",st)|"]",
     " at (",
