@@ -258,7 +258,7 @@ freeAlgebra(Ring, BasicList) := FreeAlgebra => (A, args)  -> (
        );
    try R.indexStrings = applyKeys(R.indexSymbols, toString);
    R#promoteDegree = makepromoter degreeLength R;
-   R#liftDegree = makepromoter degreeLength R;
+   R#liftDegree = makepromoter degreeLength A;
    commonEngineRingInitializations R;
    --- need to fix net of an RingElement coming from a NCPolynomial ring.
    processFactor := (k,v) -> if v =!= 1 then Power{R#generatorExpressions#k, v} else R#generatorExpressions#k;

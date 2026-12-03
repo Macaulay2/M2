@@ -208,6 +208,33 @@ BENCHMARK ///
 -- apply(11, i -> time(h = g^i));  -- SIGSEGV?
 
 TEST ///
+-- Issue #3243: lifting matrices/modules uses the coefficient ring's degree rank.
+R = QQ<|x|>
+assert(lift(matrix{{1_R}}, QQ) == matrix{{1_QQ}})
+F = R^{-2,3}
+G = R^{4,-1,0}
+m = map(F,G,{{1_R,0_R,2_R},{0_R,-3_R,1_R}})
+assert(lift(F,QQ) == QQ^2)
+assert(lift(G,QQ) == QQ^3)
+assert(lift(m,QQ) == matrix{{1_QQ,0_QQ,2_QQ},{0_QQ,-3_QQ,1_QQ}})
+assert(promote(lift(m,QQ),R) == map(R^2,R^3,entries m))
+assert(lift(matrix{{x}},QQ,Verify=>false) === null)
+-- Lifting through a quotient also uses the free algebra's degree map.
+S = R/ideal(x^2)
+assert(lift(matrix{{1_S}},QQ) == matrix{{1_QQ}})
+-- Distinct, nonzero degree ranks in a tower, and a lift through to QQ.
+A = QQ[s,t,Degrees=>{{1,0},{0,1}}]
+R = A<|y,Degrees=>{{1,0,0}}|>
+F = R^{{2,3,4},{-1,0,2}}
+assert(lift(F,A) == A^{{0,0},{0,0}})
+n = lift(matrix{{s_R,1_R}},A)
+assert(entries n == {{s,1_A}})
+assert(degrees target n == {{0,0}})
+assert(degrees source n == {{0,0},{0,0}})
+assert(lift(matrix{{1_R}},QQ) == matrix{{1_QQ}})
+///
+
+TEST ///
   --- promote/lift tests
   R = QQ<|a,b,c|>
   3_R
