@@ -728,44 +728,41 @@ completionControlPrefixOK(s:string):bool := (
      foreach c in s do if !isalnum(c) then return false;
      true);
 
-sendCompletionControlResponse(requestID:string,prefix:string):void := (
-     resp := completionControlResponseStart + requestID + "\t";
-     resp = resp + if completionControlPrefixOK(prefix) then completionInfoJSON(prefix) else "[]";
-     resp = resp + string(completionControlEnd);
-     write(STDOUT,resp);
+sendCompletionControlResponse(requestID:string,prefix:string):int := (
+     frame := newvarstring(256);
+     frame << completionControlResponseStart << requestID << "\t[";
+     if completionControlPrefixOK(prefix) then (
+	  foreach item at i in completionInfo(prefix) do (
+	       if i > 0 then frame << ',';
+	       frame << "{\"name\":" << format(item.name)
+		     << ",\"kind\":" << format(item.kind) << '}';
+	       );
+	  );
+     frame << ']' << completionControlEnd;
+     resp := tostring(frame);
+     if flushFile(stdIO) == ERROR then return ERROR;
+     -- Keep control bytes out of the normal output's position tracking.
+     startFileOutput(stdIO);
+     getFileFOSS(stdIO);
+     offset := 0;
+     while offset < length(resp) do (
+	  n := write(stdIO.outfd,resp,length(resp)-offset,offset);
+	  if n <= 0 then (
+	       fileErrorMessage(stdIO,"writing completion response");
+	       break;
+	       );
+	  offset = offset + n;
+	  );
+     releaseFileFOSS(stdIO);
+     endFileOutput(stdIO);
+     if offset == length(resp) then NOERROR else ERROR
      );
 
-completionControlPartialRequest(o:file):bool := (
-     n := if o.insize < length(completionControlRequestStart)
-	  then o.insize
-	  else length(completionControlRequestStart);
-     for i from 0 to n-1 do
-	  if o.inbuffer.i != completionControlRequestStart.i then return false;
-     true);
+possibleCompletionRequest(o:file):bool := (
+     o == stdIO && !o.readline && o.inindex < o.insize
+     && o.inbuffer.(o.inindex) == completionControlRequestStart.0);
 
-processCompletionControlRequests(o:file):bool := (
-     if o != stdIO then return false;
-     while o.insize > 0 && completionControlPartialRequest(o) do (
-	  if o.insize < length(completionControlRequestStart) then return true;
-	  fin := length(completionControlRequestStart);
-	  while fin < o.insize && o.inbuffer.fin != completionControlEnd do fin = fin + 1;
-	  if fin == o.insize then return true;
-	  payload := substr(o.inbuffer,length(completionControlRequestStart),fin-length(completionControlRequestStart));
-	  tab := index(payload,0,'\t');
-	  if tab > 0 then (
-	       requestID := substr(payload,0,tab);
-	       prefix := substr(payload,tab+1,length(payload)-tab-1);
-	       sendCompletionControlResponse(requestID,prefix);
-	       );
-	  rest := o.insize - fin - 1;
-	  for i from 0 to rest-1 do o.inbuffer.i = o.inbuffer.(fin+1+i);
-	  o.insize = rest;
-	  o.inindex = 0;
-	  o.echoindex = 0;
-	  );
-     o.insize == 0);
-
-export filbuf(o:file):int := (
+fillInput(o:file,fullLines:bool):int := (
 --      if o.fulllines then (
 -- 	  stdIO << flush;
 -- 	  stderr << "--filbuf (fulllines, bol=" << (if o.bol then "true" else "false")
@@ -788,7 +785,7 @@ export filbuf(o:file):int := (
 	  for i from 0 to o.insize - 1 do o.inbuffer.i = o.inbuffer.(i+o.inindex);
 	  o.inindex = 0;
 	  );
-     if o.fulllines then (
+     if fullLines && !possibleCompletionRequest(o) then (
 	  for i from 0 to o.insize-1 do if o.inbuffer.i == '\n' then return 0;
 	  );
      r := 0;     
@@ -827,8 +824,7 @@ export filbuf(o:file):int := (
 	       oldsize := o.insize;
 	       newsize := o.insize + r;
 	       o.insize = newsize;
-	       if !o.readline && processCompletionControlRequests(o) then r = 0
-	       else if o.fulllines then (
+	       if fullLines && !possibleCompletionRequest(o) then (
 		    for i from newsize-1 to oldsize by -1 do if o.inbuffer.i == '\n' then (
 			 if o.promptq then (
 			      o << o.reward();
@@ -841,6 +837,53 @@ export filbuf(o:file):int := (
 		    )
 	       else return r;
 	       )));
+
+export filbuf(o:file):int := fillInput(o,o.fulllines);
+
+bufferInput(o:file,offset:int,fullLines:bool):int := (
+     while o.inindex + offset >= o.insize do (
+	  if o.eof then return EOF;
+	  if fillInput(o,fullLines) == ERROR then return ERROR;
+	  );
+     NOERROR);
+
+prepareInput(o:file,offset:int):int := (
+     while true do (
+	  status := bufferInput(o,0,o.fulllines);
+	  if status != NOERROR then return status;
+	  if !possibleCompletionRequest(o) then break;
+
+	  -- Only inspect the next unconsumed bytes, after earlier input has run.
+	  foreach c at i in completionControlRequestStart do (
+	       status = bufferInput(o,i,false);
+	       if status == ERROR then return ERROR;
+	       if status == EOF || o.inbuffer.(o.inindex+i) != c
+	       then return bufferInput(o,offset,o.fulllines);
+	       );
+	  o.inindex = o.inindex + length(completionControlRequestStart);
+	  payload := newvarstring(256);
+	  limit := bufsize - length(completionControlRequestStart) - 1;
+	  -- Drain oversized requests through BEL without growing the input buffer.
+	  while true do (
+	       status = bufferInput(o,0,false);
+	       if status != NOERROR then return status;
+	       c := o.inbuffer.(o.inindex);
+	       o.inindex = o.inindex + 1;
+	       if c == completionControlEnd then break;
+	       if payload.width <= limit then payload << c;
+	       );
+	  o.echoindex = o.inindex;
+	  if payload.width <= limit then (
+	       s := tostring(payload);
+	       tab := index(s,0,'\t');
+	       if tab > 0 then (
+		    id := substr(s,0,tab);
+		    prefix := substr(s,tab+1,length(s)-tab-1);
+		    if sendCompletionControlResponse(id,prefix) == ERROR then return ERROR;
+		    );
+	       );
+	  );
+     if offset == 0 then NOERROR else bufferInput(o,offset,o.fulllines));
 
 putdigit(o:file,x:int):void := o << (x + if x<10 then '0' else 'a'-10) ;
 
@@ -895,12 +938,9 @@ nl := if length(newline) > 0 then newline.(length(newline)-1) else '\n';
 export getc(o:file):int := (
      startFileInput(o);
      if !o.input then (endFileInput(o); return EOF;);
-     if o.inindex == o.insize then (
-	  r := filbuf(o);
-	  if r == 0 then (endFileInput(o); return EOF;)
-	  else if r == ERROR then (endFileInput(o); return ERROR;);
-	  )
-     else if o.bol && !o.readline then maybeprompt(o);
+     status := prepareInput(o,0);
+     if status != NOERROR then (endFileInput(o); return status;);
+     if o.bol && !o.readline then maybeprompt(o);
      c := o.inbuffer.(o.inindex);
      o.inindex = o.inindex + 1;
      if o == stdIO then stdioSource << c;
@@ -926,12 +966,10 @@ export StringOrError := stringCell or errmsg;
 
 export read(o:file):StringOrError := (
      startFileInput(o);
-     if o.inindex == o.insize then (
-	  r := filbuf(o);
-	  if r == ERROR then (endFileInput(o); return StringOrError(errmsg(fileErrorMessage(o))));
-	  )
-     else if o.bol && !o.readline then maybeprompt(o);
-     s := substrAlwaysCopy(o.inbuffer,o.inindex,o.insize);
+     if o.input && prepareInput(o,0) == ERROR
+     then (endFileInput(o); return StringOrError(errmsg(fileErrorMessage(o))));
+     if o.inindex < o.insize && o.bol && !o.readline then maybeprompt(o);
+     s := substrAlwaysCopy(o.inbuffer,o.inindex,o.insize-o.inindex);
      o.insize = 0;
      o.inindex = 0;
      if o.echo then (
@@ -947,17 +985,8 @@ export peek(o:file,offset:int):int := (
      startFileInput(o);
      if !o.input then (endFileInput(o); return EOF;);
      if offset >= bufsize then (endFileInput(o); return ERROR;);		    -- tried to peek too far
-     if o.inindex+offset >= o.insize then (
-	  if o.eof then (endFileInput(o); return EOF;);
-     	  while (
-	       r := filbuf(o);
-	       if r == ERROR then (endFileInput(o); return ERROR;);
-	       o.inindex+offset >= o.insize
-	       )
-	  do (
-	       if o.eof then (endFileInput(o); return EOF);
-	       );
-	  );
+     status := prepareInput(o,offset);
+     if status != NOERROR then (endFileInput(o); return status;);
      x := int(uchar(o.inbuffer.(o.inindex+offset)));
      endFileInput(o);
      x
