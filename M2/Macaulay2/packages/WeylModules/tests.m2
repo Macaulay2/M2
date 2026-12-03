@@ -1444,7 +1444,7 @@ assert(apply(basisVecs W, first) ==
 TEST ///
 -- Direct reduction and quotient coordinates.
 W := weylModuleZ(cartanA 3, {2, 0})
-Q := reduction(W, 2)
+Q := reduceWeylModule(W, 2)
 assert(dim Q == dim W)
 assert(characteristic Q == 2)
 assert(coefficientRing Q === ZZ/2)
@@ -1483,7 +1483,7 @@ TEST ///
 -- WeightFormat is accepted uniformly by ordinary Chevalley actions.
 A := cartanA 3
 W := weylModuleZ(A, {1, 0})
-Q := reduction(W, 2)
+Q := reduceWeylModule(W, 2)
 muDynkin := {-1, 1}
 muPartition := {0, 1, 0}
 assert(actionE(W, muDynkin, 1) ==
@@ -1602,7 +1602,7 @@ TEST ///
 W := weylModuleZ(cartanA 2, {2})
 assert(weylHomDimension(W, 2, {0}) == 1)
 assert(#weylHomGenerators(W, 2, {0}) == 1)
-Q := reduction(W, 2)
+Q := reduceWeylModule(W, 2)
 assert(weylHomDimension(Q, {0}) == 1)
 ///
 
@@ -1683,7 +1683,7 @@ assert(C * D == D * C)
 assert((C + D) * C == C * C + D * C)
 assert(dim(C * D) == dim C * dim D)
 
-C2 := weylCharacter reduction(W, 2)
+C2 := weylCharacter reduceWeylModule(W, 2)
 assert(C == C2)
 assert(characteristic C == 0 and characteristic C2 == 2)
 E := weylCharacter(cartanB 2, new HashTable from {{1, 0} => 1})
@@ -1913,7 +1913,7 @@ cases := {
 }
 for data in cases do (
     W := weylModuleZ(data#0, data#1);
-    Q := reduction(W, data#2);
+    Q := reduceWeylModule(W, data#2);
     assert(isValid verifyRepresentation W);
     assert(isValid verifyRepresentation Q);
     assert(sum values rawCharacter Q == dim Q);
@@ -1947,7 +1947,7 @@ TEST ///
 -- In bad characteristic the ordinary e_i-kernel is not the highest-vector
 -- space for the algebraic group: e_i^(2) supplies a genuinely stronger test.
 Fp := ZZ/2
-Q3 := reduction(weylModuleZ(cartanA 2, {3}), 2)
+Q3 := reduceWeylModule(weylModuleZ(cartanA 2, {3}), 2)
 assert(actionE(Q3, {-1}, 1) == matrix(Fp, {{0}}))
 assert((dividedPowerActionE(Q3, 1, 2))_(0, 2) == 1)
 assert(maximalVectors(Q3, {-1}) == {})
@@ -1956,7 +1956,7 @@ assert(weylHomDimension(Q3, {-1}) == 0)
 -- Graph edges are computed over the actual coefficient ring: one integral
 -- edge in V(2) disappears after reduction modulo two.
 W2 := weylModuleZ(cartanA 2, {2})
-Q2 := reduction(W2, 2)
+Q2 := reduceWeylModule(W2, 2)
 GZ := weightGraph W2
 GFp := weightGraph Q2
 assert(#graphVertices GZ == 3 and #graphVertices GFp == 3)
@@ -2072,7 +2072,7 @@ assert(not isValid CH)
 assert(member("storedCartanAction",
     apply(verificationFailures CH, F -> F#"check")))
 
-Qbad := reduction(weylModuleZ(cartanA 2, {2}), 2)
+Qbad := reduceWeylModule(weylModuleZ(cartanA 2, {2}), 2)
 Qbad#"actEQ"#({2}, 1) = matrix(ZZ/2, {{1}})
 CQ := checkWeylModule(Qbad, CheckLevel => "Basic")
 assert(not isValid CQ)
@@ -2104,7 +2104,7 @@ for n from 0 to 8 do (
     assert(apply(graphEdges G,
         e -> (e#"from", e#"to", e#"simpleRoot", e#"rank")) == expectedIntegral);
     for p in {2, 3, 5} do (
-        G = weightGraph reduction(W, p);
+        G = weightGraph reduceWeylModule(W, p);
         expected := for j from 0 to n - 1 list
             if (j+1) % p != 0 then ({n - 2*j}, {n - 2*j - 2}, 1, 1) else null;
         assert(apply(graphVertices G, v -> v#"weight") == expectedWeights);
@@ -2133,7 +2133,7 @@ for datum in {
     assert(all(graphVertices G, v -> v#"multiplicity" == 1));
     assert(apply(graphEdges G,
         e -> (e#"from", e#"to", e#"simpleRoot", e#"rank")) == expected);
-    G = weightGraph reduction(W, 2);
+    G = weightGraph reduceWeylModule(W, 2);
     assert(apply(graphVertices G, v -> v#"weight") == ws);
     assert(apply(graphEdges G,
         e -> (e#"from", e#"to", e#"simpleRoot", e#"rank")) ==
@@ -2179,13 +2179,13 @@ W := weylModuleZ(cartanA 3, {2,1})
 S := subWeylModule(W, 2, {1,0}, {0,1})
 T := subWeylModule(W, 2, {0,2}, {1})
 assert(0 < dim S and dim S < dim T and dim T < dim W)
-for M in {W, reduction(W, 2), S, T, quotientWeylModule S,
+for M in {W, reduceWeylModule(W, 2), S, T, quotientWeylModule S,
     quotientWeylModule T, subquotientWeylModule(S,T)} do auditGraph M
 for datum in {(cartanB 2, {1,0}, 2), (cartanC 2, {1,0}, 2),
               (cartanG2(), {0,1}, 3)} do (
     W = weylModuleZ(datum#0, datum#1);
     S = socleWeyl(W, datum#2, RequireComplete => true);
-    for M in {W, reduction(W, datum#2), S, quotientWeylModule S} do auditGraph M;
+    for M in {W, reduceWeylModule(W, datum#2), S, quotientWeylModule S} do auditGraph M;
 )
 Z := subWeylModule(W, 3, {})
 Full := subWeylModule(W, 3, highestWeight W, {1})
@@ -2206,7 +2206,7 @@ assert(sort apply(select(graphVertices G, v -> v#"multiplicity" == 2),
 expected := {({1,0}, {-1,1}, 1, 2), ({-1,1}, {0,-1}, 2, 2)}
 assert(sort apply(select(graphEdges G, e -> e#"rank" == 2),
     e -> (e#"from", e#"to", e#"simpleRoot", e#"rank")) == sort expected)
-G = weightGraph reduction(W, 2)
+G = weightGraph reduceWeylModule(W, 2)
 for edgeData in expected do (
     es := select(graphEdges G, e -> e#"from" == edgeData#0 and e#"simpleRoot" == edgeData#2);
     assert(#es == 1 and (first es)#"to" == edgeData#1 and (first es)#"rank" == 1);
@@ -2275,7 +2275,7 @@ TEST ///
 for datum in {(cartanA 2, {2}), (cartanA 3, {2,1}),
               (cartanB 2, {1,0}), (cartanC 2, {1,0})} do (
     W := weylModuleZ(datum#0, datum#1);
-    for M in {W, reduction(W,2)} do (
+    for M in {W, reduceWeylModule(W,2)} do (
         G := weightGraph M;
         svg := toSVG G;
         assert(match("^<svg ", svg));
@@ -2402,8 +2402,8 @@ C := character W
 assert(instance(C, RingElement))
 assert(coefficientRing R === ZZ)
 assert(C == x^2 + 1_R + x^(-2))
-assert(characterRing W === characterRing(reduction(W, 2)))
-assert(character(reduction(W, 2)) == C)
+assert(characterRing W === characterRing(reduceWeylModule(W, 2)))
+assert(character(reduceWeylModule(W, 2)) == C)
 assert(characterDim C == 3)
 assert(sameTerms(rawCharacter(A, C), rawCharacter W))
 assert(character(weylCharacter W) == C)
@@ -2434,7 +2434,7 @@ sameTerms := (C, D) -> sort pairs C == sort pairs D
 for A in {cartanA 3, cartanB 2, cartanC 2, cartanG2()} do (
     W := weylModuleZ(A, {1,0});
     S := socleWeyl(W, 2, RequireComplete => true);
-    for M in {W, reduction(W,2), S, quotientWeylModule S} do (
+    for M in {W, reduceWeylModule(W,2), S, quotientWeylModule S} do (
         C := character M;
         assert(ring C === characterRing M);
         assert(characterDim C == dim M);
@@ -2548,4 +2548,40 @@ assert(sameTerms(decompositionNumbers(WeightFormat => "Partition", C, 2, O),
 assert(try (decompositionNumbers(A, 4, character W); false) else true)
 assert(characterTerms === KacMoody$characterTerms)
 assert(decomposeCharacter === KacMoody$decomposeCharacter)
+///
+
+TEST ///
+-- Root system metadata is independent of simple-root labels.
+A := cartanA 4
+B := submatrix(A, {1,0,2}, {1,0,2})
+W := weylModuleZ(B, {0,1,0})
+assert(dim W == 4)
+assert(rootSystemType W === ("A",3))
+assert(rootSystemType reduceWeylModule(W,2) === ("A",3))
+///
+
+TEST ///
+-- One shared options method, with independent ordinary and modular semantics.
+A := cartanA 2
+W := weylModuleZ(A, {2})
+C := weylCharacter W
+F := finiteCharacter(A, {2})
+assert(sum values decomposeCharacter F == 1)
+assert(sum values decomposeCharacter(F, WeightFormat => "Dynkin") == 1)
+want := sort pairs decompositionNumbers(W,2)
+assert(sort pairs decomposeCharacter(C,2) == want)
+assert(sort pairs decomposeCharacter(A,2,rawCharacter W) == want)
+assert(sort pairs decomposeCharacter(A,2,character W) == want)
+assert(sort pairs decomposeCharacter(WeightFormat => "Dynkin", C,2) == want)
+assert(sort pairs decomposeCharacter(C,2,WeightFormat => "Partition") ==
+       sort pairs decompositionNumbers(C,2,WeightFormat => "Partition"))
+///
+
+TEST ///
+-- Check the shared table against the public Weyl character in small types.
+for item in {(cartanA 2,{2}), (cartanB 2,{1,0})} do (
+    (A,lambda) := item;
+    W := weylModuleZ(A,lambda);
+    assert(sort pairs rawCharacter W == sort pairs weightMultiplicityTable(A,lambda));
+)
 ///

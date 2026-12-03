@@ -50,7 +50,7 @@ Description
     @UL {
       {TO weylModuleZ, " constructs an integral ", TO WeylModuleZ,
        "; decomposition numbers, radicals, socles, and explicit action matrices are computed from this module."},
-      {TO reduction, " reduces an already constructed integral module in a chosen characteristic; ",
+      {TO reduceWeylModule, " reduces an already constructed integral module in a chosen characteristic; ",
        TO reductionProfile, " compares several reductions of the same integral module."},
       {TO weylModule, " constructs the reduction modulo p as a ",
        TO QuotientWeylModuleFp, " for computations with weights, characters, actions, and maximal vectors."},
@@ -1775,7 +1775,7 @@ Description
     coefficients in Dynkin coordinates.
   Example
     W = weylModuleZ(cartanA 2, {2})
-    V = reduction(W, 2)
+    V = reduceWeylModule(W, 2)
     S = socleWeyl(W, 2)
     Q = quotientWeylModule S
     character V == character S + character Q
@@ -3136,38 +3136,15 @@ SeeAlso
 
 doc ///
 Key
-  (decomposeCharacter, Matrix, ZZ, HashTable, Option)
   (decomposeCharacter, Matrix, ZZ, HashTable)
-  (decomposeCharacter, Matrix, ZZ, HashTable, OptionTable)
-  (decomposeCharacter, Option, Matrix, ZZ, HashTable)
-  (decomposeCharacter, Matrix, Option, ZZ, HashTable)
-  (decomposeCharacter, Matrix, ZZ, Option, HashTable)
-  (decomposeCharacter, OptionTable, Matrix, ZZ, HashTable)
-  (decomposeCharacter, Matrix, OptionTable, ZZ, HashTable)
-  (decomposeCharacter, Matrix, ZZ, OptionTable, HashTable)
   (decomposeCharacter, Matrix, ZZ, RingElement)
-  (decomposeCharacter, Matrix, ZZ, RingElement, Option)
-  (decomposeCharacter, Matrix, ZZ, RingElement, OptionTable)
-  (decomposeCharacter, Option, Matrix, ZZ, RingElement)
-  (decomposeCharacter, Matrix, Option, ZZ, RingElement)
-  (decomposeCharacter, Matrix, ZZ, Option, RingElement)
-  (decomposeCharacter, OptionTable, Matrix, ZZ, RingElement)
-  (decomposeCharacter, Matrix, OptionTable, ZZ, RingElement)
-  (decomposeCharacter, Matrix, ZZ, OptionTable, RingElement)
   (decomposeCharacter, WeylCharacter, ZZ)
-  (decomposeCharacter, WeylCharacter, ZZ, Option)
-  (decomposeCharacter, WeylCharacter, ZZ, OptionTable)
-  (decomposeCharacter, Option, WeylCharacter, ZZ)
-  (decomposeCharacter, WeylCharacter, Option, ZZ)
-  (decomposeCharacter, OptionTable, WeylCharacter, ZZ)
-  (decomposeCharacter, WeylCharacter, OptionTable, ZZ)
+  [decomposeCharacter, WeightFormat]
 Headline
   Express a formal character as a sum of simple characters
 Usage
   d = decomposeCharacter(A, p, ch)
   d = decomposeCharacter(ch, p)
-  d = decomposeCharacter(A, p, ch, optionValue)
-  d = decomposeCharacter(ch, p, optionValue)
 Inputs
   A:Matrix
     a finite-type Cartan matrix
@@ -3177,10 +3154,8 @@ Inputs
     a weight-to-multiplicity @TO HashTable@, a Laurent @TO RingElement@
     in the character ring corresponding to A, or a @TO WeylCharacter@;
     it must lie in the nonnegative integral span of simple characters
-  optionValue:
-    a @TO Option@ pair @TT "WeightFormat => \"Dynkin\""@ or
-    @TT "WeightFormat => \"Partition\""@, or the same convention
-    supplied as an @TO OptionTable@
+  WeightFormat => String
+    the weight-coordinate convention, either Dynkin or Partition
 Outputs
   d:HashTable
     dominant highest weights mapped to the coefficients of their simple characters
@@ -3212,10 +3187,9 @@ Description
     together with its Cartan matrix; for that form the option likewise
     changes only the output labels.
   Text
-    The listed @TO Option@ and @TO OptionTable@ arguments are positional
-    conveniences on the shared @TO KacMoody@ function.  For ordinary M2
-    optional arguments, including option tables combined with overrides,
-    use @TO decompositionNumbers@ with the same character and Cartan data.
+    The option uses standard Macaulay2 dispatch, including option tables and
+    explicit overrides. The one-argument KacMoody form still decomposes into
+    characteristic-zero characters; supplying p selects modular decomposition.
   Example
     A = cartanA 3
     W = weylModuleZ(A, {2, 0})
@@ -5902,7 +5876,7 @@ Subnodes
     moduleMetadata
     constructionData
     reduceWeylModule
-    reduction
+    reduceWeylModule
     isSubmoduleOf
     containsSubmodule
     equalSubmodules
@@ -6058,44 +6032,6 @@ SeeAlso
 
 doc ///
 Key
-  reduction
-  (reduction, WeylModuleZ, ZZ)
-Headline
-  Reduce an integral Weyl module modulo a prime
-Usage
-  V = reduction(W, p)
-Inputs
-  W:WeylModuleZ
-    an integral Weyl module
-  p:ZZ
-    a prime
-Outputs
-  V:QuotientWeylModuleFp
-    the reduction of W over the prime field
-Description
-  Text
-    For an integral Weyl module @TEX "$W=V_{\\mathbb Z}(\\lambda)$"@ and
-    a prime @TT "p"@, this returns @TEX "$W\\otimes_{\\mathbb Z}\\mathbb F_p$"@.
-    It is represented as a @TO QuotientWeylModuleFp@ with zero defining
-    kernel. The stored integral PBW basis and divided-power actions are reduced
-    modulo @TT "p"@. This is the same construction as @TO reduceWeylModule@.
-  Example
-    W = weylModuleZ(cartanA 2, {2})
-    V = reduction(W, 2)
-    dim V
-    rawCharacter V
-  Text
-    The reduction has the three weights 2, 0, and -2, each of multiplicity 1.
-    These multiplicities agree with those of the integral module even though
-    the reduction in characteristic 2 is reducible.
-SeeAlso
-  reduceWeylModule
-  reductionProfile
-  weylModuleZ
-///
-
-doc ///
-Key
   reduceWeylModule
   (reduceWeylModule, WeylModuleZ, ZZ)
 Headline
@@ -6114,7 +6050,7 @@ Description
   Text
     For a prime @TT "p"@, @TT "reduceWeylModule(W,p)"@ forms
     @TEX "$V_{\\mathbb Z}(\\lambda)\\otimes_{\\mathbb Z}\\mathbb F_p$"@ using the
-    integral basis of @TT "W"@. It agrees with @TO reduction@. The result is the
+    integral basis of @TT "W"@. The result is the
     whole reduced Weyl module, rather than its simple quotient.
   Example
     W = weylModuleZ(cartanA 2, {2})
@@ -6125,7 +6061,7 @@ Description
     The Weyl module has dimension 3, while its simple quotient has dimension
     2. The missing dimension is the one-dimensional radical.
 SeeAlso
-  reduction
+  reduceWeylModule
   simpleDimension
   maximalSubmodule
 ///
@@ -6321,7 +6257,7 @@ Description
     Its reductions supply the characteristic-dependent rows of @TT "P"@.
 SeeAlso
   reductionHighestWeight
-  reduction
+  reduceWeylModule
 ///
 
 doc ///
@@ -6667,7 +6603,7 @@ Description
   Example
     W = weylModuleZ(cartanA 2, {2})
     characteristic W
-    characteristic reduction(W, 2)
+    characteristic reduceWeylModule(W, 2)
     characteristic weylCharacter(cartanA 2, new HashTable from {{1} => 1, {-1} => 1})
   Text
     The first two values distinguish the integral lattice from its reduction
@@ -6676,7 +6612,7 @@ Description
 SeeAlso
   coefficientRing
   weylCharacter
-  reduction
+  reduceWeylModule
 ///
 
 doc ///
@@ -6704,7 +6640,7 @@ Description
   Example
     W = weylModuleZ(cartanA 2, {2})
     coefficientRing W
-    coefficientRing reduction(W, 2)
+    coefficientRing reduceWeylModule(W, 2)
   Text
     The lattice is defined over the integers, and its reduction is a
     three-dimensional vector space over @TEX "$\\mathbb F_2$"@.
@@ -6712,7 +6648,7 @@ Description
     two constructions.
 SeeAlso
   characteristic
-  reduction
+  reduceWeylModule
 ///
 
 doc ///
@@ -6730,11 +6666,13 @@ Inputs
   M:
     an integral Weyl module, modular submodule, quotient, or subquotient
 Outputs
-  type:Sequence
-    the Cartan letter and rank of the ambient root system
+  type:
+    the Cartan letter and rank of the ambient root system, or null
 Description
   Text
-    This returns the finite Cartan type and rank as a pair. For a modular
+    For a connected finite Cartan matrix this returns the Cartan type and rank
+    as a pair, independently of the labeling of simple roots. It returns
+    @TT "null"@ if there is no single recognized finite type. For a modular
     submodule or quotient it describes the root system of the ambient Weyl
     module, irrespective of which weights remain in the submodule or quotient.
   Example
@@ -9651,7 +9589,7 @@ Description
     with @TO chevalleyActionMatrices@; exponent zero gives the identity.
   Example
     W = weylModuleZ(cartanA 2, {2})
-    M = reduction(W, 2)
+    M = reduceWeylModule(W, 2)
     dividedPowerActionE(M, 1, 2)
   Text
     In the weight order @TEX "$2,0,-2$"@, the nonzero entry is in
@@ -9695,7 +9633,7 @@ Description
     and the basis order is that of @TO chevalleyActionMatrices@.
   Example
     W = weylModuleZ(cartanA 2, {2})
-    M = reduction(W, 2)
+    M = reduceWeylModule(W, 2)
     dividedPowerActionF(M, 1, 2)
   Text
     The entry in row three and column one is one: the divided power
@@ -9741,7 +9679,7 @@ Description
   Example
     W = weylModuleZ(cartanA 2, {2})
     binomialCartanAction(W, 1, 2)
-    binomialCartanAction(reduction(W, 2), 1, 2)
+    binomialCartanAction(reduceWeylModule(W, 2), 1, 2)
   Text
     The integral diagonal is @TEX "$1,0,3$"@, since
     @TEX "$\\binom{2}{2}=1$"@, @TEX "$\\binom{0}{2}=0$"@, and
@@ -10210,7 +10148,7 @@ Description
     it has rank one but is not surjective over @TEX "$\\mathbb Z$"@.
     The entries of @TT "graphEdges G"@ describe these two maps.
   Example
-    M = reduction(W, 2)
+    M = reduceWeylModule(W, 2)
     weightGraph M
     dividedPowerActionF(M, 1, 2)
   Text
@@ -10896,7 +10834,7 @@ Description
   Example
     W = weylModuleZ(cartanA 2, {2})
     C = weylCharacter W
-    D = weylCharacter reduction(W, 2)
+    D = weylCharacter reduceWeylModule(W, 2)
     C == D
     characteristic C, characteristic D
   Text
