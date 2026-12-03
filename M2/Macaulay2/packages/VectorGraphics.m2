@@ -845,6 +845,8 @@ tikzconv1 := x -> y -> (
     x|"="|y
     )
 paints := y -> not isMember(y, {"none", "transparent"});
+-- turns painting on or off without giving the color, which goes on the enclosing scope, since TikZ refuses it on a clip
+paintStyle := (key, color) -> if color =!= null then key | if paints color then "" else "=none";
 tikzconv := hashTable {
     "stroke" => tikzconv1 "draw", "fill" => tikzconv1 "fill",
     "stroke-opacity" => tikzconv1 "draw opacity", "fill-opacity" => tikzconv1 "fill opacity", "stroke-linejoin" => tikzconv1 "line join",
@@ -884,8 +886,8 @@ tex SVG := texMath SVG := x -> concatenate(
     --st=append(st,"baseline=(current  bounding  box.center)");
     st=append(st,///baseline={([yshift=-\the\dimexpr\fontdimen22\textfont2\relax]current  bounding  box.center)}///);
     -- paint every path as the CSS does, but in a scope, since TikZ refuses draw on the \clip from the viewBox;
-    -- the colors are already set above, and clips other than the viewBox's are left unpainted
-    pathStyle := select({"draw" => op#"stroke" ?? "currentColor", "fill" => op#"fill" ?? "none"}, o -> paints o#1) / first;
+    -- clips other than the viewBox's are left unpainted
+    pathStyle := nonnull {paintStyle("draw", op#"stroke" ?? "currentColor"), paintStyle("fill", ??op#"fill")};
     if not op#?"stroke-linejoin" then st=append(st,"line join=round");
     "\\begin{tikzpicture}[",
     demark(",",st),
@@ -946,8 +948,13 @@ tex svgElement GraphicsText := x -> concatenate(
 tex svgElement GraphicsList := x -> concatenate(
     (op,ct,st) := ovr x;
     if op#?"class" and op#"class" === "gfxauto" then return "";
+    -- the styles go on the scope, as the clips inside it refuse them, and only the custom ones on every path, as before
+    custom := if op#?"tikz" then {op#"tikz"} else {};
+    pathStyle := nonnull {paintStyle("draw", ??op#"stroke"), paintStyle("fill", ??op#"fill")} | custom;
+    st = st - set custom;
+    if #pathStyle>0 then st = append(st, "every path/.append style={"|demark(",",pathStyle)|"}");
     "\\begin{scope}",
-    if #st>0 then "[every path/.append style={"|demark(",",st)|"}]",
+    if #st>0 then "["|demark(",",st)|"]",
     "\n",
     apply(ct,tex),
     "\\end{scope}\n"
