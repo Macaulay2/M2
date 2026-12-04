@@ -1,8 +1,8 @@
 -- -*- coding: utf-8 -*-
 newPackage(
         "VectorGraphics",
-        Version => "1.1.1",
-        Date => "July 4, 2024", -- "May 18, 2018",
+        Version => "1.1.2",
+        Date => "December 3, 2026", -- "May 18, 2018",
         Authors => {{Name => "Paul Zinn-Justin",
                   Email => "pzinn@unimelb.edu.au",
                   HomePage => "https://blogs.unimelb.edu.au/paul-zinn-justin/"}},
