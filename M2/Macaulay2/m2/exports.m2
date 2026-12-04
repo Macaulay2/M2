@@ -815,6 +815,8 @@ export {
 	"irreducibleCharacteristicSeries",
 	"isANumber",
 	"isAffineRing",
+    "isBimodule",
+    "rightmultiply",
 	"isBorel",
 	"isCanceled",
 	"isCommutative",
