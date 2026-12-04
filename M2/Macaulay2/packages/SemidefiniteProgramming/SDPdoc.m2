@@ -253,6 +253,13 @@ doc /// --optimize
         (X,y,Z,stat) = optimize P;
         y
       Text
+        If the solver fails, the status is "SDP failed" and no solution is returned,
+        with one exception: if CSDP stops before it reaches its tolerance
+        (at its iteration limit, stuck at the edge of primal or dual feasibility, or without progress),
+        the status is "SDP failed, inaccurate solution", and $X$, $y$, $Z$ are the best point CSDP found.
+        That point need not be feasible or optimal to the accuracy of the solver;
+        it is useful where it is verified afterwards, for instance by an exact rounding.
+      Text
         {\bf References:}
         {\it Convex Optimization}, Boyd, Vandenberghe, Cambridge University Press (2004), pp. 618-619, pp. 463-466.
       Code
