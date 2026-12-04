@@ -83,8 +83,8 @@ scanStandardColumns = (lambda,m,n,letterDegrees,letterTwists,emit) -> (
             if bottom then (
                 W := toList word;
                 finished#j = pool#W ??= W);
-            visit(k+1,g + letterDegrees#a,if letterTwists === null then null else (addTwist#a)(d))));
-    startTwist := if letterTwists === null then null else 0*first letterTwists;
+            visit(k+1,g + letterDegrees#a,if letterTwists =!= null then (addTwist#a)(d))));
+    startTwist := if letterTwists =!= null then 0*first letterTwists;
     visit(0,0,startTwist)
     )
 
@@ -99,45 +99,6 @@ standardColumnTableaux = (lambda,m,n) -> (
 standardZ2Tableaux = method();
 standardZ2Tableaux(Partition, ZZ, ZZ) := (lambda,m,n) ->
     new MutableList from apply(toList standardColumnTableaux(lambda,m,n),columnsTableau)
-
-
--- Input: 
--- integers m and n encoding the admissible entries in the tableau.
---
--- a List lT = {lambda, T}, where T is a HashTable representing a Z/2-graded tableau
--- (with possible entries governed by the integers m and n, as described in the description
--- of the method standardZ2Tableaux), and lambda is a Partition encoding the shape of T; 
---
--- a Hashtable D encoding the differential of a bounded complex F of finite rank free
--- modules. The keys of D are positive (resp. negative) integers representing labels of even 
--- (resp. odd) degree basis elements of the complex F, and the values of D 
--- are lists of pairs of the form {integer, ring element}, where the integer indicates a 
--- basis element of F, and the ring element is the coefficient on that basis element.
---
--- Output: A HashTable whose keys are standard Z/2-graded tableaux, represented by HashTables, and whose values are elements
--- of a ring. This is the result of applying the differential in the Schur complex S_{lambda}(F) to the tableau T. 
--- The result is written in terms of the basis of the Schur complex given by standard tableaux. The keys of the HashTable
--- are the basis elements which appear in the linear combination, and the values are the coefficients.
---
--- Note: to compute the differential in a Schur complex, we embed it in a tensor complex and use the usual 
--- formula for the differential on a tensor product of complexes. In particular, this involves embedding a divided
--- power in a tensor power, and this makes computing the value of a tableau under the differential slightly subtle. 
--- For instance, this is the reason we must keep track of the number of "odd elements" 
--- in each column of the tableau T and multiply by a certain extra "divided power coefficient" when applying 
--- the differential in the method below. Example 2.3 in the companion paper to this package illustrates this subtlety. 
-
-tableauxDiff = method()
-tableauxDiff(HashTable, Partition, HashTable, Function) := (T, heights, D, straighten) -> (
-    -- Preserve the callback convention: the substituted column is still unsorted.
-    substitutions := makeSubstitutions(D,w -> (1,w),#heights,c -> c);
-    ringDifferentialColumn(tableauColumns(T,heights),substitutions,
-        (U,j) -> pairs straighten(columnsTableau U,j+1))
-    )
-
-tableauxDiff(ZZ, ZZ, List, HashTable) := (m,n,lT,D) -> (
-    lambda := lT#0;
-    tableauxDiff(lT#1,conjugate lambda,D,makeStraightener lambda)
-    )
 
 --Input: 
 --a List Lambda which encodes a partition;
@@ -244,66 +205,7 @@ schurComplex = (Lambda,F) ->
 
 
     
-
-
---Input:
---a HashTable T encoding a Z/2-graded tableau. We are thinking of T as an element of a Schur complex S_lambda(F)
---of some complex F with respect to some partition lambda.
---
---Lists evengen and oddgen of pairs of integers (i, j). Here, we've chosen a basis of each component F_i of our
---complex F, and the pair (i, j) corresponds to the j-th basis element of F_i.
---
---Output:
---an integer, the homological degree of T in the Schur complex S_lambda(F).
-homologicalDegree = method();
-homologicalDegree(HashTable,List,List) := (T,evengen,oddgen) -> sum for b in keys T list (
-         x := T#b;
-     	 if x>0 then (evengen#(x-1))_0 else (oddgen#(-x-1))_0
-	 )
-
---Input:
---a HashTable T encoding a Z/2-graded tableau, and list evenDegs (resp. oddDegs) that gives the internal degrees of the
---basis elements of a free complex F in even (resp. odd) homological degree
---
---Output:
---an integer, the degree of the basis element of the schurComplex of F corresponding to the tableau T. 
-tableauInternalDegree = method();
-tableauInternalDegree(HashTable, List, List) := (T, evenDegs, oddDegs) -> (
-    L := apply(keys T, i ->
-	if (T#i) > 0 then evenDegs_(T#i - 1) else oddDegs_(-(T#i) - 1)
-	);
-    sum L
-    )
-
 ------Straightening algorithm
-
---Inputs: U= List, V= permutation represented as a list. Outputs: sign of the induced permutation on the unmarked elements of U.
-sgn = (U,V)-> (
-    n:=#U;
-    answer:=1;
-    for i from 0 to n-2 do (
-	for j from i+1 to n-1 do (
-	    if U_(V_i)<0 and U_(V_j)<0 then answer=answer
-	    else if U_(V_i) > U_(V_j) then answer = -answer;
-	    );
-	);
-    answer
-    )
-
-
-
---Inputs: T=Tableau, X=pair of subsets that we use to permute entries in col1 and col2, row1 is cutoff for computing places to permute in first column i.e. we permute down from row 1, we permute up from row2 in the second column. 
---Output: Permuted tableau.
-permutedTableau= (T,X,row1, row2, col1,lengthcol1,L)-> (
-    T1:=new MutableHashTable from T;
-    for i from row1 to lengthcol1 do T1#(col1,i)=L_((X_0)_(i-row1));
-    for i from 1 to row2 do T1#(col1+1,i)=L_((X_1)_(i-1));
-    new HashTable from T1
-    )
-    
-   
-    
-
 
 -- Sign of sorting distinct labels, or zero for a repeated alternating label.
 alternatingSign := (word,ordered) -> (
@@ -566,19 +468,6 @@ columnShuffle = (A,B,row,stop) -> (
     toList result
     )
 
--- Debug interface for one prescribed shuffle, including its zero self term.
-shuffle' = (T,vio,downCol2,heights) -> (
-    (col,row) := vio;
-    columns := new MutableList from tableauColumns(T,heights);
-    result := new MutableHashTable from {T => 0};
-    for term in columnShuffle(columns#(col-1),columns#col,row-1,row+downCol2) do (
-        columns#(col-1) = term#0;
-        columns#col = term#1;
-        result#(columnsTableau columns) = term#2);
-    new HashTable from result
-    )
-
-
 --Inputs T=tableau, col=column number, len=length of col. 
 --Output: T1 with the columns of indices col and col+1 put in order together with correct sign.
 columnStandardize = (T,col,len) -> (
@@ -591,26 +480,6 @@ columnStandardize = (T,col,len) -> (
     )
 
 
-
-
---Inputs T=tableau, i=integer. 
---Output: The length of row i of T.
-lengthrow = (T,i) -> (
-    answer :=0;
-    while T#?(answer+1,i) do answer = answer+1;
-    answer
-    )
-
---Inputs: T=tableau, j=integer. 
---Output: The length of column j of T.
-lengthcolumn = (T,j) -> (
-    answer :=0;
-    while T#?(j,answer+1) do answer = answer+1;
-    answer
-    )
-
-
-    
 -- In a single symmetric row the odd letters alternate; all other swaps
 -- have positive sign. Count the sign of the odd permutation by its cycles.
 rowNormalForm = word -> (
@@ -741,16 +610,6 @@ straightenTableau = (T,Lambda) -> (
     if class T === MutableHashTable then T = new HashTable from T;
     (makeStraightener lambda)(T,null)
     )
-
---Inputs: s=integer, H=HashTable.
---Output: a new HashTable obtained from H by multiplying the entries by s         
-scalarMultiply = (s,H) -> (
-    L := keys H;
-    new HashTable from apply(L, i -> (i=>H#i*s))
-    )
-
-
-
 
 
 beginDocumentation()
@@ -967,31 +826,6 @@ TEST ///
     assert(S===Output)
 ///
 
--- internal tableau utilities: lengthrow/lengthcolumn (row/column lengths), homologicalDegree
--- and tableauInternalDegree (degree sums over a tableau's entries), and scalarMultiply
-TEST ///
-debug SchurComplexes
-T = new HashTable from {(1,1)=>1,(2,1)=>1,(3,1)=>1,(1,2)=>1,(2,2)=>1}
-assert(lengthrow(T,1) == 3)
-assert(lengthrow(T,2) == 2)
-assert(lengthcolumn(T,1) == 2)
-assert(lengthcolumn(T,3) == 1)
-T2 = new HashTable from {(1,1)=>1,(1,2)=>-1,(2,1)=>2}
-assert(homologicalDegree(T2,{(0,1),(4,1)},{(3,1)}) == 7)
-assert(tableauInternalDegree(T2,{10,20},{30}) == 60)
-assert(scalarMultiply(3, new HashTable from {1=>2,2=>5}) === new HashTable from {1=>6,2=>15})
-///
-
--- sgn: the Z/2-graded sign of a permutation -- ordinary inversion sign, except a
--- transposition of two odd (negative) entries contributes +1, not -1
-TEST ///
-debug SchurComplexes
-assert(sgn({1,2},{0,1}) == 1)
-assert(sgn({1,2},{1,0}) == -1)
-assert(sgn({-1,-2},{1,0}) == 1)
-assert(sgn({1,2,3},{2,1,0}) == -1)
-///
-
 -- columnStandardize sorts a tableau column with the Z/2 sign rule: an even-even swap
 -- flips the sign, a repeated positive entry forces sign 0, odd entries never flip the sign
 TEST ///
@@ -1021,8 +855,7 @@ assert(#tabs == 20)
 assert(all(tabs, T -> straightenTableau(T, {2,1}) === new HashTable from {T => 1}))
 ///
 
--- tableauxDiff builds the Schur-complex differential; isWellDefined confirms d^2 = 0,
--- a stronger check than the isHomogeneous assertions in the existing tests
+-- Check that the public Schur-complex differential squares to zero.
 TEST ///
 R = ZZ[x,y]
 assert isWellDefined schurComplex({1,1}, freeResolution ideal(x,y))
@@ -1040,37 +873,6 @@ Tns = new HashTable from {(1,1)=>2,(2,1)=>1}
 s = straightenTableau(Tns,{2})
 assert(s === new HashTable from {new HashTable from {(1,1)=>1,(2,1)=>2} => 1})
 assert(s === straightenTableau(Tns, new Partition from {2}))
-///
-
--- permutedTableau rewrites two adjacent tableau columns from a value list L via a pair of
--- index subsets; entries of column col1 above the cutoff row1 are left untouched
-TEST ///
-debug SchurComplexes
-T = new HashTable from {(1,1)=>10,(1,2)=>11,(2,1)=>20,(2,2)=>21}
-assert(permutedTableau(T, ({0,2},{1,3}), 1, 2, 1, 2, {100,200,300,400}) === new HashTable from {(1,1)=>100,(1,2)=>300,(2,1)=>200,(2,2)=>400})
-assert(permutedTableau(T, ({0},{1,2}), 2, 2, 1, 2, {100,200,300,400}) === new HashTable from {(1,1)=>10,(1,2)=>100,(2,1)=>200,(2,2)=>300})
-///
-
--- shuffle' performs one step of the straightening law at a column violation, returning the
--- shuffling relation as a linear combination.  The exact output is pinned for a small case,
--- and straightening the combination is checked to recover straightening the input tableau.
-TEST ///
-debug SchurComplexes
-straightenCombo = (H, lam) -> (
-    res := new MutableHashTable from {};
-    for k in keys H do (
-        s := straightenTableau(k, lam);
-        for sk in keys s do (
-            c := (H#k)*(s#sk);
-            if res#?sk then res#sk = res#sk + c else res#sk = c));
-    new HashTable from select(pairs res, p -> p#1 != 0));
-Ta = new HashTable from {(1,1)=>2,(2,1)=>1}
-sa = shuffle'(Ta, (1,1), 0, new Partition from {1,1})
-assert(sa === new HashTable from {Ta => 0, new HashTable from {(1,1)=>1,(2,1)=>2} => 1})
-assert(straightenCombo(sa, {2}) === straightenTableau(Ta, {2}))
-Tb = new HashTable from {(1,1)=>2,(1,2)=>4,(2,1)=>1,(2,2)=>3}
-sb = shuffle'(Tb, (1,1), 0, new Partition from {2,2})
-assert(straightenCombo(sb, {2,2}) === straightenTableau(Tb, {2,2}))
 ///
 
 -- A zero term below the support cannot change the one-box Schur functor.
