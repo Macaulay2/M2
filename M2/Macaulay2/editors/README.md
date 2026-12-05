@@ -27,7 +27,8 @@ Several related integrations are maintained in standalone repositories:
 
 Clients can query a running M2 session over a pipe with Readline disabled
 (`--no-readline` or `--webapp`). Send the request between submitted lines of
-M2 input. The framing bytes are ESC (27), TAB (9), and BEL (7):
+M2 input, at the start of input or immediately after a newline outside a
+string or comment. The framing bytes are ESC (27), TAB (9), and BEL (7):
 
 ```
 <ESC>]M2-COMPLETE-REQUEST;<id><TAB><prefix><BEL>
@@ -37,8 +38,9 @@ M2 input. The framing bytes are ESC (27), TAB (9), and BEL (7):
 Use a nonempty ID without delimiters, for example a decimal counter. The reply
 echoes the ID and contains a JSON array of `{"name": "...", "kind": "..."}`
 objects. Matching is case-sensitive. Each name appears once, with the kind of
-the first binding in dictionary lookup order. Empty, non-alphanumeric, or
-overlong prefixes (more than 128 bytes) return an empty array. Request frames
+the first binding in dictionary lookup order. Names that are not valid UTF-8
+are omitted. Empty, non-alphanumeric, or overlong prefixes (more than 128 bytes)
+return an empty array. Request frames
 longer than 4096 bytes are discarded through BEL without a reply.
 
 The BEL terminates the request; do not send an additional newline. The default

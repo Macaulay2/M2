@@ -73,6 +73,34 @@ export utf8charlength(c0:char):int := (
     else 4
 );
 
+export UTF8_VALID ::= 0;
+export UTF8_INVALID ::= 1;
+export UTF8_TRUNCATED ::= 2;
+
+export checkUTF8(s:string):int := (
+     n := length(s);
+     i := 0;
+     while i < n do (
+	  c := int(uchar(s.i));
+	  if c < 0x80 then i = i + 1
+	  else (
+	       if c < 0xc2 || c > 0xf4 then return UTF8_INVALID;
+	       width := utf8charlength(s.i);
+	       if n - i < width then return UTF8_TRUNCATED;
+	       -- Exclude overlong encodings, surrogates, and values above U+10FFFF.
+	       lo := if c == 0xe0 then 0xa0 else if c == 0xf0 then 0x90 else 0x80;
+	       hi := if c == 0xed then 0x9f else if c == 0xf4 then 0x8f else 0xbf;
+	       d := int(uchar(s.(i+1)));
+	       if d < lo || d > hi then return UTF8_INVALID;
+	       for j from 2 to width-1 do (
+		    d = int(uchar(s.(i+j)));
+		    if (d & 0xc0) != 0x80 then return UTF8_INVALID;
+		    );
+	       i = i + width;
+	       )
+	  );
+     UTF8_VALID);
+
 export utf8width(s:string):int := (
      n := length(s);
      i := 0;
