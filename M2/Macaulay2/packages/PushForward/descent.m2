@@ -14,10 +14,14 @@ verifyDescentData = (rho) -> rho.cache.verifyDescentData ??= (
         xy := rho * pushforward(source rho, gs_i * gs_j);
         xy' := composeEnd * (y ** x);
         -- sometimes the zero matrix is not equal to itself :/
-        if xy != xy' and (xy != 0 or xy' != 0) then return false;
+        if xy != xy' and (xy != 0 or xy' != 0) then (
+            print "descent data does not define an algebra map";
+            return false;
+        )
     );
     true
 )
+needsPackage "CanonicalMaps";
 
 -- make an R-form for the descent data (M, rho)
 -- M: S-module
@@ -35,7 +39,21 @@ pushFwd' = (M, rho) -> M.cache#(pushFwd', rho) ??= (
     gensM' := gens M';
     relsR := matrix {for r in R_* list r ** gensM' - (f ** homomorphism (rho * pushforward(fR, r))) * gensM'};
     -- this needs to be functorial
-    coker relsR
+    ckmap := cokernelMap relsR;
+    result := target ckmap;
+    tomap := (x) -> ckmap * (f ** matrix x);
+    frommap := (y) -> (
+        if instance(y, Vector) then y = matrix y;
+        y' := y // ckmap;
+        x' := (map(source f, target f)) y';
+        map(M, source x', x')
+    );
+    -- not sure what interface to use here but these ought to be the maps that go back and forth between M and it's R-form produced here
+    -- these are mirror images of the maps produced by pushFwd that feed into pushforward and pushforward' framework.
+    result.cache.tomap = tomap;
+    result.cache.frommap = frommap;
+    result.cache.ckmap = ckmap;
+    result
 )
 
 getActionOnHom = (r, H) -> (
@@ -54,14 +72,19 @@ getActionOnHom = (r, H) -> (
         precomposed := map(N, M, (homomorphism H_{i})* rightmultiply(M_{0..numgens M - 1}, r));
         homomorphism'(f, precomposed)
     );
-    map(H, H, matrix {imgs'})
+    result := map(H, H, matrix {imgs'});
+    if not isWellDefined result then print "hom action not well defined";
+    result
 );
 
-homdescentdata = H -> (
+homdescentdata = H -> H.cache.descentdata ??= (
     -- H = Hom(f, M, N)
     f := pushFwdHomRingMap H;
     fR := pushFwd(f);
-    map(End H, fR, matrix {for r in first entries pushFwdGens fR list homomorphism' getActionOnHom(r, H)})
+    rho := map(End H, fR, matrix {for r in first entries pushFwdGens fR list homomorphism' getActionOnHom(r, H)});
+
+    if not isWellDefined rho then print "descent data is not a well defined module homomorphism";
+    rho
 )
 
 -------------------
@@ -73,15 +96,15 @@ R = kk[a..d, SkewCommutative => true];
 f = pullbackDegrees map(R, kk);
 
 ideals = {
-    ideal {a*c, b + d},
-    ideal {a + b, c*d},
-    ideal {a*b*c, b*d}, -- tends to produce interesting failures
-    ideal {b*c + d},
-    ideal {a*b + d},
-    ideal {a*b, a + b},
+    -- ideal {a*c, b + d},
+    -- ideal {a + b, c*d},
+    -- ideal {a*b*c, b*d}, -- tends to produce interesting failures
+    -- ideal {b*c + d},
+    -- ideal {a*b + d},
+    ideal {a*b, a + b}, -- this and the next one interact badly somehow. hom out of {a + bc, d} into {ab, a+b} is messed up with the descent things!
     -- core hom too small! a non-homogenous bimodule! this causes issues with the descent procedure as well!
-    -- ideal {a + b*c, d},
-    ideal {2*a*c, 3*b*c, 4*a*d},
+    ideal {a + b*c, d},
+    -- ideal {2*a*c, 3*b*c, 4*a*d},
 };
 
 -- compact here to make it trivial to comment out lines in the above list as you like without worrying about trailing comma
@@ -90,23 +113,36 @@ modules = flatten apply(compact ideals, i -> {module i, (module R) / i});
 -- modules = append(modules, module R);
 testdata = select(modules, isBimodule) ** modules;
 
-{M, N} = testdata_10
+{M, N} = testdata_8;
 H = Hom(f, M, N);
 rho = homdescentdata H;
 H' = pushFwd'(H, rho);
-
--- degree sequences are different but these two at least are very obviously isomorphic after a reordering generators
-prune pushFwd(f, H')
-prune H
+tomap = H'.cache.tomap;
+frommap = H'.cache.frommap;
+ckmap = H'.cache.ckmap;
 
 print("total", #testdata)
 results = for i from 0 to #testdata -1 list (
-    print i;
     {M, N} = testdata_i;
     H = Hom(f, M, N);
     rho = homdescentdata H;
     H' = pushFwd'(H, rho);
     X = prune pushFwd(f, H');
     Y = prune H;
-    if isHomogeneous H then assert(sort degrees X == sort degrees Y) else assert(rank X == rank Y);
+    try(if isHomogeneous H then assert(sort degrees X == sort degrees Y) else assert(rank X == rank Y)) else print i;
 );
+
+-*
+Fascinating. I am still digging deeper but so far it looks like some bad
+behavior with computing minimal presentations may be the culprit for what I see
+driving the failures that show up running the above test script
+
+i1 : R = kk[a..d, SkewCommutative => true];
+i2 : X = cokernel matrix {{a, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, c, 1, 0, 0, 0, 0, d, 0, 0, 1, 0, -1}, {0, a, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, c, 0, 0, 0, 0, 0, d, 0, 0, 0, -1}, {0, 0, a, -1, 0, 0, 0, 0, b, 1, 0, 0, 0, 0, c, 0, 1, 0, 0, 0, d, 0, 0, 0}, {0, 0, 0, a, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, c, 0, 1, 0, 0, 0, d, 0, 0}, {0, 0, 0, 0, a, 1, 0, 0, 0, 0, b, -1, 0, 0, 0, 0, c, 0, 0, 0, 0, 0, d, 0}, {0, 0, 0, 0, 0, a, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, c, 0, 0, 0, 0, 0, d}};
+i3 : X' = prune X;
+i4 : isWellDefined X'.cache.pruningMap
+o4 = false
+
+Is there any prior context on issues like this? In this case X is homogenous but X'
+is not and I am not sure yet if that is a significant detail. 
+*-
