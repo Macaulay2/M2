@@ -108,6 +108,57 @@ export completions(s:string):array(string) := (
 	  unlock(d.symboltable.mutex);
 	  d != d.outerDictionary) do d = d.outerDictionary;
      extract(v));
+
+completionKind(e:Expr):string := when e
+     is FunctionClosure do "function"
+     is CompiledFunction do "function"
+     is CompiledFunctionClosure do "function"
+     is List do "list"
+     is Sequence do "sequence"
+     is h:HashTable do if h.Mutable then "mutable-hash-table" else "hash-table"
+     is stringCell do "string"
+     is Net do "net"
+     is NetFile do "net"
+     is SymbolClosure do "symbol"
+     is SymbolBody do "symbol"
+     is s:SpecialExpr do completionKind(s.e)
+     else "other";
+
+export CompletionInfo := {+ name:string, kind:string};
+
+export completionInfo(s:string):array(CompletionInfo) := (
+     n := length(s);
+     if n == 0 then return array(CompletionInfo)();
+     names := newvarstringarray(16);
+     kinds := newvarstringarray(16);
+     seen := new array(SymbolList) len 1024 do provide NULL;
+     d := globalDictionary;
+     while (
+	  lockRead(d.symboltable.mutex);
+	  foreach bucket in d.symboltable.buckets do (
+	       b := bucket;
+	       while true do when b
+	       is null do break
+	       is q:SymbolListCell do (
+		    t := q.word.name;
+	    if n <= length(t) && 0 == strncmp(s,t,n) then (
+		 i := hash(t) & (length(seen)-1);
+		 p := seen.i;
+		 while true do when p is e:SymbolListCell do (
+		      if 0 == strcmp(e.word.name,t) then break;
+		      p = e.next;
+		      ) else break;
+		 when p is null do (
+		      seen.i = SymbolListCell(q.word,q.entry,seen.i);
+		      append(names,t);
+		      append(kinds,completionKind(getGlobalVariable(q.entry)));
+		      ) else nothing;
+			 );
+		    b = q.next; ));
+	  unlock(d.symboltable.mutex);
+	  d != d.outerDictionary) do d = d.outerDictionary;
+     new array(CompletionInfo) len names.n do
+     for i from 0 to names.n-1 do provide CompletionInfo(names.a.i,kinds.a.i));
 export DictionaryList := {
      dictionary:Dictionary,
      next:DictionaryList				    -- pointer to self indicates end
