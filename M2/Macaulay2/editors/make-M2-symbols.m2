@@ -10,9 +10,6 @@ needsPackage "Style"
 -- Emacs: Write M2-symbols.el
 generateGrammar("emacs/M2-symbols.el", x -> demark(" ", format \ x))
 
--- Prism: Write macaulay2.js
-generateGrammar("prism/macaulay2.js", x -> demark("|", x))
-
 -- Vim: Write syntax/m2.vim and dict/m2.vim.dict
 generateGrammar("vim/syntax/m2.vim", x -> demark(" ", x))
 generateGrammar("vim/dict/m2.vim.dict", x -> demark(" ", x))
