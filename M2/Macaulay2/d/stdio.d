@@ -5,6 +5,7 @@ use errio;
 use gmp;
 use expr;
 use stdio0;
+use strings;
 use varstrin;
 
 header "#include \"../system/m2fileinterface.h\"
@@ -732,8 +733,10 @@ sendCompletionControlResponse(requestID:string,prefix:string):int := (
      frame := newvarstring(256);
      frame << completionControlResponseStart << requestID << "\t[";
      if completionControlPrefixOK(prefix) then (
-	  foreach item at i in completionInfo(prefix) do (
-	       if i > 0 then frame << ',';
+	  firstItem := true;
+	  foreach item in completionInfo(prefix) do if checkUTF8(item.name) == UTF8_VALID then (
+	       if !firstItem then frame << ',';
+	       firstItem = false;
 	       frame << "{\"name\":" << format(item.name)
 		     << ",\"kind\":" << format(item.kind) << '}';
 	       );
@@ -759,10 +762,10 @@ sendCompletionControlResponse(requestID:string,prefix:string):int := (
      );
 
 possibleCompletionRequest(o:file):bool := (
-     o == stdIO && !o.readline && o.inindex < o.insize
+     o.inindex < o.insize
      && o.inbuffer.(o.inindex) == completionControlRequestStart.0);
 
-fillInput(o:file,fullLines:bool):int := (
+fillInput(o:file,fullLines:bool,allowCompletion:bool):int := (
 --      if o.fulllines then (
 -- 	  stdIO << flush;
 -- 	  stderr << "--filbuf (fulllines, bol=" << (if o.bol then "true" else "false")
@@ -785,7 +788,7 @@ fillInput(o:file,fullLines:bool):int := (
 	  for i from 0 to o.insize - 1 do o.inbuffer.i = o.inbuffer.(i+o.inindex);
 	  o.inindex = 0;
 	  );
-     if fullLines && !possibleCompletionRequest(o) then (
+     if fullLines && !(allowCompletion && possibleCompletionRequest(o)) then (
 	  for i from 0 to o.insize-1 do if o.inbuffer.i == '\n' then return 0;
 	  );
      r := 0;     
@@ -824,7 +827,7 @@ fillInput(o:file,fullLines:bool):int := (
 	       oldsize := o.insize;
 	       newsize := o.insize + r;
 	       o.insize = newsize;
-	       if fullLines && !possibleCompletionRequest(o) then (
+	       if fullLines && !(allowCompletion && possibleCompletionRequest(o)) then (
 		    for i from newsize-1 to oldsize by -1 do if o.inbuffer.i == '\n' then (
 			 if o.promptq then (
 			      o << o.reward();
@@ -838,18 +841,20 @@ fillInput(o:file,fullLines:bool):int := (
 	       else return r;
 	       )));
 
-export filbuf(o:file):int := fillInput(o,o.fulllines);
+export filbuf(o:file):int := fillInput(o,o.fulllines,false);
 
-bufferInput(o:file,offset:int,fullLines:bool):int := (
+bufferInput(o:file,offset:int,fullLines:bool,allowCompletion:bool):int := (
      while o.inindex + offset >= o.insize do (
 	  if o.eof then return EOF;
-	  if fillInput(o,fullLines) == ERROR then return ERROR;
+	  if fillInput(o,fullLines,allowCompletion) == ERROR then return ERROR;
 	  );
      NOERROR);
 
-prepareInput(o:file,offset:int):int := (
+bufferInput(o:file,offset:int,fullLines:bool):int := bufferInput(o,offset,fullLines,false);
+
+consumeCompletionRequests(o:file):int := (
      while true do (
-	  status := bufferInput(o,0,o.fulllines);
+	  status := bufferInput(o,0,o.fulllines,true);
 	  if status != NOERROR then return status;
 	  if !possibleCompletionRequest(o) then break;
 
@@ -858,7 +863,7 @@ prepareInput(o:file,offset:int):int := (
 	       status = bufferInput(o,i,false);
 	       if status == ERROR then return ERROR;
 	       if status == EOF || o.inbuffer.(o.inindex+i) != c
-	       then return bufferInput(o,offset,o.fulllines);
+	       then return NOERROR;
 	       );
 	  o.inindex = o.inindex + length(completionControlRequestStart);
 	  payload := newvarstring(256);
@@ -883,7 +888,14 @@ prepareInput(o:file,offset:int):int := (
 		    );
 	       );
 	  );
-     if offset == 0 then NOERROR else bufferInput(o,offset,o.fulllines));
+     NOERROR);
+
+export handleCompletionRequests(o:file):int := (
+     if o != stdIO || !o.input || o.readline then return NOERROR;
+     startFileInput(o);
+     status := consumeCompletionRequests(o);
+     endFileInput(o);
+     status);
 
 putdigit(o:file,x:int):void := o << (x + if x<10 then '0' else 'a'-10) ;
 
@@ -938,7 +950,7 @@ nl := if length(newline) > 0 then newline.(length(newline)-1) else '\n';
 export getc(o:file):int := (
      startFileInput(o);
      if !o.input then (endFileInput(o); return EOF;);
-     status := prepareInput(o,0);
+     status := bufferInput(o,0,o.fulllines);
      if status != NOERROR then (endFileInput(o); return status;);
      if o.bol && !o.readline then maybeprompt(o);
      c := o.inbuffer.(o.inindex);
@@ -966,7 +978,7 @@ export StringOrError := stringCell or errmsg;
 
 export read(o:file):StringOrError := (
      startFileInput(o);
-     if o.input && prepareInput(o,0) == ERROR
+     if o.input && bufferInput(o,0,o.fulllines) == ERROR
      then (endFileInput(o); return StringOrError(errmsg(fileErrorMessage(o))));
      if o.inindex < o.insize && o.bol && !o.readline then maybeprompt(o);
      s := substrAlwaysCopy(o.inbuffer,o.inindex,o.insize-o.inindex);
@@ -985,7 +997,7 @@ export peek(o:file,offset:int):int := (
      startFileInput(o);
      if !o.input then (endFileInput(o); return EOF;);
      if offset >= bufsize then (endFileInput(o); return ERROR;);		    -- tried to peek too far
-     status := prepareInput(o,offset);
+     status := bufferInput(o,offset,o.fulllines);
      if status != NOERROR then (endFileInput(o); return status;);
      x := int(uchar(o.inbuffer.(o.inindex+offset)));
      endFileInput(o);
