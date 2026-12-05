@@ -1,0 +1,153 @@
+-- verify that some descent data is well defined
+verifyDescentData = (rho) -> rho.cache.verifyDescentData ??= (
+    -- rho is a map from pushFwd(f) -> End(M)
+    -- where f: S -> R is a RingMap and M is an S-module
+    -- verify that the map defines an S-algebra homomorphism
+    gs := first entries pushFwdGens source rho;
+    EndM := target rho;
+    M := target homomorphism EndM_0;
+
+    composeEnd := compose(M, M, M);
+    for i from 0 to #gs-1 do for j from i + 1 to #gs-1 do (
+        x := rho * pushforward(source rho, gs_i);
+        y := rho * pushforward(source rho, gs_j);
+        xy := rho * pushforward(source rho, gs_i * gs_j);
+        xy' := composeEnd * (y ** x);
+        -- sometimes the zero matrix is not equal to itself :/
+        if xy != xy' and (xy != 0 or xy' != 0) then (
+            print "descent data does not define an algebra map";
+            return false;
+        )
+    );
+    true
+)
+needsPackage "CanonicalMaps";
+
+-- make an R-form for the descent data (M, rho)
+-- M: S-module
+-- rho: S-algebra homomorphism pushFwd(f, R^1) -> End_S(M)
+-- f (implicit): RingMap S -> R
+pushFwd' = (M, rho) -> M.cache#(pushFwd', rho) ??= (
+    -- let f: S -> R be a ring map
+    -- M an S-module
+    -- rho: pushFwd(f, R^1) -> End(M) a map of S-modules coming from an S-algebra homomorphism R -> End(M)
+    if not verifyDescentData rho then error "argument should be an algebra map R -> End M";
+    -- todo: validate that f is a pure ring extension  which is needed for correctness of this construction.
+    fR := source rho;
+    f := pushFwdRingMap fR;
+    M' := f ** M;
+    gensM' := gens M';
+    relsR := matrix {for r in R_* list r ** gensM' - (f ** homomorphism (rho * pushforward(fR, r))) * gensM'};
+    -- this needs to be functorial
+    ckmap := cokernelMap relsR;
+    result := target ckmap;
+    tomap := (x) -> ckmap * (f ** matrix x);
+    frommap := (y) -> (
+        if instance(y, Vector) then y = matrix y;
+        y' := y // ckmap;
+        x' := (map(source f, target f)) y';
+        map(M, source x', x')
+    );
+    -- not sure what interface to use here but these ought to be the maps that go back and forth between M and it's R-form produced here
+    -- these are mirror images of the maps produced by pushFwd that feed into pushforward and pushforward' framework.
+    result.cache.tomap = tomap;
+    result.cache.frommap = frommap;
+    result.cache.ckmap = ckmap;
+    result
+)
+
+getActionOnHom = (r, H) -> (
+    -*
+    H: module of the form H = Hom(f, M, N)
+    M: must be an S-bimodule
+    f: S -> R ring hom
+    r: element of R
+    computes the homomorphism of R-modules which is h -> (m -> h(m*r))
+      i.e. the left R-module structure on H
+    *-
+    f := pushFwdHomRingMap H;
+    M := pushFwdHomSource H;
+    N := pushFwdHomTarget H;
+    imgs' := for i from 0 to numgens H - 1 list (
+        precomposed := map(N, M, (homomorphism H_{i})* rightmultiply(M_{0..numgens M - 1}, r));
+        homomorphism'(f, precomposed)
+    );
+    result := map(H, H, matrix {imgs'});
+    if not isWellDefined result then print "hom action not well defined";
+    result
+);
+
+homdescentdata = H -> H.cache.descentdata ??= (
+    -- H = Hom(f, M, N)
+    f := pushFwdHomRingMap H;
+    fR := pushFwd(f);
+    rho := map(End H, fR, matrix {for r in first entries pushFwdGens fR list homomorphism' getActionOnHom(r, H)});
+
+    if not isWellDefined rho then print "descent data is not a well defined module homomorphism";
+    rho
+)
+
+-------------------
+end
+-------------------
+
+-- dodgejoel setup for testing hom with various modules over skew rings
+R = kk[a..d, SkewCommutative => true];
+f = pullbackDegrees map(R, kk);
+
+ideals = {
+    -- ideal {a*c, b + d},
+    -- ideal {a + b, c*d},
+    -- ideal {a*b*c, b*d}, -- tends to produce interesting failures
+    -- ideal {b*c + d},
+    -- ideal {a*b + d},
+    ideal {a*b, a + b}, -- this and the next one interact badly somehow. hom out of {a + bc, d} into {ab, a+b} is messed up with the descent things!
+    -- core hom too small! a non-homogenous bimodule! this causes issues with the descent procedure as well!
+    ideal {a + b*c, d},
+    -- ideal {2*a*c, 3*b*c, 4*a*d},
+};
+
+-- compact here to make it trivial to comment out lines in the above list as you like without worrying about trailing comma
+compact = (xs) -> select(xs, x -> x =!= null);
+modules = flatten apply(compact ideals, i -> {module i, (module R) / i});
+-- modules = append(modules, module R);
+testdata = select(modules, isBimodule) ** modules;
+
+{M, N} = testdata_8;
+H = Hom(f, M, N);
+rho = homdescentdata H;
+H' = pushFwd'(H, rho);
+tomap = H'.cache.tomap;
+frommap = H'.cache.frommap;
+ckmap = H'.cache.ckmap;
+
+print("total", #testdata)
+results = for i from 0 to #testdata -1 list (
+    {M, N} = testdata_i;
+    H = Hom(f, M, N);
+    rho = homdescentdata H;
+    H' = pushFwd'(H, rho);
+    X = prune pushFwd(f, H');
+    Y = prune H;
+    try(if isHomogeneous H then assert(sort degrees X == sort degrees Y) else assert(rank X == rank Y)) else print i;
+);
+
+-*
+Fascinating. I am still digging deeper but so far it looks like some bad
+behavior with computing minimal presentations may be the culprit for what I see
+driving the failures that show up running the above test script
+
+i1 : R = kk[a..d, SkewCommutative => true];
+i2 : X = cokernel matrix {{a, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, c, 1, 0, 0, 0, 0, d, 0, 0, 1, 0, -1}, {0, a, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, c, 0, 0, 0, 0, 0, d, 0, 0, 0, -1}, {0, 0, a, -1, 0, 0, 0, 0, b, 1, 0, 0, 0, 0, c, 0, 1, 0, 0, 0, d, 0, 0, 0}, {0, 0, 0, a, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, c, 0, 1, 0, 0, 0, d, 0, 0}, {0, 0, 0, 0, a, 1, 0, 0, 0, 0, b, -1, 0, 0, 0, 0, c, 0, 0, 0, 0, 0, d, 0}, {0, 0, 0, 0, 0, a, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, c, 0, 0, 0, 0, 0, d}};
+i3 : X' = prune X;
+i4 : isWellDefined X'.cache.pruningMap
+o4 = false
+
+Is there any prior context on issues like this? In this case X is homogenous but X'
+is not and I am not sure yet if that is a significant detail. 
+
+update: 
+the culprit in the minimalPresentation algorithm is that finding the inverse of
+some units in R is broken. In particular in the example above at some point we
+compute 1 // (c-1)  which should be -1-c but m2 thinks it is 0
+*-

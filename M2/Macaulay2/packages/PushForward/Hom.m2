@@ -310,4 +310,3 @@ pushFwdHomRingMap = (H) -> if isPushFwdHom H then H.cache.formation#1#0
 pushFwdHomSource = (H) -> if isPushFwdHom H then H.cache.formation#1#1
 pushFwdHomTarget = (H) -> if isPushFwdHom H then H.cache.formation#1#2
 pushFwdHomOpts = (H) -> if isPushFwdHom H then H.cache.formation#1#3
-
