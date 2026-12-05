@@ -806,6 +806,17 @@ TEST ///
 ///
 
 TEST ///
+-- Zero reducers should be ignored, but zero matrix entries must keep their positions.
+R = QQ<|a,b|>;
+f = a^2-b;
+I = ideal(f,0);
+assert(NCReductionTwoSided(f,I) == 0);
+M = matrix {{0,b*f*b+b},{f,0}};
+assert(NCReductionTwoSided(M,I) == matrix {{0,b},{0,0}});
+assert(NCReductionTwoSided(M,ideal(0_R,0_R)) == M);
+///
+
+TEST ///
 -- A bounded basis may not yet include all of the original generators.
 A = QQ<|x,y|>;
 I = ideal(x,y^3);

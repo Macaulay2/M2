@@ -2,6 +2,7 @@
 
 #include "interface/groebner.h"
 
+#include <algorithm>
 #include <iostream>
 #include <limits>
 #include <sstream>
@@ -979,10 +980,16 @@ const Matrix* rawNCReductionTwoSided(const Matrix* toBeReduced, const Matrix* re
   const M2FreeAlgebra* A = R->cast_to_M2FreeAlgebra();
   if (A != nullptr and reducerMatrix->n_rows() == 1)
     {
+      auto reducers = matrixToPolyList(A, reducerMatrix);
+      reducers.erase(
+          std::remove_if(reducers.begin(), reducers.end(),
+                         [A](const Poly* f) { return A->freeAlgebra().is_zero(*f); }),
+          reducers.end());
+      if (reducers.empty()) return toBeReduced;
+
       auto outRows = toBeReduced->n_rows();
       auto outCols = toBeReduced->n_cols();
       auto reducees = matrixToPolyList(A, toBeReduced);
-      auto reducers = matrixToPolyList(A, reducerMatrix);
       NCGroebner G(A->freeAlgebra(),reducers, 0, 0);
       G.initReductionOnly();
       auto result = G.twoSidedReduction(reducees);
