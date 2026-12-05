@@ -145,4 +145,9 @@ o4 = false
 
 Is there any prior context on issues like this? In this case X is homogenous but X'
 is not and I am not sure yet if that is a significant detail. 
+
+update: 
+the culprit in the minimalPresentation algorithm is that finding the inverse of
+some units in R is broken. In particular in the example above at some point we
+compute 1 // (c-1)  which should be -1-c but m2 thinks it is 0
 *-
