@@ -262,10 +262,11 @@ possibleInit=(b,initialNEQ,initialEQ)->(
 -- Cbar, the corresponding list of coefficients
    Cbar        := flatten entries transpose (coefficients(Bbar))#1;
 -- genericInit, the minimal monomials with constant coefficients in Bbar
+-- (the coefficients are returned in P, so their degree is their degree in the a's)
    genericInit := flatten entries gens gb ideal(
-      for i to #Cbar-1 list( 
- 	 if (degree(Cbar#i))#1==0 then Vbar#i else continue
-      ) 
+      for i to #Cbar-1 list(
+ 	 if (degree(Cbar#i))#0==0 then Vbar#i else continue
+      )
     );
 -- standard is the sum of standard terms
    standard    := Bbar%ideal genericInit;
