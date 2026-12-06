@@ -59,6 +59,7 @@ assertRoundTrip("foo", "String")
 assertRoundTrip("", "String")
 assertRoundTrip("🐂 ünïcödé", "String")
 assertRoundTrip("multiple\nlines", "String")
+assertRoundTrip("foo\0bar", "String")
 
 -- nothing
 assertRoundTrip(null, "Nothing")

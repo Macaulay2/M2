@@ -85,7 +85,7 @@ jlCall1 = foreignFunction(libjulia, "jl_call1", voidstar, {voidstar, voidstar})
 jlCall2 = foreignFunction(libjulia, "jl_call2", voidstar, {voidstar, voidstar, voidstar})
 jlCall3 = foreignFunction(libjulia, "jl_call3", voidstar, {voidstar, voidstar, voidstar, voidstar})
 jlCall4 = foreignFunction(libjulia, "jl_call4", voidstar, {voidstar, voidstar, voidstar, voidstar, voidstar})
-jlCstrToString = foreignFunction(libjulia, "jl_cstr_to_string", voidstar, charstar)
+jlPcharToString = foreignFunction(libjulia, "jl_pchar_to_string", voidstar, {charstar, ulong})
 jlEvalString = foreignFunction(libjulia, "jl_eval_string", voidstar, charstar)
 jlExceptionClear = foreignFunction(libjulia, "jl_exception_clear", void, void)
 jlExceptionOccurred = foreignFunction(libjulia, "jl_exception_occurred", voidstar, void)
@@ -265,6 +265,7 @@ jlSet = JuliaFunction "Set"
 jlSetindex = JuliaFunction "setindex!"
 jlSetproperty = JuliaFunction "setproperty!"
 jlSize = JuliaFunction "size"
+jlSizeof = JuliaFunction "sizeof"
 jlSprint = JuliaFunction "sprint"
 jlString = JuliaFunction "string"
 jlTrunc = JuliaFunction "trunc"
@@ -299,7 +300,7 @@ new JuliaObject from RR := (T, x) -> (
     else (m := mpfrT x; rrToBigFloat(jlBoxVoidpointer m, prec)))
 new JuliaObject from CC := (T, x) -> realPart x + jlIm * imaginaryPart x
 new JuliaObject from Number := (T, x) -> T numeric x
-new JuliaObject from String := (T, x) -> T jlCstrToString x
+new JuliaObject from String := (T, x) -> T jlPcharToString(x, #x)
 new JuliaObject from List := (T, x) -> jlVect toSequence x
 new JuliaObject from Sequence := (T, x) -> jlTuple x
 new JuliaObject from HashTable := (T, x) -> jlDict(jlPair \ toSequence pairs x)
@@ -351,7 +352,7 @@ addJuliaToM2Function("BigFloat", x -> value mpfrT jlUnboxVoidpointer bigfloatToR
 addJuliaToM2Function("Rational", x -> value numerator x / value denominator x)
 addJuliaToM2Function("Complex", x -> value realPart x + ii * value imaginaryPart x)
 addJuliaToM2Function("Char", utf8 @@ value @@ jlInt)
-addJuliaToM2Function("String", value @@ jlStringPtr)
+addJuliaToM2Function("String", x -> value(jlStringPtr x, value jlSizeof x))
 addJuliaToM2Function("Symbol", toString)
 addJuliaToM2Function("AbstractArray", x -> value \ toList x)
 addJuliaToM2Function("Tuple", x -> value \ toSequence x)
