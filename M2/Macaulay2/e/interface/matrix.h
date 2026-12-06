@@ -62,6 +62,10 @@ const RingElement /* or null */ *IM2_Matrix_get_entry(
 
 engine_RawRingElementArrayArrayOrNull IM2_Matrix_get_entries(const Matrix *M);
 
+/* Return the common label of the nonzero rows in each column (-1 for a zero
+ * column), or null if a column uses more than one label. */
+M2_arrayintOrNull IM2_Matrix_column_labels(const Matrix *M, M2_arrayint row_labels);
+
 /*******************************************************************************/
 const Matrix *IM2_Matrix_identity(
     const FreeModule *F,
