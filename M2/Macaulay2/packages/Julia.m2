@@ -16,7 +16,7 @@
 
 newPackage("Julia",
     Version => "0.1",
-    Date => "November 6, 2026",
+    Date => "December 6, 2026",
     Headline => "interface to Julia",
     Authors => {{
             Name => "Doug Torrance",
@@ -33,7 +33,7 @@ newPackage("Julia",
 
 -*
 
-0.1 (2026-11-06, M2 1.26.11)
+0.1 (2026-12-06, M2 1.27.01)
 * initial release
 
 *-
