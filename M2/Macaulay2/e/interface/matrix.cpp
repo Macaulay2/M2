@@ -647,9 +647,10 @@ const Matrix /* or null */ *IM2_Matrix_homogenize(const Matrix *M,
 
 const Matrix /* or null */ *rawCoefficients(M2_arrayint vars,
                                             const Matrix *monoms,
-                                            const Matrix *M)
+                                            const Matrix *M,
+                                            M2_bool checkMonomials)
 {
-  return M->coeffs(vars, monoms);
+  return M->coeffs(vars, monoms, checkMonomials);
 }
 
 const Matrix /* or null */ *rawBasis(

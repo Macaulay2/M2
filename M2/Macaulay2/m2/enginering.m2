@@ -402,9 +402,7 @@ norm(Number, RingElement) := (p, f) -> (
 	if precision p > precision R
 	then p = numeric(precision R, infinity);
 	norm(p, raw f))
-    else (
-	(mons, coeffs) := coefficients f;
-	norm(p, lift(coeffs, coefficientRing R))))
+    else norm(p, last coefficients(f, CoefficientRing => coefficientRing R)))
 
 degreeLength Ring := R -> R.degreeLength
 

@@ -313,7 +313,8 @@ const Matrix /* or null */ *IM2_Matrix_homogenize(
 const Matrix /* or null */ *rawCoefficients(
     M2_arrayint vars,
     const Matrix *monoms,
-    const Matrix *M); /* drg: connected as rawCoefficients*/
+    const Matrix *M,
+    M2_bool checkMonomials); /* drg: connected as rawCoefficients */
 /* Given:
  *  vars : a list of variable indices in the (common) ring R of monoms and M
  *  monoms : a map R^b --> R^a such that each column has exactly one monomial

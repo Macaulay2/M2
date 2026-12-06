@@ -1304,7 +1304,7 @@ getBoundaryPreimage (DGAlgebra,List) := (A,boundaryList) -> (
    local retVal;
    isBoundary := true;
    if Anbasis == {} then retVal = 0 else (
-      boundaryVec := (coefficients(matrix{boundaryList}, Monomials => Anbasis))#1;
+      boundaryVec := last coefficients(matrix{boundaryList}, Monomials => Anbasis, CoefficientRing => A.natural);
       degreeList := apply(degrees target boundaryVec, l -> -drop(l,1));
       boundaryVec = map((A.ring)^degreeList,(A.ring)^(rank source boundaryVec), sub(boundaryVec,A.ring));
       retVal = boundaryVec // dnplus1;

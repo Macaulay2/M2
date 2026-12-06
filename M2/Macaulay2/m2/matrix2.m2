@@ -595,57 +595,48 @@ listOfVars(Ring,Thing) := (R,x) -> error("expected 'Variables=>' argument to be 
 listOfVars(Ring,Nothing) := (R,x) -> toList(0 .. numgens R-1)
 listOfVars(Ring,List) := (R,x) -> (
      vrs := splice x;
-     if #vrs === 0 then return vrs;
-     types := unique apply(vrs,class);
-     if #types != 1 then error "expected a list or sequence of integers or variables in the same ring";
-     if first types =!= ZZ then vrs = index \ vrs;
-     if any(vrs,i -> i === null) then error "expected a list of variables";
-     vrs
-     )
+     if not all(vrs, i -> instance(i, ZZ)) then (
+	  if not all(vrs, x -> instance(x, RingElement) and ring x === R)
+	  then error "expected 'Variables' to contain only indices or only variables of the input ring";
+	  vrs = index \ vrs;
+	  if any(vrs, i -> i === null) then error "expected a list of variables";
+	  );
+     n := if R.?numallvars then R.numallvars else numgens R;
+     if any(vrs, i -> i < 0 or i >= n) then error "variable index out of range";
+     if #unique vrs != #vrs then error "expected distinct variables";
+     vrs)
 listOfVars(Ring,Sequence) := (R,x) -> listOfVars(R,toList x)
-listOfVars(Ring,ZZ) := (R,x) -> (
-     if x < 0 or x >= numgens R then
-         error("expected an integer in the range 0 .. "|numgens R-1)
-     else {x})
-listOfVars(Ring,RingElement) := (R,x) -> (
-     if class x === R 
-     then {index x}
-     else error "expected a ring element of the same ring")
+listOfVars(Ring,ZZ) :=
+listOfVars(Ring,RingElement) := (R,x) -> listOfVars(R,{x})
 
-coefficients = method(Options => {Variables => null, Monomials => null})
+coefficients = method(Options => {Variables => null, Monomials => null, CoefficientRing => null})
 coefficients(RingElement) := o -> (f) -> coefficients(matrix{{f}},o)
 coefficients(Matrix) := o -> (f) -> (
      if not isFreeModule target f then error "expected target to be a free module";
-     --if numgens target f =!= 1 then error "expected target to be a free module of rank 1";
-     m := raw f;
-     vrs := listOfVars(ring f,o.Variables);
-     rawmonoms := if o.Monomials === null then
-                    rawMonomials(vrs,m)
-	          else if class o.Monomials === Matrix then
-	            raw o.Monomials
-	       else if class o.Monomials === List then raw matrix{o.Monomials}
-	       else if class o.Monomials === Sequence then raw matrix{toList o.Monomials}
-	       else error "expected 'Monomials=>' argument to be a list, sequence, or matrix";
-     --monoms := map(target f,,rawTensor(rawIdentity(raw target f,0),rawmonoms));
+     R := ring f;
+     vrs := listOfVars(R,o.Variables);
+     K := o.CoefficientRing;
+     if K === null then K = if class R === PolynomialRing and isCommutative R
+	  and (o.Variables === null or sort vrs === listOfVars(R,null)) then coefficientRing R else R;
+     if K =!= R and (not instance(K, Ring) or K =!= coefficientRing R)
+     then error "expected 'CoefficientRing' to be the input ring or its immediate coefficient ring";
+     rawmonoms := if o.Monomials === null then rawMonomials(vrs,raw f) else (
+	  M := if instance(o.Monomials,Matrix) then o.Monomials
+	  else if instance(o.Monomials,List) or instance(o.Monomials,Sequence) then matrix{toList o.Monomials}
+	  else error "expected 'Monomials' to be a list, sequence, or matrix";
+	  raw promote(M,R));
+     cf := rawCoefficients(vrs,rawmonoms,raw f,o.Monomials =!= null);
      monoms := map(target f,,rawmonoms);
-     (monoms,map(source monoms,source f,rawCoefficients(vrs,rawmonoms,m)))
-     )
-
---coefficients(Matrix) := coefficients(RingElement) := (m) -> coefficients(toList (0 .. numgens ring m - 1), m)
---coefficients(List, RingElement) := (v,m) -> coefficients(v,matrix{{m}})
---coefficients(Sequence, RingElement) := (v,m) -> coefficients(toList v,matrix{{m}})
---coefficients(ZZ, Matrix) := coefficients(ZZ, RingElement) := (v,m) -> coefficients({v},m)
---coefficients(Sequence, Matrix) := (vrs,f) -> coefficients(toList vrs,f)
---coefficients(List, Matrix) := (vrs,f) -> (
---     m := raw f;
---     vrs = splice vrs;
---     types := unique apply(vrs,class);
---     if #types != 1 then error "expected a list or sequence of integers or variables in the same ring";
---     R := first types;
---     if R =!= ZZ then vrs = index \ vrs;
---     if any(vrs,i -> i === null) then error "expected a list of variables";
---     monoms := map(target f,,rawTensor(rawIdentity(raw target f,0),rawMonomials(vrs, m)));
---     (monoms,map(source monoms,source f,rawCoefficients(vrs,raw monoms,m))))
+     if K === R then (
+	  C := map(source monoms,source f,cf);
+	  d := degree f - degree monoms;
+	  if degree C =!= d then C = map(target C,source C,C,Degree => d);
+	  return (monoms,C));
+     -- Lift the entries, not the module shifts in the extracted variables.
+     F := K^(numColumns monoms);
+     cf = rawLift(raw F,cf);
+     if cf === null then error "cannot lift the extracted coefficients to the requested coefficient ring";
+     (monoms,map(F,,cf)))
 
 monomials = method(Options => {Variables => null})
 monomials(RingElement) := o -> (f) -> monomials(matrix{{f}},o)
