@@ -18,7 +18,6 @@ undocumented {
   Symbols,
   trig,
   (trig, Ring),
-  Stable,
   Semistable,
   Unstable,
   Modulo,

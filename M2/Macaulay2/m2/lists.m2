@@ -215,8 +215,8 @@ rotate(ZZ,VisibleList) := (n,s) -> (
 	  join(drop(s,n),take(s,n))))
 
 -- sort should not accept sequences because sort is now a function with options!
-sort List :=  opts -> internalsort
-rsort List := opts -> internalrsort
+sort List :=  opts -> if opts.Stable === true then internalmergesort  else internalsort
+rsort List := opts -> if opts.Stable === true then internalmergersort else internalrsort
 
 apply({sort, rsort}, sort ->
     sort(List, Function) := opts -> (L, f) -> (
