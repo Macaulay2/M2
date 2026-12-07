@@ -141,28 +141,37 @@ minimalPresentation(Module) := prune(Module) := Module => opts -> (cacheValue (s
 	  ))
 
 addHook((minimalPresentation, Module), Strategy => Default, (opts, M) -> (
-	  -- we try to handle any module here, without any information about the ring
-          g := mingens gb presentation M;
-	  f := mutableMatrix g;
-	  row := 0;
-	  piv := new MutableHashTable;
-	  pivColumns := new MutableHashTable;
-	  scan(numRows f, row -> (
-	       scan(numColumns f, col -> if not pivColumns#?col and isUnit f_(row,col) then (
-			      piv##piv = (row,col);
-			      pivColumns#col = true;
-			      columnMult(f,col,1//f_(row,col));
-			      scan(numColumns f, j -> if j != col then columnAdd(f,j,-f_(row,j),col));
-			      break))));
-	  piv = values piv;
-          f = matrix f;
-	  if isHomogeneous M then f = map(target g, source g, f);
-	  rows := first \ piv;
-	  cols := last \ piv;
-	  f = submatrix'(f,rows,cols);
-	  N := cokernel f;
-	  N.cache.pruningMap = map(M,N,submatrix'(id_(cover M),rows));
-	  break N))
+    -- we try to handle any module here, without any information about the ring
+    g := mingens gb presentation M;
+    f := mutableMatrix g;
+    row := 0;
+    piv := new MutableHashTable;
+    pivColumns := new MutableHashTable;
+    R := ring M;
+    scan(numRows f, row -> (
+        scan(numColumns f, col -> if not pivColumns#?col and isUnit f_(row, col) then (
+            piv##piv = (row, col);
+            pivColumns#col = true;
+            u := f_(row, col);
+            -- // doesn't compute the inverse on RingElements of skew-rings.
+            -- hopefully this hack can be removed once https://github.com/Macaulay2/M2/issues/4860 is fixed
+            inv := if isSkewCommutative R then (matrix 1_R // matrix u)_(0, 0) else 1 // u;
+            columnMult(f, col, inv);
+            scan(numColumns f, j -> if j != col then columnAdd(f, j, -f_(row,j), col));
+            break
+        ))
+    ));
+
+    piv = values piv;
+    f = matrix f;
+    if isHomogeneous M then f = map(target g, source g, f); -- do we really want to pass both target and source here?
+    rows := first \ piv;
+    cols := last \ piv;
+    f = submatrix'(f, rows, cols);
+    N := cokernel f;
+    N.cache.pruningMap = map(M, N, submatrix'(id_(cover M), rows));
+    break N
+))
 
 addHook((minimalPresentation, Module), (opts, M) -> (
      	  R := ring M;
