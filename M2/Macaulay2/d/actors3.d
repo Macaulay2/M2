@@ -474,39 +474,74 @@ setup(QuestionS,unaryQuestionFun,compareop);
 
 threadLocal whichway := GreaterS;
 threadLocal sortlist := emptySequence;
-subsort(l:int,r:int):Expr := (
-     b := r+1-l;
-     a := randomint() % b;
-     if a < 0 then a = a+b;
-     p := l + a;
-     pivot := sortlist.p;
-     sortlist.p = sortlist.l;
-     sortlist.l = pivot;
-     i := l+1;
-     j := r;
-     while i <= j do (
-	  -- spots 1 .. i-1 contain elements less or equal to the pivot
-	  -- spots j+1 .. r contain elements greater or equal to the pivot
-	  -- when i > j we've partitioned all the elements into two parts
-	  if (
-	       c := compare(sortlist.i,pivot);
+-- In sortlist, x goes after y exactly when compare(x,y) === whichway
+-- (GreaterS for sort, LessS for rsort).  Any other result (the other
+-- direction, ==, incomparable, ...) lets x stay before y.
+
+-- insertion sort of sortlist.l .. sortlist.r, for short ranges
+insertionsort(l:int,r:int):Expr := (
+     for k from l+1 to r do (
+	  x := sortlist.k;
+	  j := k-1;
+	  while j >= l && (
+	       c := compare(sortlist.j,x);
 	       when c is Error do return c else nothing;
-	       !(c === whichway)) then i = i+1
-	  else if (
-	       c := compare(pivot, sortlist.j);
-	       when c is Error do return c else nothing;
-	       !(c === whichway)) then j = j-1
-	  else (
-	       tmp := sortlist.i;
-	       sortlist.i = sortlist.j;
-	       sortlist.j = tmp;
-	       i = i+1;
-	       j = j-1));
-     if l+1 < j then when subsort(l+1,j) is e:Error do return Expr(e) else nothing;
-     if j+1 < r then when subsort(j+1,r) is e:Error do return Expr(e) else nothing;
-     for k from l+1 to j do sortlist.(k-1) = sortlist.k;
-     sortlist.j = pivot;
+	       c === whichway) do (
+	       sortlist.(j+1) = sortlist.j;
+	       j = j-1);
+	  sortlist.(j+1) = x);
      nullE);
+
+-- quicksort of sortlist.l .. sortlist.r with a random pivot and a three-way
+-- partition: elements equal (==) to the pivot are set aside and not compared
+-- again, so lists with many repeated elements take O(n log n) time too.
+-- It recurses into the smaller part and loops on the larger one, so the
+-- recursion depth is at most log2 n.
+subsort(l0:int,r0:int):Expr := (
+     l := l0;
+     r := r0;
+     while r-l >= 10 do (
+	  if test(interruptedFlag) then return buildErrorPacket("interrupted");
+	  b := r+1-l;
+	  a := randomint() % b;
+	  if a < 0 then a = a+b;
+	  p := l + a;
+	  pivot := sortlist.p;
+	  sortlist.p = sortlist.l;
+	  sortlist.l = pivot;
+	  -- partition l+1 .. r:
+	  --   l+1 .. lt-1 : before the pivot (neither whichway nor ==)
+	  --   lt .. i-1   : equal (==) to the pivot
+	  --   i .. gt     : not examined yet
+	  --   gt+1 .. r   : after the pivot (whichway)
+	  lt := l+1;
+	  i := l+1;
+	  gt := r;
+	  while i <= gt do (
+	       x := sortlist.i;
+	       c := compare(x,pivot);
+	       when c is Error do return c else nothing;
+	       if c === whichway then (
+		    sortlist.i = sortlist.gt;
+		    sortlist.gt = x;
+		    gt = gt-1)
+	       else if c === EqualEqualS then i = i+1
+	       else (
+		    sortlist.i = sortlist.lt;
+		    sortlist.lt = x;
+		    lt = lt+1;
+		    i = i+1));
+	  -- put the pivot at the start of the equal block:
+	  -- now l .. lt-2 is before, lt-1 .. gt is equal, gt+1 .. r is after
+	  sortlist.l = sortlist.(lt-1);
+	  sortlist.(lt-1) = pivot;
+	  if lt-2-l < r-gt-1 then (
+	       when subsort(l,lt-2) is e:Error do return Expr(e) else nothing;
+	       l = gt+1)
+	  else (
+	       when subsort(gt+1,r) is e:Error do return Expr(e) else nothing;
+	       r = lt-2));
+     insertionsort(l,r));
 basicsort(s:Sequence,ww:SymbolClosure):Expr := (
      if length(s) <= 1 then return Expr(s);
      savesortlist := sortlist;
