@@ -542,33 +542,73 @@ subsort(l0:int,r0:int):Expr := (
 	       when subsort(gt+1,r) is e:Error do return Expr(e) else nothing;
 	       r = lt-2));
      insertionsort(l,r));
-basicsort(s:Sequence,ww:SymbolClosure):Expr := (
+
+-- stable merge sort of sortlist.l .. sortlist.r, using mergetmp.l .. mergetmp.r
+-- as scratch space.  An element moves ahead of an earlier one only when
+-- compare(earlier,later) === whichway, so equal and incomparable elements
+-- keep their order.  If the two sorted halves are already in order, the
+-- merge is skipped, so sorted input takes about n comparisons.
+threadLocal mergetmp := emptySequence;
+stablesubsort(l:int,r:int):Expr := (
+     if r-l < 10 then return insertionsort(l,r);
+     if test(interruptedFlag) then return buildErrorPacket("interrupted");
+     m := (l+r)/2;
+     when stablesubsort(l,m) is e:Error do return Expr(e) else nothing;
+     when stablesubsort(m+1,r) is e:Error do return Expr(e) else nothing;
+     c := compare(sortlist.m,sortlist.(m+1));
+     when c is Error do return c else nothing;
+     if !(c === whichway) then return nullE;
+     for k from l to m do mergetmp.k = sortlist.k;
+     i := l;			  -- next element of the left half, in mergetmp
+     j := m+1;			  -- next element of the right half, in sortlist
+     dest := l;			  -- next place to fill in sortlist
+     while i <= m && j <= r do (
+	  d := compare(mergetmp.i,sortlist.j);
+	  when d is Error do return d else nothing;
+	  if d === whichway then (sortlist.dest = sortlist.j; j = j+1)
+	  else (sortlist.dest = mergetmp.i; i = i+1);
+	  dest = dest+1);
+     while i <= m do (sortlist.dest = mergetmp.i; i = i+1; dest = dest+1);
+     nullE);
+
+basicsort(s:Sequence,ww:SymbolClosure,stable:bool):Expr := (
      if length(s) <= 1 then return Expr(s);
      savesortlist := sortlist;
+     savemergetmp := mergetmp;
      savewhichway := whichway;
      sortlist = new Sequence len length(s) do foreach x in s do provide x;
      whichway = ww;
-     ret := subsort(0,length(s)-1);
+     ret := (
+	  if stable then (
+	       mergetmp = new Sequence len length(s) do provide nullE;
+	       stablesubsort(0,length(s)-1))
+	  else subsort(0,length(s)-1));
      when ret is Error do nothing else ret = Expr(sortlist);
      whichway = savewhichway;
      sortlist = savesortlist;
+     mergetmp = savemergetmp;
      ret);
-basicsort2(e:Expr,ww:SymbolClosure):Expr := (
+basicsort2(e:Expr,ww:SymbolClosure,stable:bool):Expr := (
      answer :=
      when e is s:Sequence do (
-	  if length(s) <= 1 then e else basicsort(s,ww))
+	  if length(s) <= 1 then e else basicsort(s,ww,stable))
      is t:List do (
 	   if ancestor(t.Class, listClass) then (
 		if length(t.v) <= 1 then e else (
-		     r := basicsort(t.v,ww);
+		     r := basicsort(t.v,ww,stable);
 		     when r is b:Sequence do list(t.Class,b) else r))
       	   else WrongArg("a list or sequence"))
      else WrongArg("a list or sequence");
      answer);
-sortfun(e:Expr):Expr := basicsort2(e,GreaterS);
-rsortfun(e:Expr):Expr := basicsort2(e,LessS);
+sortfun(e:Expr):Expr := basicsort2(e,GreaterS,false);
+rsortfun(e:Expr):Expr := basicsort2(e,LessS,false);
 setupfun("internalsort",sortfun);
 setupfun("internalrsort",rsortfun);
+-- for comparing the two algorithms; not yet used by sort
+mergesortfun(e:Expr):Expr := basicsort2(e,GreaterS,true);
+mergersortfun(e:Expr):Expr := basicsort2(e,LessS,true);
+setupfun("internalmergesort",mergesortfun);
+setupfun("internalmergersort",mergersortfun);
 
 lessfun1(rhs:Code):Expr := unarymethod(rhs,LessS);
 lessfun2(lhs:Code,rhs:Code):Expr := (
