@@ -16,8 +16,8 @@
 
 newPackage("ForeignFunctions",
     Headline => "foreign function interface",
-    Version => "0.9",
-    Date => "July 21, 2026",
+    Version => "0.10",
+    Date => "December 6, 2026",
     Authors => {{
 	    Name => "Doug Torrance",
 	    Email => "dtorrance9@gatech.edu",
@@ -43,6 +43,9 @@ newPackage("ForeignFunctions",
 ---------------
 
 -*
+
+0.10 (2026-12-06, M2 1.27.01)
+* add value(charstar, ZZ) for specifying length (for strings w/ \0)
 
 0.9 (2026-07-21, M2 1.26.11)
 * allow null as first argument to foreignFunction/foreignSymbol
@@ -375,6 +378,7 @@ charstar = new ForeignStringType
 charstar.Name = "char*"
 charstar.Address = ffiPointerType
 value charstar := ffiStringValue @@ address
+value(charstar, ZZ) := (x, n) -> ffiStringValue(address x, n)
 ForeignStringType String := (T, x) -> new T from {
     Address => ffiPointerAddress x}
 
@@ -1657,6 +1661,7 @@ doc ///
   Key
     (value, ForeignObject)
     (value, charstar)
+    (value, charstar, ZZ)
     (value, charstarstar)
     (value, double)
     (value, float)
@@ -1682,8 +1687,11 @@ doc ///
     get the value of a foreign object as a Macaulay2 thing
   Usage
     value x
+--    value(x, n)
   Inputs
     x:ForeignObject
+--  TODO: uncomment when #4862 fixed
+--    n:ZZ -- when @VAR "x"@ is a @TO charstar@
   Outputs
     :Thing
   Description
@@ -1709,6 +1717,14 @@ doc ///
     Example
       x = charstar "Hello, world!"
       value x
+    Text
+      In this case, it is also possible to pass a second argument, an integer
+      giving the length of the string.  This is useful for strings containing
+      the null character.
+    Example
+      x = charstar "foo\0bar"
+      value x
+      value(x, 7)
     Text
       Foreign array objects are converted to lists.
     Example
@@ -2445,6 +2461,9 @@ assert Equation(value int ptr, 3)
 
 -- string types
 assert Equation(value charstar "Hello, world!", "Hello, world!")
+assert Equation(value charstar "foo\0bar", "foo")
+assert Equation(value(charstar "foo\0bar", 7), "foo\0bar")
+assert try value(charstar "foo", -1) then false else true
 
 -- array types
 intarray3 = 3 * int
