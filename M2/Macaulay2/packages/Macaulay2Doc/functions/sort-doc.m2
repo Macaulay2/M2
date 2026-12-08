@@ -10,8 +10,8 @@ doc ///
   Description
     Text
       @TT "sort"@ puts the elements of a list, or the columns of a matrix, in
-      ascending order; @TO rsort@ puts them in descending order.  To keep equal
-      elements of a list in their original order, use @TO [sort, Stable]@.
+      ascending order; @TO rsort@ puts them in descending order.  Equal elements
+      of a list keep their original order; see @TO [sort, Stable]@.
     Example
       sort {4, 2, 6, 3, 8, 2}
       sort({"bb", "a", "ccc", "dd"}, length)
@@ -96,8 +96,8 @@ doc ///
       R = QQ[a..d, MonomialOrder => Lex];
       sort {a*d, b^100, c^3*d}
     Text
-      Elements that are equal or incomparable under @TO symbol ?@ may come out
-      in any order, unless @TT "Stable => true"@ is given; see @TO [sort, Stable]@.
+      Elements that are equal or incomparable under @TO symbol ?@ keep their
+      order in @TT "L"@; see @TO [sort, Stable]@.
       Sorting a list of length $n$ takes time proportional to $n \log n$.
       The options @TO [sort, DegreeOrder]@ and @TO [sort, MonomialOrder]@ are
       only used for matrices.
@@ -154,31 +154,30 @@ doc ///
   Headline
     keep equal and incomparable elements in their original order
   Usage
-    sort(L, Stable => true)
+    sort(L, Stable => false)
   Description
     Text
-      With @TT "Stable => true"@, elements of @TT "L"@ that are equal or
+      By default, @TT "Stable => true"@, elements of @TT "L"@ that are equal or
       incomparable under @TO symbol ?@ appear in the result in the same order as
-      in @TT "L"@; a sort with this property is called stable.  With the
-      default, @TT "Stable => false"@, their order is not specified, and for long
-      lists it may differ from one call to the next.
+      in @TT "L"@; a sort with this property is called stable.
 
       For example, sets are compared by inclusion, so sets that do not contain
-      one another are incomparable.  Sorting stably moves the empty set to the
-      front and leaves the other sets in their original order.
+      one another are incomparable.  Sorting moves the empty set to the front
+      and leaves the other sets in their original order.
     Example
       L = {set{1,3}, set{0}, set{2}, set{}}
-      sort(L, Stable => true)
-      rsort(L, Stable => true)
+      sort L
+      rsort L
     Text
-      Note that @TT "rsort(L, Stable => true)"@ keeps equal elements in their
-      original order too, so it is not the same as reversing
-      @TT "sort(L, Stable => true)"@.
+      Note that @TT "rsort L"@ keeps equal elements in their original order too,
+      so it is not the same as reversing @TT "sort L"@.
 
-      @TT "Stable => true"@ uses a merge sort and the default uses a quicksort.
-      Both take time proportional to $n \log n$ for a list of length $n$.  The
-      merge sort is faster on lists that are already nearly in order; the
-      quicksort can be somewhat faster on long lists in random order or with
+      The default uses a merge sort.  With @TT "Stable => false"@, a quicksort
+      is used instead: equal or incomparable elements may then come out in any
+      order, which for long lists may differ from one call to the next.  Both
+      take time proportional to $n \log n$ for a list of length $n$.  The merge
+      sort usually makes fewer comparisons, and many fewer on lists that are
+      already nearly in order; the quicksort can be faster on long lists with
       many repeated elements.
 
       The option is ignored when sorting the columns of a matrix.  The function

@@ -29,9 +29,9 @@ doc ///
       rsort m
       rsort(m, DegreeOrder => Ascending)
     Text
-      For lists, @TT "rsort(L, Stable => true)"@ and @TT "rsort(L, f)"@ keep
-      equal elements in their original order, so they are not the same as
-      reversing the result of @TO sort@; see @TO [rsort, Stable]@.
+      For lists, @TT "rsort L"@ and @TT "rsort(L, f)"@ keep equal elements in
+      their original order, so they are not the same as reversing the result of
+      @TO sort@; see @TO [rsort, Stable]@.
   SeeAlso
     sort
     (sort, List)
