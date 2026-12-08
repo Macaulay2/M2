@@ -954,6 +954,53 @@ assert(diff(M3, lifts#1) == 0)
 ///
 
 TEST ///
+-- Distinct nonzero columns and a repeated column keep their positions on lifting.
+R = QQ[x,y]
+A = koszulComplexDGA ideal(x^2,y^3)
+F = freeDGModule(A,{{0,0},{0,0}})
+(e,f) = toSequence apply(2,i -> F.natural_i)
+z = 0_(F.natural)
+b = x^2*e + y^3*f
+c = x^2*f
+bs = {b,c,z,b}
+(ok,lifts) = getBoundaryPreimage(F,bs)
+assert(ok and apply(lifts,v -> diff(F,v)) == bs)
+assert(lifts == apply(bs,v -> last getBoundaryPreimage(F,v)))
+assert(getBoundaryPreimage(F,{b,f,z,b}) == (false,{z,f,z,z}))
+///
+
+TEST ///
+-- Left multiplication by v sends 1 to v and u to -uv, shifting by (0,1).
+debug DGAlgebras
+R = QQ[x,y, Degrees => {{1,0},{0,1}}]
+A = freeDGAlgebra(R,{{1,1,0},{1,0,1}})
+setDiff(A,{0,0})
+F = freeDGModule(A,{{0,0,0}})
+g = moduleMultMap(F,A.natural_1)
+assert(degrees source g_0 == {{0,1}})
+assert(entries g_0 == {{0_R},{1_R}} and entries g_1 == {{-1_R,0_R}})
+///
+
+TEST ///
+-- A coefficient with even and odd terms uses both Leibniz signs.
+scan({QQ,ZZ/2}, k -> (
+    R := k[x];
+    A := koszulComplexDGA ideal(x);
+    u := A.natural_0;
+    F := freeDGModule(A,{{0,0},{1,1}});
+    setDiff(F,{0,x*F.natural_0});
+    Q := F / dgSubmodule(F,map(F.natural,A.natural^0,0));
+    scan({F,Q}, M -> (
+        e := M.natural_0;
+        f := M.natural_1;
+        d := diff(M,(1+u)*f);
+        assert(d == x*f + (1-u)*x*e);
+        assert(d == diff(M,f) + diff(M,u*f) and diff(M,d) == 0)
+    ))
+))
+///
+
+TEST ///
 -- test 37: moduleDifferential, diff(DGModule/DGQuotientModule, Vector), displays
 R = QQ[x, y] / ideal(x^2, y^2)
 k = R^1 / ideal(x, y)
@@ -1213,6 +1260,21 @@ assert(all(0..3, n -> (
 -- and where isMinimalSemifreeResolution previously accepted any
 -- non-acyclic complex that happened to have aug-ideal entries.
 -- ============================================================
+
+TEST ///
+-- The last generator has a unit pivot. Its cancellation changes an exterior coefficient.
+R = QQ[x,y]
+A = freeDGAlgebra(R,{{1,2}})
+setDiff(A,{0})
+t = A.natural_0
+F = freeDGModule(A,{{0,1},{1,2},{0,0},{2,3},{1,1}})
+(a,c,b,e,f) = toSequence apply(5,i -> F.natural_i)
+setDiff(F,{0,y*a,0,t*a,2*a+x*b})
+G = minimizeDGModule F
+assert(G.Degrees == {{1,2},{0,0},{2,3}})
+assert(G.diff == {-x*y/2*G.natural_1,0_(G.natural),-t*x/2*G.natural_1})
+assert(isWellDefined G)
+///
 
 -- Over QQ[x][y], multiplication by x survives minimization.
 TEST ///
