@@ -91,11 +91,51 @@ Node
   SourceCode
     (listForm, RingElement)
   SeeAlso
+    fromListForm
     standardForm
     content
     coefficients
     exponents
     monomials
+
+Node
+  Key
+    fromListForm
+   (fromListForm, Ring, List)
+   (fromListForm, RingFamily, List)
+  Headline
+    make a polynomial from a list of terms
+  Usage
+    fromListForm(R, L)
+  Inputs
+    R:Ring
+    L:List
+      of pairs @CODE "(m, c)"@, where @VAR "m"@ is a list of exponents and
+      @VAR "c"@ is a coefficient
+  Outputs
+    :RingElement
+      the polynomial of @VAR "R"@ with the given terms
+  Description
+    Text
+      This is the inverse of @TO listForm@.
+    Example
+      R = QQ[x,y,z]
+      fromListForm(R, {({2,0,3}, 1/2), ({0,1,0}, -1)})
+      f = x^2*z^3 - 1/2*y + 7
+      fromListForm(R, listForm f)
+    Text
+      The terms need not be given in order, monomials may be repeated, and
+      each coefficient is promoted into the coefficient ring of @VAR "R"@.
+    Example
+      fromListForm(R, {({0,1,0}, 3), ({1,0,0}, 1), ({1,0,0}, 2)})
+    Text
+      The empty list gives zero, the empty sum.
+    Example
+      fromListForm(R, {})
+  SeeAlso
+    listForm
+    standardForm
+    (symbol _, Ring, List)
 
 Node
   Key
