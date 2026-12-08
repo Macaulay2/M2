@@ -121,31 +121,23 @@ Nothing#{Standard,Print} = identity
 -----------------------------------------------------------------------------
 
 searchPath' = (path, name) -> select(path, dir -> fileExists concatPath(dir, name))
-loadPath := (path, filename, loadfun, notify) -> (
+loadPath := (path, filename, loadfun, notify, skipIfLoaded) -> (
     if class filename =!= String then error "expected a string";
-    ret := if isAbsolutePath filename then ( if first tryLoad(filename, filename, loadfun, notify) then "" )
+    ret := if isAbsolutePath filename then ( if first tryLoad(filename, filename, loadfun, notify, skipIfLoaded) then "" )
     else scan(if isStablePath filename then {currentFileDirectory} else path, dir -> (
 	    if class dir =!= String then error "member of 'path' not a string";
 	    filepath := concatPath(dir, filename);
 	    if debugLevel === 1011 then printerr("attempting to load ", filepath);
-	    if first tryLoad(filename, filepath, loadfun, notify) then break dir));
+	    if first tryLoad(filename, filepath, loadfun, notify, skipIfLoaded) then break dir));
     if ret =!= null then return ret;
     error splice("file not found",
 	if isAbsolutePath filename then "" else
 	if isStablePath   filename then (" in ", format currentFileDirectory)
 	else " on path", ": ", format filename))
 
-load  = filename -> (loadPath(path, filename, simpleLoad, notify);)
-input = filename -> (loadPath(path, filename, simpleInput, false);)
-
-simpleNeeds = filename -> (
-    filename = realpath toAbsolutePath filename;
-    if not filesLoaded#?filename
-    then simpleLoad filename
-    else (
-	if filesLoaded#filename < fileTime filename
-	then simpleLoad filename))
-needs = filename -> (loadPath(path, filename, simpleNeeds, notify);)
+load  = filename -> (loadPath(path, filename, simpleLoad, notify, false);)
+input = filename -> (loadPath(path, filename, simpleInput, false, false);)
+needs = filename -> (loadPath(path, filename, simpleLoad, notify, true);)
 
 -----------------------------------------------------------------------------
 -- Setup persistent history
