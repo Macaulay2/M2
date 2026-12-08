@@ -183,6 +183,7 @@ find_package(Nauty	2.7.0)
 find_package(Normaliz	3.8.0)
 # TODO: add minimum version checks
 find_package(EAntic	2.0.0 QUIET) # only needed when libnormaliz.so needs it
+find_package(COCOA	QUIET) # only needed when libnormaliz.so needs it
 find_package(MSolve	0.7.0)
 find_package(Frobby	0.9.0)
 find_package(CDDLIB)  # 0.94m?
@@ -235,6 +236,7 @@ endif()
 #   Nauty	automorphism groups of graphs and digraphs
 #   Normaliz	affine monoids, lattice polytopes, and rational cones		(needs gmp, nauty, OpenMB)
 #   TOPCOM	triangulations of point configurations and oriented matroids	(needs cddlib)
+#   PALP	lattice polytopes, weight systems, and nef partitions
 
 find_program(4TI2	NAMES	circuits 4ti2-circuits 4ti2_circuits)
 find_program(COHOMCALG	NAMES	cohomcalg)
@@ -246,6 +248,7 @@ find_program(LRSLIB	NAMES	lrs)
 # TODO: check for alternatives as well: sdpa or mosek
 find_program(CSDP	NAMES	csdp)
 find_program(TOPCOM	NAMES	checkregularity topcom-checkregularity)
+find_program(PALP	NAMES	poly.x)
 # NOTE: we don't build the following by default, but some packages use them, so
 # we provide targets build-polymake, build-bertini, build-phcpack for building them.
 find_program(POLYMAKE	NAMES	polymake)
@@ -254,7 +257,7 @@ find_program(PHCPACK	NAMES	phc)
 find_program(HOM4PS2	NAMES	hom4ps2) # TODO: http://www.math.nsysu.edu.tw/~leetsung/works/HOM4PS_soft.htm
 # TODO: Maple and package convex
 
-set(PROGRAM_OPTIONS 4ti2 cohomCalg msolve Gfan lrslib CSDP NAUTY_EXECUTABLE NORMALIZ_EXECUTABLE TOPCOM)
+set(PROGRAM_OPTIONS 4ti2 cohomCalg msolve Gfan lrslib CSDP NAUTY_EXECUTABLE NORMALIZ_EXECUTABLE TOPCOM PALP)
 
 ###############################################################################
 ## List installed components and unset those that we wish to build ourselves
@@ -407,13 +410,18 @@ if(NORMALIZ_FOUND)
   set(CMAKE_REQUIRED_INCLUDES "${NORMALIZ_INCLUDE_DIR}")
   check_symbol_exists(ENFNORMALIZ "libnormaliz/nmz_config.h" HAVE_ENFNORMALIZ)
   check_symbol_exists(NMZ_NAUTY   "libnormaliz/nmz_config.h" HAVE_NMZ_NAUTY)
+  check_symbol_exists(NMZ_COCOA   "libnormaliz/nmz_config.h" HAVE_NMZ_COCOA)
   if(HAVE_ENFNORMALIZ)
     list(TRANSFORM LIBRARIES_LIST REPLACE NORMALIZ "NORMALIZ;EANTIC")
   endif()
   if(HAVE_NMZ_NAUTY)
     list(TRANSFORM LIBRARIES_LIST REPLACE NORMALIZ "NORMALIZ;NAUTY")
   endif()
+  if(HAVE_NMZ_COCOA)
+    list(TRANSFORM LIBRARIES_LIST REPLACE NORMALIZ "NORMALIZ;COCOA")
+  endif()
 else()
   unset(HAVE_ENFNORMALIZ CACHE)
   unset(HAVE_NMZ_NAUTY CACHE)
+  unset(HAVE_NMZ_COCOA CACHE)
 endif()

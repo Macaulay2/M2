@@ -4,7 +4,7 @@ newPackage(
                 Version => "1.0",
                 Date => "November 18, 2026",
                 Authors => {
-                    {Name => "David Eisenbud", Email => "de@msri.org", HomePage => "https://www.msri.org/~de"},
+                    {Name => "David Eisenbud", Email => "de@math.berkeley.edu", HomePage => "https://eisenbud.github.io"},
                     {Name => "Keller VandeBogert", Email => "keller.v@uky.edu", HomePage => "https://sites.google.com/view/kellervandebogert/home"}
 		    },
                 DebuggingMode => false,
