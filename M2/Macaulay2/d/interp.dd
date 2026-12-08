@@ -16,6 +16,20 @@ export setupargv():void := (
      setupconst("environment",toExpr(envp));
      );
 
+webAppTagPair(name:string,tag:string):Expr := seq(toExpr(name),toExpr(tag));
+-- Available to startup before the Core is loaded.
+setupconst("webAppWireTags",toHashTable(Sequence(
+     webAppTagPair("Html", string(char(17))),
+     webAppTagPair("End", string(char(18))),
+     webAppTagPair("Cell", string(char(19))),
+     webAppTagPair("CellEnd", string(char(20))),
+     webAppTagPair("InputEnd", webAppInputEndTag),
+     webAppTagPair("Input", webAppInputTag),
+     webAppTagPair("InputContd", string(char(29))),
+     webAppTagPair("InputDiscarded", webAppInputDiscardedTag),
+     webAppTagPair("Prompt", string(char(14))),
+     webAppTagPair("Position", string(char(21))))));
+
 fileExitHooks := setupvarThread("fileExitHooks", Expr(emptyList));
 currentFileName := setupvarThread("currentFileName", nullE);
 threadLocal currentPosFile  := dummyPosFile;

@@ -18,6 +18,7 @@ runWebApp = s -> (
 output = runWebApp ///1 + )
 << ("dropped" | "InputRan") << endl;
 ///
+assert match("\\A" | ascii 19 | ascii 19 | "Macaulay2, version ", output)
 assert(#select(ascii output, c -> c == 31) == 1)
 assert not match("droppedInputRan", output)
 
