@@ -52,11 +52,11 @@ smithNormalForm Matrix := o -> A -> (
 	    rowAdd(Q',i+1,(a//g-1)*b//g,i);
     )
 	);-- end while 
-    P'' := matrix P';
-    Q'' := matrix Q';
+    P'' := map(target D', target D', matrix P');
+    Q'' := map(source D', source D', transpose matrix Q');
     if P =!= null then P = P'' * P;
-    if Q =!= null then Q = Q * transpose Q'';
-    unsequence nonnull (P'' * D' * transpose Q'', P, Q)
+    if Q =!= null then Q = Q * Q'';
+    unsequence nonnull (P'' * D' * Q'', P, Q)
 )
 
 preSmithNormalForm = method(
