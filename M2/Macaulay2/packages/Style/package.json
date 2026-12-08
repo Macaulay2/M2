@@ -4,6 +4,7 @@
     "build": "webpack"
   },
   "dependencies": {
+    "bootstrap-icons": "^1.13.2",
     "copy-files-from-to": "^4.0.0",
     "katex": "^0.16.10",
     "lunr": "^2.3.9",
