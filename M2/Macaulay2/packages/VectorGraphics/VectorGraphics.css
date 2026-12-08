@@ -4,7 +4,7 @@ svg.M2Svg {
     position: relative;
     display: inline;
     stroke-linejoin:round;
-    stroke:black;
+    stroke:currentColor;
     stroke-opacity:1;
     fill:none;
     fill-opacity:1;
