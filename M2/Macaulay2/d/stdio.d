@@ -870,7 +870,7 @@ export getc(o:file):int := (
 	       e := o.inbuffer.(o.echoindex);
 	       stdIO << e; 
 	       o.echoindex = o.echoindex + 1;
-	       if e == '\n' && webAppControlsEnabled then stdIO << webAppInputEndTag;
+	       if e == '\n' && o.promptq && webAppControlsEnabled then stdIO << webAppInputEndTag;
      	       e != '\n'
 	       )
 	  do nothing;
