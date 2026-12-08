@@ -225,7 +225,8 @@ yonedaMap'(RingMap, ComplexMap) := Matrix => opts -> (f, F) -> (
     E.cache.yonedaExtension' homomorphism'(f, g, opts)
 )
 
--- todo: yonedaMap'(RingMap, ChainComplexMap)
+-- todo: integrate with adjoint / adjoint' and compose methods
+-- probably makes sense to do this once ** works with skew-rings
 
 -------------
 -- helpers --

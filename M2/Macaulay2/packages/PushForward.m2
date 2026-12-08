@@ -38,7 +38,13 @@ export {
     "pushforward",
     "pushforward'",
     "isModuleFinite",
-    "pushFwdGens"
+    "pushFwdGens",
+
+    -- included for testing. package interface must be polished
+    "frommap",
+    "tomap",
+    "pushFwd'",
+    "homdescentdata"
 }
 
 -------------
@@ -400,6 +406,11 @@ pushFwdOpts = (M) -> if isPushFwd M then M.cache.formation#1#2
 -- Hom / Ext --
 ---------------
 load "./PushForward/Hom.m2"
+
+------------------------
+-- Descent procedures --
+------------------------
+load "./PushForward/descent.m2"
 
 -----------
 -- TESTS --

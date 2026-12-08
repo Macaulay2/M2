@@ -81,6 +81,29 @@ addHook((Hom, Module, Module), Strategy => Syzygies, (opts, M, N) -> (
     r := syz(psi | -Hom(F, B), DegreeLimit => e);
     image(Hom(G, piN) * p * r)))
 
+addHook((Hom, Module, Module), Strategy => SkewCommutative, (opts, M, N) -> (
+    R := ring M;
+    if not isSkewCommutative R then return null;
+    if not isBimodule M then error "Hom: from one-sided module requires an explicit pushFwd map. See Hom(RingMap, Module, Module)";
+
+    R' := prune (R / ideal apply(R.SkewCommutative, i -> R_i));
+    f := map(R, R');
+
+    PushForward := needsPackage "PushForward";
+    pushFwd' := value PushForward.Dictionary#"pushFwd'";
+    tomap := value PushForward.Dictionary#"tomap";
+    frommap := value PushForward.Dictionary#"frommap";
+    homdescentdata := value PushForward.Dictionary#"homdescentdata";
+
+    auxH := Hom(f, M, N);
+    rho := homdescentdata auxH;
+    H := pushFwd'(auxH, rho);
+    H.cache.homomorphism = (h) -> auxH.cache.homomorphism H.cache#frommap h;
+    H.cache.homomorphism' = (X) -> H.cache#tomap homomorphism'(f, X);
+    H
+))
+
+
 Hom(Matrix, Module) := Matrix => o -> (f, N) -> inducedMap(Hom(source f, N, o), Hom(target f, N, o), transpose cover f ** N, Verify => false)
 Hom(Module, Matrix) := Matrix => o -> (M, g) -> inducedMap(Hom(M, target g, o), Hom(M, source g, o),      dual cover M ** g, Verify => false)
 Hom(Matrix, Matrix) := Matrix => o -> (f, g) -> Hom(source f, g, o) * Hom(f, source g, o)
@@ -128,9 +151,9 @@ homomorphism Vector := v -> (
     if (H := module v).cache.?homomorphism then H.cache.homomorphism matrix v
     else error "homomorphism: expected the input to be an element of a module of the form 'Hom(M,N)'")
 
+-- from a map M --> N produce a map R^1 -> Hom(M, N)
 homomorphism' = method(Options => options Hom)
 homomorphism' Matrix := Matrix => opts -> f -> (
-    -- from a map M --> N produce a map R^1 -> Hom(M, N)
     adjoint(f, module ring f, source f, opts))
 
 -----------------------------------------------------------------------------

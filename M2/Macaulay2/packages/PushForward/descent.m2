@@ -35,6 +35,7 @@ pushFwd' = (M, rho) -> M.cache#(pushFwd', rho) ??= (
     -- todo: validate that f is a pure ring extension  which is needed for correctness of this construction.
     fR := source rho;
     f := pushFwdRingMap fR;
+    R := target f;
     M' := f ** M;
     gensM' := coverMap(M') * gens M';
     relsR := matrix {for r in R_* list r ** gensM' - (f ** homomorphism (rho * pushforward(fR, r))) * gensM'};
@@ -56,7 +57,6 @@ pushFwd' = (M, rho) -> M.cache#(pushFwd', rho) ??= (
     -- these are mirror images of the maps produced by pushFwd that feed into pushforward and pushforward' framework.
     result.cache.tomap = tomap;
     result.cache.frommap = frommap;
-    result.cache.cokermap = cokermap;
     result
 )
 
@@ -81,7 +81,7 @@ getActionOnHom = (r, H) -> (
     result
 );
 
-homdescentdata = H -> H.cache.descentdata ??= (
+homdescentdata = H -> H.cache.homdescentdata ??= (
     -- H = Hom(f, M, N)
     f := pushFwdHomRingMap H;
     fR := pushFwd(f);
