@@ -29,7 +29,6 @@ export {"bracket",
 	"mu",
 	"muGamma",
 	"isLInfinityModule",
-	"OrderLimit",
 	"GradeLimit",
 	"DividedPower"}
 
@@ -37,7 +36,6 @@ export {"bracket",
 homdeg = f -> first degree f 
 intdeg = f -> last degree f
 absdeg = m -> sum(listForm m)_0_0 -- number of factors of a monomial
-isSquare = m -> max (listForm m)_0_0 >=2
 
 allgens = method()
 -*
@@ -69,99 +67,6 @@ allgens(DGAlgebra, ZZ) := List => (A,d) -> select(allgens A, T -> homdeg T == d)
 
 --if V is a variable with a coefficient, we want to extract the index of the variable!
 ind = V -> (keys ((keys standardForm V)_0))_0
-
-pairing1 = method()
-pairing1(List, RingElement) := RingElement => (L,M) -> (
-    --L = {U,V}, where U,V are (dual) variables of A1
-    --M is a monomial of absdeg 2 (possibly with nontrivial coef) in A1
-    --return 0 unless M == r*x*y, and U,V = x,y or y,x, where r is in CoefficientRing A1.
-    --Returns:
-    --r(contract(V,x)*contract(U,y)+(-1)^((deg U)*(deg V))*contract(U,x)*contract(V,y).
-    --Note that the monomials xy in diff(A, T_) are always written with increasing index.
-    --Thus if index V > index U then <V,x> = 0, so the result is (-1)^(deg*deg)<u,x><v,y>
-    (U,V) := (L_0,L_1);
-    A1 := ring U;
-    M2 := contract(V,M);
-    if M2 == 0  then return 0_A1;
-    Mcoef := contract(U,M2);
-    if Mcoef == 0 then return 0_A1;
-    --at this point M = cxy, with index y >= index x
-    if isSquare M then if  homdeg U%2==0 then return 2*Mcoef else return 0_A1;
-    if ind V < ind U then Mcoef else
-    (-1)^((homdeg U)*(homdeg V)) * Mcoef
-    )
-
-pairing1(List, RingElement,String) := RingElement => (L,M,s) -> (
-    --this is an alternate version, maybe faster?
-    
-    --L = {U,V}, where U,V are (dual) variables of A1
-    --M is a monomial of absdeg 2 (possibly with nontrivial coef) in A1
-    --return 0 unless M == r*x*y, and U,V = x,y or y,x, where r is in CoefficientRing A1.
-    --Assumes ind x < ind y
-    --Returns:
-    --r(contract(V,x)*contract(U,y)+(-1)^((deg U)*(deg V))*contract(U,x)*contract(V,y).
-    --Note that the monomials xy in diff(A, T_) are always written with increasing index.
-    --Thus if index V > index U then <V,x> = 0, so the result is (-1)^(deg*deg)<u,x><v,y>
-    (U,V) := (L_0,L_1);
-    Mcoef := contract(U*V,M);
-    --treat the case where the sign is +:
-    if ((homdeg U)*(homdeg V)) % 2 == 0 then
-       if U == V then return 2*Mcoef else return Mcoef;
-    --now both are odd, sign is -
-    if U == V then return 0;
-    if ind V<ind U then return Mcoef else return -Mcoef
-    )
-
-///
-debug HomotopyLieAlgebra
-kk = ZZ/101
-S = kk[x,y]
-R = S/ideal(x^2,y^2,x*y)
-lastCyclesDegree = 4
-KR = koszulComplexDGA(ideal R)
-A = acyclicClosure(KR, EndDegree => lastCyclesDegree)
--- Write each product in the model generator order.
-N = flatten for u in allgens(A,1) list for v in allgens(A,1) list (
-    if ind u < ind v then M = u*v else M = v*u;
-    (u,v,pairing1({u,v},M) == pairing1({u,v},M,"")))
-N/last
--- Evaluate both pairings on the same ordered pair of generators.
-t = allgens (A,1)
-L = {t_1,t_0}, M = t_0*t_1
-pairing1(L,M)
-pairing1(L,M,"")
-///
-
-pairing = method()
-pairing(List, RingElement) := RingElement => (L,M) -> (
-    --L = {U,V}, where U,V are scalar linear combinations of generators u, v of A1,
-    --all of the same homdeg
-    --M is an element of A1
-    --returns the sum of the values of pairing1({u,v},m)
-    (U,V) := (L_0,L_1);
-    MM := select(terms M, m -> absdeg m == 2);
-    UU := terms U;
-    VV := terms V;
-    sum apply(UU, 
-	u-> sum apply(VV, 
-	    v -> sum apply(MM, 
-		M'-> pairing1({u,v},M'))))
-     )
-
-pairing(List, RingElement, String) := RingElement => (L,M,s) -> (
-    --L = {U,V}, where U,V are scalar linear combinations of generators u, v of A1,
-    --all of the same homdeg
-    --M is an element of A1
-    --returns the sum of the values of pairing1({u,v},m)
-    (U,V) := (L_0,L_1);
-    MM := select(terms M, m -> absdeg m == 2);
-    UU := terms U;
-    VV := terms V;
-    sum apply(UU, 
-	u-> sum apply(VV, 
-	    v -> sum apply(MM, 
-		M'-> pairing1({u,v},M',"s"))))
-     )
 
 bracket = method()
 bracket (DGAlgebra, List) := RingElement => (A,args) -> (
@@ -382,16 +287,13 @@ validateMinimalModel = A -> (
     true
     )
 
-lInfinity = method(Options => {OrderLimit => 3, GradeLimit => 3})
+lInfinity = method(Options => {GradeLimit => 3})
 lInfinity DGAlgebra := LInfinity => opts -> A -> (
-    if not instance(opts.OrderLimit,ZZ) or opts.OrderLimit < 2 then
-        error "OrderLimit must be an integer at least 2";
     if not instance(opts.GradeLimit,ZZ) or opts.GradeLimit < 1 then
         error "GradeLimit must be a positive integer";
     validateMinimalModel A;
     L := new LInfinity from hashTable {
         "dga" => A,
-        "OrderLimit" => opts.OrderLimit,
         "GradeLimit" => opts.GradeLimit,
         cache => new CacheTable };
     L.cache#"brackets" = new MutableHashTable;
@@ -799,16 +701,16 @@ makeLInfinityModule = (L, F, Min) -> (
         "dga" => A, "lInfinity" => L, "dgmodule" => F, cache => new CacheTable})
     )
 
-lInfinityModule = method(Options => {OrderLimit => 3, GradeLimit => 3, EndDegree => 3})
+lInfinityModule = method(Options => {GradeLimit => 3, EndDegree => 3})
 lInfinityModule DGModule := LInfinityModule => opts -> F -> (
-    L := lInfinity(F.dgAlgebra, OrderLimit => opts.OrderLimit, GradeLimit => opts.GradeLimit);
+    L := lInfinity(F.dgAlgebra, GradeLimit => opts.GradeLimit);
     makeLInfinityModule(L,F,null)
     )
 lInfinityModule (DGAlgebra, Module) := LInfinityModule => opts -> (A, Min) -> (
     if not instance(opts.EndDegree,ZZ) or opts.EndDegree < 0 then
         error "EndDegree must be a nonnegative integer";
     if ring Min =!= A.ring then error "the module must be defined over the DG algebra's base ring";
-    L := lInfinity(A, OrderLimit => opts.OrderLimit, GradeLimit => opts.GradeLimit);
+    L := lInfinity(A, GradeLimit => opts.GradeLimit);
     validateModuleOverAugmentation(A,Min);
     F := minimalSemifreeResolution(A, Min, EndDegree => opts.EndDegree);
     makeLInfinityModule(L,F,Min)
@@ -1171,7 +1073,7 @@ degrees LInfinityModule := LM -> (
         if internal then apply(drop(d,1), e -> -e) else {})))
 lInfinity LInfinityModule := LInfinity => opts -> LM -> (
     validateMinimalModule(LM#"dga",LM#"dgmodule");
-    lInfinity(LM#"dga",OrderLimit=>opts.OrderLimit,GradeLimit=>opts.GradeLimit))
+    lInfinity(LM#"dga",GradeLimit=>opts.GradeLimit))
 net LInfinity := L -> net("LInfinity{" | toString(#allgens(L#"dga")) |
     " Lie generators; use bracket(L,{...})}")
 net LInfinityModule := LM -> net("LInfinityModule{" | toString(rank(LM#"dgmodule").natural) |
@@ -3527,9 +3429,8 @@ Description
   The ternary bracket is $6T$, and the identity check returns
   @TT "true"@ through total arity $4$ on inputs of Lie degree at most $2$.
 
-  @TO GradeLimit@ bounds identity-checking inputs; it does not
-  truncate direct bracket evaluation. @TO OrderLimit@ is stored
-  as metadata. All operations use the generators present in $A$.
+  @TO GradeLimit@ bounds the Lie degrees of the inputs tested by
+  @TO isLInfinity@. Brackets can use any of the generators present in $A$.
  Text
   The underlying algebra must be free and graded-commutative over a
   coefficient field. Quotient presentations and nonfield bases are
@@ -3554,9 +3455,9 @@ Description
   An $L_\infty$ module has an underlying $L_\infty$ algebra.
   This method constructs algebra-side data for the same DG model
   used by @TT "LM"@, without rebuilding its semifree resolution.
-  Options passed to this call apply to the returned algebra object.
-  Use @TO (lieAlgebra,LInfinityModule)@ to retrieve the algebra with the
-  bounds already stored in the module.
+  Here @TO GradeLimit@ sets the bound for the returned algebra.
+  Use @TO (lieAlgebra,LInfinityModule)@ to retrieve the algebra
+  with the bound originally chosen for the module.
  Example
   S = QQ[x];
   A = koszulComplexDGA ideal(x^3);
@@ -4004,10 +3905,9 @@ Description
   These terms determine both binary actions and the nonzero
   ternary operation on the dual basis.
 
-  @TO EndDegree@ is a cycle-killing depth, not a hard upper bound
-  on generated degrees. @TO GradeLimit@ bounds identity-checking
-  inputs; direct evaluation can use any available model generator.
-  @TO OrderLimit@ is stored as metadata.
+  @TO EndDegree@ specifies how far the resolution kills cycles,
+  and @TO GradeLimit@ bounds the Lie degrees tested by @TO isLInfinityModule@.
+  Direct evaluation can use any available model generator.
 SeeAlso
  (lInfinityModule,DGModule)
  lInfinityModule
@@ -5506,40 +5406,6 @@ SeeAlso
 
 doc ///
 Key
- OrderLimit
-Headline
- Record an arity preference as metadata
-Usage
- OrderLimit => r
-Description
- Text
-  The arity of $\ell_r$ is the number of its algebra inputs; the arity
-  of $\mu_r$ includes its final module input. In the current interface,
-  this option records metadata and does not restrict either evaluator.
-  The integer argument to an identity checker is its actual arity bound.
- Example
-  S = QQ[x];
-  A = koszulComplexDGA ideal(x^3);
-  L = lInfinity(A,OrderLimit=>2);
-  L#"OrderLimit"
-  a = (gens L)#0;
-  bracket(L,{a,a,a})
-  isLInfinity(L,4)
- Text
-  The stored value is $2$, but the ternary bracket is still $6T$,
-  representing $\ell_3(x^\vee,x^\vee,x^\vee)=6T^\vee$.
-  The final @TT "true"@ reports a successful check through arity $4$.
-  To evaluate an operation, specify its inputs; to bound a check,
-  supply the integer to the checker itself.
-SeeAlso
- [lInfinity, OrderLimit]
- [lInfinityModule, OrderLimit]
- isLInfinity
- isLInfinityModule
-///
-
-doc ///
-Key
  DividedPower
 Headline
  Use divided powers for identity checks and higher-operation tables
@@ -5615,37 +5481,6 @@ SeeAlso
 
 doc ///
 Key
- [lInfinity, OrderLimit]
-Headline
- Store an algebra arity preference
-Usage
- lInfinity(A,OrderLimit=>r)
-Description
- Text
-  This integer, at least $2$, is stored in the @TO LInfinity@ object.
-  Its default is $3$. It currently neither caps the brackets available
-  from the differential nor determines the arities checked by
-  @TO isLInfinity@.
- Example
-  S = QQ[x];
-  A = koszulComplexDGA ideal(x^3);
-  L = lInfinity(A,OrderLimit=>2);
-  L#"OrderLimit"
-  a = (gens L)#0;
-  bracket(L,{a,a,a})
- Text
-  The first value is $2$ and the second is $6T$:
-  the cubic differential still determines a nonzero $\ell_3$.
-  The number of entries in the list, rather than this metadata,
-  selects the operation. The same rule applies to @TT "lInfinity LM"@.
-SeeAlso
- OrderLimit
- (bracket, LInfinity, List)
- (lInfinity, DGAlgebra)
-///
-
-doc ///
-Key
  [lInfinityModule, GradeLimit]
 Headline
  Bound the algebra input degrees in module identity tests
@@ -5678,40 +5513,6 @@ SeeAlso
  GradeLimit
  (lInfinityModule, DGAlgebra, Module)
  (isLInfinityModule, LInfinityModule, ZZ)
-///
-
-doc ///
-Key
- [lInfinityModule, OrderLimit]
-Headline
- Store an arity preference with higher module data
-Usage
- lInfinityModule(A,M,OrderLimit=>r)
- lInfinityModule(F,OrderLimit=>r)
-Description
- Text
-  This integer, at least $2$, is stored in the associated algebra data;
-  the default is $3$. It does not truncate the module operations.
-  A list of $s$ Lie inputs passed to @TO mu@ selects $\mu_{s+1}$,
-  regardless of this metadata.
- Example
-  S = QQ[x];
-  A = koszulComplexDGA ideal(x^3);
-  LM = lInfinityModule(A,coker vars S,EndDegree=>1,OrderLimit=>2);
-  L = lieAlgebra LM;
-  L#"OrderLimit"
-  a = (gens L)#0;
-  e = gens LM;
-  entries mu(LM,{a,a},e#1)
- Text
-  The stored value is $2$, but the output @TT "{0,0,2}"@ represents
-  $\mu_3(x^\vee,x^\vee,e_1^\vee)=2e_2^\vee$.
-  For a check through total arity $r$, call
-  @TT "isLInfinityModule(LM,r)"@ explicitly.
-SeeAlso
- OrderLimit
- (mu, LInfinityModule, List, Vector)
- (lInfinityModule, DGAlgebra, Module)
 ///
 
 doc ///
@@ -6570,19 +6371,19 @@ Outputs
 Description
  Text
   This method returns the $L_\infty$ algebra stored by the module,
-  with the bounds chosen when @TO lInfinityModule@ was called.
+  with the @TO GradeLimit@ chosen when @TO lInfinityModule@ was called.
  Example
   S = QQ[x];
   A = koszulComplexDGA ideal(x^4);
-  LM = lInfinityModule(A,coker vars S,EndDegree=>1,GradeLimit=>2,OrderLimit=>4);
+  LM = lInfinityModule(A,coker vars S,EndDegree=>1,GradeLimit=>2);
   L = lieAlgebra LM
-  (L#"GradeLimit",L#"OrderLimit")
+  L#"GradeLimit"
   (a,t) = toSequence gens L;
   bracket(L,{a,a,a,a})
   e = gens LM;
   entries mu(LM,{a,a,a},e#1)
  Text
-  The bounds are @TT "(2,4)"@. The equation $dT=x^4$ gives
+  The stored grade bound is $2$. The equation $dT=x^4$ gives
   $\ell_4(a,a,a,a)=24t$ for $a=x^\vee$ and $t=T^\vee$.
   Acting on $e_1$ with three copies of $a$ gives
   $\mu_4(a,a,a,e_1)=6e_2$, printed as @TT "{0,0,6}"@.
@@ -7452,19 +7253,15 @@ assert(isLieSuperalgebra(G) and isLInfinity(lInfinity A,3));
 TEST ///
 S = QQ[x];
 A = koszulComplexDGA ideal(x^4);
-L = lInfinity(A, OrderLimit => 2);
-LM = lInfinityModule(A, coker vars S, OrderLimit => 2, EndDegree => 1);
+L = lInfinity A;
+LM = lInfinityModule(A, coker vars S, EndDegree => 1);
 (a,t) = toSequence gens L;
 e = gens LM;
-assert(L#"OrderLimit" == 2 and LM#"lInfinity"#"OrderLimit" == 2);
--- Direct evaluation still sees the quartic term when the stored order is two.
 assert(bracket(L,{a,a,a}) == 0);
 assert(bracket(L,{a,a,a,a}) == 24*t and bracketGamma(L,{a,a,a,a}) == t);
 assert(mu(LM,{a,a},e#1) == 0*e#2);
 assert(mu(LM,{a,a,a},e#1) == 6*e#2 and muGamma(LM,{a,a,a},e#1) == e#2);
 assert(isLInfinity(L,4) and isLInfinityModule(LM,4));
-assert(try (lInfinity(A,OrderLimit=>3/2); false) else true);
-assert(try (lInfinityModule(A,coker vars S,OrderLimit=>1); false) else true);
 ///
 
 -- Over k[x,y]/(x^3), the exterior product and the hypersurface operator
@@ -7545,18 +7342,16 @@ F = freeDGModule(A,{{0,0},{1,2},{1,2}});
 u = promote(x,A.natural);
 (f0,f1,f2) = toSequence apply(3,i -> F.natural_i);
 setDiff(F,{0,u^2*f0,-3*u^2*f0});
-LM = lInfinityModule(F,GradeLimit=>2,OrderLimit=>4);
+LM = lInfinityModule(F,GradeLimit=>2);
 L = lieAlgebra LM;
 assert(gens LM == {f0,f1,f2});
-assert(L === lieAlgebra LM and L#"GradeLimit" == 2 and L#"OrderLimit" == 4);
+assert(L === lieAlgebra LM and L#"GradeLimit" == 2);
 (a,t) = toSequence gens L;
 assert(bracket(L,{a,a,a,a}) == 24*t);
 assert(mu(LM,{a},f0) == 0 and mu(LM,{a,a},f0) == 2*f1-6*f2);
 assert(muGamma(LM,{a,a},0) == f1-3*f2);
 assert(isHolonomyRepresentation holonomyRepresentation LM);
-D = lInfinityModule(A,coker vars S,EndDegree=>1,OrderLimit=>2);
-assert((lieAlgebra D)#"OrderLimit" == 2);
-assert((lInfinity D)#"OrderLimit" == 3);
+assert((lInfinity LM)#"GradeLimit" == 3);
 -- Constant differential entries violate augmentation minimality.
 setDiff(F,{0,f0,0});
 assert(try (lInfinityModule F; false) else true);
