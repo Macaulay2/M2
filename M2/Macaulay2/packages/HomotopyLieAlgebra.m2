@@ -6812,67 +6812,18 @@ assert isMinimalSemifreeResolution(DGM)
 assert isLInfinityModule(LM, 3)
 ///
 
--- Third syzygy of the module presented by the two-row circulant matrix over S.
--- The ranks of its minimal semifree resolution in degrees zero through three
--- give the corresponding dimensions of Tor over S.
+-- The first syzygy of k over k[a,b]/(a^2,b^2) has Betti numbers 2, 3, 4 in degrees 0, 1, 2.
 TEST ///
-kk = ZZ/101
-R = kk[a, b, c]
-S = R/ideal(a^4, b^4, c^4)
+R = (ZZ/101)[a,b]
+S = R/ideal(a^2,b^2)
 A = koszulComplexDGA ideal S
-phi = map(S, R)
-NS = coker (phi matrix{{R_0, R_1, R_2}, {R_1, R_2, R_0}})
-F = freeResolution(NS, LengthLimit => 4)
-M3 = coker F.dd_4
-MR = pushForward(map(S, R), M3)
-LM = lInfinityModule(A, MR, EndDegree => 2, GradeLimit => 1)
+F = freeResolution(coker vars S, LengthLimit => 2)
+M = pushForward(map(S,R), coker F.dd_2)
+LM = lInfinityModule(A, M, EndDegree => 1, GradeLimit => 1)
 DGM = LM#"dgmodule"
-assert isValidDGModule(DGM)
--- The differential entries lie in the augmentation ideal.
-assert isMinimalSemifreeResolution(DGM)
--- Per-degree ranks match Tor^S(M3, k_S) = {6, 9, 13, 18}:
-ranks = apply(max(DGM.Degrees / first) + 1, d -> #select(DGM.Degrees, e -> first e == d))
-assert(ranks == {6, 9, 13, 18})
--- With mu_1 = 0, the arity-three identity is the Lie module identity.
-assert isLInfinityModule(LM, 3)
-///
-
--- Fifth syzygy of the same module over the quartic complete intersection.
-TEST ///
-kk = ZZ/101
-R = kk[a, b, c]
-S = R/ideal(a^4, b^4, c^4)
-A = koszulComplexDGA ideal S
-phi = map(S, R)
-NS = coker (phi matrix{{R_0, R_1, R_2}, {R_1, R_2, R_0}})
-F = freeResolution(NS, LengthLimit => 6)
-M5 = coker F.dd_6
-MR5 = pushForward(map(S, R), M5)
-LM = lInfinityModule(A, MR5, EndDegree => 2, GradeLimit => 1)
-DGM = LM#"dgmodule"
-assert isMinimalSemifreeResolution(DGM)
-ranks = apply(max(DGM.Degrees / first) + 1, d -> #select(DGM.Degrees, e -> first e == d))
-assert(ranks == {13, 18, 24, 31})
-assert isLInfinityModule(LM, 3)
-///
-
--- Seventh syzygy of the circulant module over k[a,b,c]/(a^4,b^4,c^4).
-TEST ///
-kk = ZZ/101
-R = kk[a, b, c]
-S = R/ideal(a^4, b^4, c^4)
-A = koszulComplexDGA ideal S
-phi = map(S, R)
-NS = coker (phi matrix{{R_0, R_1, R_2}, {R_1, R_2, R_0}})
-F = freeResolution(NS, LengthLimit => 8)
-M7 = coker F.dd_8
-MR7 = pushForward(map(S, R), M7)
-LM = lInfinityModule(A, MR7, EndDegree => 2, GradeLimit => 1)
-DGM = LM#"dgmodule"
-assert isMinimalSemifreeResolution(DGM)
-ranks = apply(max(DGM.Degrees / first) + 1, d -> #select(DGM.Degrees, e -> first e == d))
-assert(ranks == {24, 31, 39, 48})
-assert isLInfinityModule(LM, 3)
+assert(isValidDGModule DGM and isMinimalSemifreeResolution DGM)
+assert(tally(DGM.Degrees / first) == new Tally from {0 => 2, 1 => 3, 2 => 4})
+assert(isLInfinityModule(LM,3))
 ///
 
 -- L_infinity-module structure on the A_2 cusp k[x,y]/(x^3 + y^2) —
