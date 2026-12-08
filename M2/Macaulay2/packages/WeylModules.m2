@@ -125,7 +125,7 @@ export {
     -- Uniform module and quotient-coordinate protocol.
     "quotientProjection",
     "quotientSection",
-    "quotientBasis",
+    "quotientBasis" => "quotientSection",
     "projectToQuotient",
     "liftFromQuotient",
     "characteristic",
@@ -145,11 +145,11 @@ export {
     "subquotientWeylModule",
     "lowerSubmodule",
     "upperSubmodule",
-    "subquotientProjection",
-    "subquotientSection",
-    "subquotientBasis",
-    "projectToSubquotient",
-    "liftFromSubquotient",
+    "subquotientProjection" => "quotientProjection",
+    "subquotientSection" => "quotientSection",
+    "subquotientBasis" => "quotientSection",
+    "projectToSubquotient" => "projectToQuotient",
+    "liftFromSubquotient" => "liftFromQuotient",
     -- Formal characters and labelled decomposition tables.
     "WeylCharacter",
     "weylCharacter",
@@ -1323,7 +1323,8 @@ pbwTuples (List, List) := (positiveRoots, delta) -> (
 -- "lambdaDynkin" (the highest weight) so we can compute suffix
 -- weights from PBW tuples.
 
-applyChevalley = (W, action, simpleIdx, c, lambdaDynkin) -> (
+-- Public PBW operation; construction also uses the provisional HashTable.
+applyChevalleyPBW = (W, action, simpleIdx, c, lambdaDynkin) -> (
     -- Currently only action == "f" is implemented; action == "e" is deferred
     -- to a future version (it requires left-moving PBW commutation, or a
     -- weight-depth-induction approach using [e_i, f_j] = delta_{ij} h_i).
@@ -1455,6 +1456,16 @@ applyChevalley = (W, action, simpleIdx, c, lambdaDynkin) -> (
     result
 )
 
+-- The public call has five arguments; M2 method dispatch supports four.
+applyChevalley = (W, action, simpleIdx, c, lambdaDynkin) -> (
+    if not instance(W, WeylModuleZ) then
+        error "applyChevalley: expected a WeylModuleZ";
+    if not instance(action, String) or not instance(simpleIdx, ZZ)
+        or not instance(c, List) or not instance(lambdaDynkin, List) then
+        error "applyChevalley: expected String, ZZ, List and List arguments";
+    applyChevalleyPBW(W, action, simpleIdx, c, lambdaDynkin)
+)
+
 ----------------------------------------------------------------------
 -- Internal: build the f-action matrix on M(lambda)|_{V-weights}
 ----------------------------------------------------------------------
@@ -1496,7 +1507,7 @@ vermaFAction = (W) -> (
 
             for jCol from 0 to nSrc - 1 do (
                 cSrc := sourceTuples#jCol;
-                act := applyChevalley(W, "f", i, cSrc, lambdaDynkin);
+                act := applyChevalleyPBW(W, "f", i, cSrc, lambdaDynkin);
                 for newC in keys act do (
                     if targetIdx#?newC then (
                         iRow := targetIdx#newC;
@@ -1632,7 +1643,7 @@ vermaKernel = (W) -> (
                 targetIdx := pbwIndexAt#newMu;
                 action := mutableMatrix(QQ, #targetTuples, #srcTuples);
                 for srcIdx from 0 to #srcTuples - 1 do (
-                    Acol := applyChevalley(W, "f", jSimple, srcTuples#srcIdx, lambdaDynkin);
+                    Acol := applyChevalleyPBW(W, "f", jSimple, srcTuples#srcIdx, lambdaDynkin);
                     for c in keys Acol do if targetIdx#?c then action_(targetIdx#c, srcIdx) = Acol#c;
                 );
                 imageBlock := matrix action * K;
@@ -1894,7 +1905,7 @@ weylModuleZ (Matrix, List) := opts -> (A, lambdaUser) -> (
 
             for jCol from 0 to nSrc - 1 do (
                 cSrc := srcTuples#jCol;
-                act := applyChevalley(Wpre, "f", i, cSrc, lambdaDynkin);
+                act := applyChevalleyPBW(Wpre, "f", i, cSrc, lambdaDynkin);
                 v := mutableMatrix(QQ, #tgtAll, 1);
                 for newC in keys act do (
                     if tgtIdx#?newC then v_(tgtIdx#newC, 0) = v_(tgtIdx#newC, 0) + act#newC;
@@ -3634,37 +3645,33 @@ nextSocle SubWeylModuleFp := S -> (
     S
 )
 
+-- Compute the successive lifted layers and their generators together.
+-- The integral-module entry point keeps its existing initial socle calculation.
+qolSocleLayersFrom = (S, caller) -> (
+    W := S#"ambient";
+    while dim S < dim W list (
+        gens := gensNextSocle S;
+        if #gens == 0 then
+            error(caller | ": failed to find the next layer of a nonzero quotient");
+        oldDim := dim S;
+        for g in gens do S = subWeylModule(S, g#0, g#1);
+        if dim S <= oldDim then
+            error(caller | ": generators did not enlarge the filtration");
+        (S, gens)
+    )
+)
+
 socleSeries = method()
 socleSeries(WeylModuleZ, ZZ) := (W, p) -> (
     soc := socleWeyl(W, p);
-    cur := soc;
-    prepend(soc, while dim cur < dim W list (
-        nxt := nextSocle cur;
-        if nxt === null then
-            error "socleSeries: failed to find the next layer of a nonzero quotient";
-        if dim nxt <= dim cur then
-            error "socleSeries: the next layer did not enlarge the filtration";
-        cur = nxt;
-        cur
-    ))
+    prepend(soc, apply(qolSocleLayersFrom(soc, "socleSeries"), layer -> layer#0))
 )
 
 gensSocleLayers = method()
 gensSocleLayers(WeylModuleZ, ZZ) := (W, p) -> (
-    -- For each socle layer S_k / S_{k-1}, return the generators that
-    -- extend S_{k-1} to S_k (in V-basis at their weights).
-    series := socleSeries(W, p);
-    if #series == 0 then return {};
-    -- First layer: generators of socleWeyl(W, p).
-    -- We need to retrieve these.  They are stored in S_1#"generators".
-    -- For subsequent layers: generators come from gensNextSocle.
-    -- Layer 1: generators of socle as recorded.
-    firstLayer := for g in (series#0)#"generators" list
-        (g#0, coefficientList(g#1));
-    prepend(firstLayer, for k from 1 to #series - 1 list (
-        prevS := series#(k - 1);
-        gensNextSocle prevS
-    ))
+    soc := socleWeyl(W, p);
+    firstLayer := for g in soc#"generators" list (g#0, coefficientList(g#1));
+    prepend(firstLayer, apply(qolSocleLayersFrom(soc, "gensSocleLayers"), layer -> layer#1))
 )
 
 printSocleLayers = method()
@@ -3702,9 +3709,7 @@ printSocleLayers(WeylModuleZ, ZZ) := (W, p) -> (
 -- socleLengthTwoQuotient(S): an extension S' ⊇ S obtained by truncating
 -- the lower socle layers so that V/S' has socle length ≤ 2.  Returns the
 -- QuotientWeylModuleFp V/S'.  No minimality assertion is made.
--- Algorithm (Doty's lib/submodule.gi:517): repeatedly extend S by the
--- generators of the second-to-top element of socleSeries(S) until the
--- socle length drops to ≤ 2.
+-- The kernel is the cumulative term just below the top two layers.
 --
 -- twoFactorQuotientsContaining(S): selected QuotientWeylModuleFp's of V
 -- whose kernels contain S and which exhibit two-factor extensions.  As in
@@ -3716,38 +3721,15 @@ socleSeries QuotientWeylModuleFp := Q -> (
     socleSeries (Q#"kernel")
 )
 
-socleSeries SubWeylModuleFp := S -> (
-    curS := S;
-    W := S#"ambient";
-    while dim curS < dim W list (
-        nxt := nextSocle curS;
-        if nxt === null then
-            error "socleSeries: failed to find the next layer of a nonzero quotient";
-        if dim nxt <= dim curS then
-            error "socleSeries: the next layer did not enlarge the filtration";
-        curS = nxt;
-        curS
-    )
-)
+socleSeries SubWeylModuleFp := S ->
+    apply(qolSocleLayersFrom(S, "socleSeries"), layer -> layer#0)
 
 gensSocleLayers QuotientWeylModuleFp := Q -> (
     gensSocleLayers (Q#"kernel")
 )
 
-gensSocleLayers SubWeylModuleFp := S -> (
-    curS := S;
-    W := S#"ambient";
-    while dim curS < dim W list (
-        gens := gensNextSocle curS;
-        if #gens == 0 then
-            error "gensSocleLayers: failed to find generators for a nonzero quotient";
-        oldDim := dim curS;
-        for g in gens do curS = subWeylModule(curS, g#0, g#1);
-        if dim curS <= oldDim then
-            error "gensSocleLayers: generators did not enlarge the filtration";
-        gens
-    )
-)
+gensSocleLayers SubWeylModuleFp := S ->
+    apply(qolSocleLayersFrom(S, "gensSocleLayers"), layer -> layer#1)
 
 printSocleLayers QuotientWeylModuleFp := Q -> (
     layers := gensSocleLayers Q;
@@ -3764,7 +3746,10 @@ printSocleLayers QuotientWeylModuleFp := Q -> (
 -- pair Doty's @TT "SocleSeriesAndPrims"@ returns -- the socle filtration
 -- together with the generating "primitive" vectors at each layer.
 socleSeriesAndPrims = method()
-socleSeriesAndPrims SubWeylModuleFp := S -> (socleSeries S, gensSocleLayers S)
+socleSeriesAndPrims SubWeylModuleFp := S -> (
+    layers := qolSocleLayersFrom(S, "socleSeriesAndPrims");
+    (apply(layers, layer -> layer#0), apply(layers, layer -> layer#1))
+)
 socleSeriesAndPrims (WeylModuleZ, ZZ) := (W, p) -> (
     S0 := subWeylModule(W, p, {});
     socleSeriesAndPrims S0
@@ -3772,30 +3757,11 @@ socleSeriesAndPrims (WeylModuleZ, ZZ) := (W, p) -> (
 socleSeriesAndPrims QuotientWeylModuleFp := Q -> socleSeriesAndPrims (Q#"kernel")
 
 socleLengthTwoQuotient = method()
-socleLengthTwoQuotient SubWeylModuleFp := S -> (
-    -- Iterate: while length of socleSeries(V/S) > 2, extend S by
-    -- the generators recorded for the (length-2)-th element
-    -- (i.e., everything below the top two layers).
-    ss := socleSeries S;
-    while #ss > 2 do (
-        -- ss is 0-indexed; ss#(#ss - 1) is the top (= V).
-        -- We extend S by the generators recorded in ss#(#ss - 3),
-        -- the cumulative term two layers below the top.  In GAP's 1-indexed notation
-        -- this is ss[Length(ss) - 2].
-        sIdx := #ss - 3;
-        if sIdx < 0 then break;
-        gensList := (ss#sIdx)#"generators";
-        oldDim := dim S;
-        for g in gensList do (
-            (mu, v) := g;
-            S = subWeylModule(S, mu, coefficientList v);
-        );
-        if dim S <= oldDim then
-            error "socleLengthTwoQuotient: selected generators did not enlarge the kernel";
-        ss = socleSeries S;
-    );
-    quotientWeylModule S
-)
+qolSocleLengthTwoFromSeries = (S, ss) ->
+    quotientWeylModule(if #ss > 2 then ss#(#ss - 3) else S)
+
+socleLengthTwoQuotient SubWeylModuleFp := S ->
+    qolSocleLengthTwoFromSeries(S, socleSeries S)
 
 socleLengthTwoQuotient WeylModuleZ := W -> (
     error "socleLengthTwoQuotient: missing characteristic; use socleLengthTwoQuotient(SubWeylModuleFp) with a SubWeylModuleFp from subWeylModule(W, p, ...)"
@@ -4340,10 +4306,6 @@ quotientSection(QuotientWeylModuleFp, List) := opts -> (Q, muUser) -> (
 -- Thus quotientBasis and quotientSection intentionally return the same
 -- matrix; weightSpace(Q,mu) gives the identity basis in abstract quotient
 -- coordinates.
-quotientBasis = method(Options => {WeightFormat => "Dynkin"})
-quotientBasis(QuotientWeylModuleFp, List) := opts -> (Q, muUser) ->
-    quotientSection(Q, muUser, WeightFormat => opts.WeightFormat)
-
 projectToQuotient = method(Options => {WeightFormat => "Dynkin"})
 projectToQuotient(QuotientWeylModuleFp, List, List) := opts ->
     (Q, muUser, value) -> (
@@ -4635,7 +4597,7 @@ qolProtocolSubmoduleFromBases = (W, p, basisAt) -> (
 )
 
 isSubmoduleOf = method()
-isSubmoduleOf(SubWeylModuleFp, SubWeylModuleFp) := (S, T) -> (
+isSubset(SubWeylModuleFp, SubWeylModuleFp) := (S, T) -> (
     if not qolProtocolCompatibleSubmodules(S, T) then return false;
     contained := true;
     for mu in keys(S#"basisAt") do (
@@ -4653,9 +4615,12 @@ isSubmoduleOf(SubWeylModuleFp, SubWeylModuleFp) := (S, T) -> (
     contained
 )
 
+isSubmoduleOf(SubWeylModuleFp, SubWeylModuleFp) := (S, T) ->
+    isSubset(S, T)
+
 containsSubmodule = method()
 containsSubmodule(SubWeylModuleFp, SubWeylModuleFp) := (S, T) ->
-    isSubmoduleOf(T, S)
+    isSubset(T, S)
 
 equalSubmodules = method()
 equalSubmodules(SubWeylModuleFp, SubWeylModuleFp) := (S, T) ->
@@ -5107,10 +5072,6 @@ quotientSection(SubquotientWeylModuleFp, List) := opts ->
         else (M#"sectionAt")#mu
     )
 
-quotientBasis(SubquotientWeylModuleFp, List) := opts ->
-    (M, muUser) -> quotientSection(M, muUser,
-                                   WeightFormat => opts.WeightFormat)
-
 projectToQuotient(SubquotientWeylModuleFp, List, List) := opts ->
     (M, muUser, value) -> (
         projection := quotientProjection(M, muUser,
@@ -5146,38 +5107,6 @@ liftFromQuotient(SubquotientWeylModuleFp, List, Matrix) := opts ->
         section * qolProtocolMatrix(ZZ/(M#"prime"), numcols section,
                                     value, "liftFromQuotient")
     )
-
--- Explicit aliases make code involving both V/S and T/S self-documenting.
-subquotientProjection = method(Options => {WeightFormat => "Dynkin"})
-subquotientProjection(SubquotientWeylModuleFp, List) := opts ->
-    (M, muUser) -> quotientProjection(M, muUser,
-                                      WeightFormat => opts.WeightFormat)
-
-subquotientSection = method(Options => {WeightFormat => "Dynkin"})
-subquotientSection(SubquotientWeylModuleFp, List) := opts ->
-    (M, muUser) -> quotientSection(M, muUser,
-                                   WeightFormat => opts.WeightFormat)
-
-subquotientBasis = method(Options => {WeightFormat => "Dynkin"})
-subquotientBasis(SubquotientWeylModuleFp, List) := opts ->
-    (M, muUser) -> quotientBasis(M, muUser,
-                                 WeightFormat => opts.WeightFormat)
-
-projectToSubquotient = method(Options => {WeightFormat => "Dynkin"})
-projectToSubquotient(SubquotientWeylModuleFp, List, List) := opts ->
-    (M, muUser, value) -> projectToQuotient(
-        M, muUser, value, WeightFormat => opts.WeightFormat)
-projectToSubquotient(SubquotientWeylModuleFp, List, Matrix) := opts ->
-    (M, muUser, value) -> projectToQuotient(
-        M, muUser, value, WeightFormat => opts.WeightFormat)
-
-liftFromSubquotient = method(Options => {WeightFormat => "Dynkin"})
-liftFromSubquotient(SubquotientWeylModuleFp, List, List) := opts ->
-    (M, muUser, value) -> liftFromQuotient(
-        M, muUser, value, WeightFormat => opts.WeightFormat)
-liftFromSubquotient(SubquotientWeylModuleFp, List, Matrix) := opts ->
-    (M, muUser, value) -> liftFromQuotient(
-        M, muUser, value, WeightFormat => opts.WeightFormat)
 
 moduleMetadata SubquotientWeylModuleFp := opts -> M -> (
     W := M#"ambient";
@@ -5711,23 +5640,9 @@ socleSeries(QuotientWeylModuleFp, Option) := (Q, optionValue) -> (
     (socleAnalysis(Q, RequireComplete => true))#"cumulativeLayers"
 )
 
--- This helper mirrors the historical implementation, but every socle
--- filtration consulted along the way must be fully determined before use.
-qolCertifiedSocleLengthTwoQuotient = S -> (
-    ss := socleSeries(S, RequireComplete => true);
-    while #ss > 2 do (
-        sIdx := #ss - 3;
-        if sIdx < 0 then break;
-        gensList := (ss#sIdx)#"generators";
-        oldDim := dim S;
-        for g in gensList do
-            S = subWeylModule(S, g#0, coefficientList(g#1));
-        if dim S <= oldDim then
-            error "socleLengthTwoQuotient: selected generators did not enlarge the kernel";
-        ss = socleSeries(S, RequireComplete => true);
-    );
-    quotientWeylModule S
-)
+-- Require a certified filtration before taking its truncation.
+qolCertifiedSocleLengthTwoQuotient = S ->
+    qolSocleLengthTwoFromSeries(S, socleSeries(S, RequireComplete => true))
 
 socleLengthTwoQuotient(SubWeylModuleFp, Option) := (S, optionValue) -> (
     required := qolReadRequireCompleteOption(

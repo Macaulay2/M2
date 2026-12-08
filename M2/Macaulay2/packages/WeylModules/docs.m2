@@ -5866,7 +5866,6 @@ Subnodes
   :Quotient maps, subquotients, and submodule operations
     quotientProjection
     quotientSection
-    quotientBasis
     projectToQuotient
     liftFromQuotient
     characteristic
@@ -5885,11 +5884,6 @@ Subnodes
     subquotientWeylModule
     lowerSubmodule
     upperSubmodule
-    subquotientProjection
-    subquotientSection
-    subquotientBasis
-    projectToSubquotient
-    liftFromSubquotient
   :Formal characters and labeled decomposition tables
     weylCharacter
     coordinateConvention
@@ -6359,6 +6353,8 @@ Outputs
     the projection in ambient and quotient weight-space coordinates, or null at an absent ambient weight
 Description
   Text
+    Also exported as @TT "subquotientProjection"@.
+  Text
     For @TEX "$Q=V/S$"@, fix a weight @TEX "$\\mu$"@.
     All matrices are over the defining prime field. For a subquotient
     @TEX "$T/S$"@, the same functions use ambient coordinates: the projection
@@ -6386,7 +6382,6 @@ Description
 SeeAlso
   quotientSection
   projectToQuotient
-  subquotientProjection
 ///
 
 doc ///
@@ -6411,6 +6406,10 @@ Outputs
     the chosen ambient representatives of the quotient weight-space basis, or null at an absent ambient weight
 Description
   Text
+    Also exported as @TT "quotientBasis"@, @TT "subquotientSection"@,
+    and @TT "subquotientBasis"@. For basis coordinates inside the quotient
+    itself rather than representatives in the ambient module, see @TO weightSpace@.
+  Text
     This gives a matrix @TEX "$J_\\mu:Q_\\mu\\longrightarrow V_\\mu$"@ whose
     columns are the ambient representatives chosen for the quotient basis.
     If @TEX "$P_\\mu$"@ is @TO quotientProjection@, then
@@ -6430,54 +6429,9 @@ Description
     root operators between different weights.
 SeeAlso
   quotientProjection
-  quotientBasis
   liftFromQuotient
 ///
 
-doc ///
-Key
-  quotientBasis
-  (quotientBasis, QuotientWeylModuleFp, List)
-  (quotientBasis, SubquotientWeylModuleFp, List)
-  [quotientBasis, WeightFormat]
-Headline
-  Representatives of a quotient weight-space basis
-Usage
-  B = quotientBasis(Q, mu)
-Inputs
-  Q:
-    a modular quotient or subquotient
-  mu:List
-    a weight in the selected coordinate convention
-  WeightFormat => String
-    the weight-coordinate convention
-Outputs
-  B:Matrix
-    the chosen ambient representatives of the quotient weight-space basis, or null at an absent ambient weight
-Description
-  Text
-    The columns are chosen ambient representatives of a basis of the
-    quotient weight space. Consequently this matrix equals @TO quotientSection@.
-    These representatives depend on the chosen complement to the kernel.
-    For a subquotient @TEX "$T/S$"@ they lie in @TEX "$T_\\mu$"@.
-    By contrast, @TT "weightSpace(Q,mu)"@ expresses its basis in quotient
-    coordinates.
-  Example
-    W = weylModuleZ(cartanA 2, {2})
-    S = socleWeyl(W, 2)
-    Q = quotientWeylModule S
-    B = quotientBasis(Q, {2})
-    quotientProjection(Q, {2}) * B
-  Text
-    The ambient highest-weight vector maps to the quotient basis vector.
-    The resulting identity matrix proves that its coset is a basis of
-    @TEX "$Q_2$"@; it does not choose a canonical complement as a
-    representation.
-SeeAlso
-  quotientSection
-  weightSpace
-  basisVecs
-///
 
 doc ///
 Key
@@ -6505,6 +6459,8 @@ Outputs
     the corresponding columns in quotient coordinates
 Description
   Text
+    Also exported as @TT "projectToSubquotient"@.
+  Text
     This applies @TO quotientProjection@ to a vector in one weight space.
     A coefficient list is treated as a column; a matrix supplies one vector
     per column. The result is always a matrix over the defining prime field.
@@ -6523,7 +6479,6 @@ Description
 SeeAlso
   quotientProjection
   liftFromQuotient
-  projectToSubquotient
 ///
 
 doc ///
@@ -6552,6 +6507,8 @@ Outputs
     the corresponding columns in ambient coordinates
 Description
   Text
+    Also exported as @TT "liftFromSubquotient"@.
+  Text
     This applies the linear section @TO quotientSection@ to a list of
     quotient coefficients or a matrix of quotient columns. It returns ambient
     coordinate columns over the prime field. The lift depends on the
@@ -6570,7 +6527,6 @@ Description
 SeeAlso
   quotientSection
   projectToQuotient
-  liftFromSubquotient
 ///
 
 doc ///
@@ -7248,7 +7204,6 @@ Description
 SeeAlso
   SubquotientWeylModuleFp
   quotientWeylModule
-  subquotientProjection
 ///
 
 doc ///
@@ -7324,220 +7279,10 @@ SeeAlso
   subquotientWeylModule
 ///
 
-doc ///
-Key
-  subquotientProjection
-  (subquotientProjection, SubquotientWeylModuleFp, List)
-  [subquotientProjection, WeightFormat]
-Headline
-  Projection onto a subquotient weight space
-Usage
-  B = subquotientProjection(M, mu)
-Inputs
-  M:SubquotientWeylModuleFp
-    a subquotient T/S
-  mu:List
-    a weight in the selected coordinate convention
-  WeightFormat => String
-    the weight-coordinate convention
-Outputs
-  B:Matrix
-    the projection from ambient to subquotient weight-space coordinates, or null at an absent ambient weight
-Description
-  Text
-    For @TEX "$M=T/S$"@ the returned matrix uses ambient coordinates and
-    restricts on @TEX "$T_\\mu$"@ to
-    @TEX "$T_\\mu\\longrightarrow T_\\mu/S_\\mu$"@. Its kernel on
-    @TEX "$T_\\mu$"@ is @TEX "$S_\\mu$"@.
-    Its extension outside @TEX "$T_\\mu$"@ depends on the row reduction and
-    has no intrinsic meaning as a quotient map. This is the subquotient form
-    of @TO quotientProjection@.
-  Example
-    W = weylModuleZ(cartanA 2, {2})
-    S = socleWeyl(W, 2)
-    T = subWeylModule(W, 2, {2}, {1})
-    M = subquotientWeylModule(S, T)
-    subquotientProjection(M, {2})
-    subquotientProjection(M, {0})
-  Text
-    At weight 2 the line survives, so the projection is the identity.
-    At weight 0 the numerator equals the denominator, so the quotient
-    weight space has dimension zero and the projection has no rows.
-SeeAlso
-  subquotientSection
-  projectToSubquotient
-///
 
-doc ///
-Key
-  subquotientSection
-  (subquotientSection, SubquotientWeylModuleFp, List)
-  [subquotientSection, WeightFormat]
-Headline
-  Choose representatives of subquotient weight-space vectors
-Usage
-  B = subquotientSection(M, mu)
-Inputs
-  M:SubquotientWeylModuleFp
-    a subquotient T/S
-  mu:List
-    a weight in the selected coordinate convention
-  WeightFormat => String
-    the weight-coordinate convention
-Outputs
-  B:Matrix
-    the chosen numerator representatives of the subquotient weight-space basis, or null at an absent ambient weight
-Description
-  Text
-    For @TEX "$M=T/S$"@ this returns the matrix of a chosen linear section
-    @TEX "$M_\\mu\\longrightarrow T_\\mu$"@, expressed in ambient coordinates.
-    Its columns are complementary columns from the stored numerator basis.
-    The section is noncanonical and need not commute with the root operators.
-  Example
-    W = weylModuleZ(cartanA 2, {2})
-    S = socleWeyl(W, 2)
-    T = subWeylModule(W, 2, {2}, {1})
-    M = subquotientWeylModule(S, T)
-    J = subquotientSection(M, {2})
-    subquotientProjection(M, {2}) * J
-  Text
-    The product is the identity on the highest-weight line of @TT "M"@.
-    Thus the chosen column represents a basis of that quotient weight space,
-    although this is only a linear section.
-SeeAlso
-  subquotientProjection
-  subquotientBasis
-  liftFromSubquotient
-///
 
-doc ///
-Key
-  subquotientBasis
-  (subquotientBasis, SubquotientWeylModuleFp, List)
-  [subquotientBasis, WeightFormat]
-Headline
-  Ambient representatives of a subquotient weight-space basis
-Usage
-  B = subquotientBasis(M, mu)
-Inputs
-  M:SubquotientWeylModuleFp
-    a subquotient T/S
-  mu:List
-    a weight in the selected coordinate convention
-  WeightFormat => String
-    the weight-coordinate convention
-Outputs
-  B:Matrix
-    the chosen numerator representatives of the subquotient weight-space basis, or null at an absent ambient weight
-Description
-  Text
-    The columns are chosen vectors of @TEX "$T_\\mu$"@ whose classes form
-    a basis of @TEX "$T_\\mu/S_\\mu$"@. The matrix equals
-    @TO subquotientSection@. The representatives depend on the complement to
-    @TEX "$S_\\mu$"@ inside @TEX "$T_\\mu$"@.
-  Example
-    W = weylModuleZ(cartanA 2, {2})
-    S = socleWeyl(W, 2)
-    T = subWeylModule(W, 2, {2}, {1})
-    M = subquotientWeylModule(S, T)
-    B = subquotientBasis(M, {2})
-    subquotientProjection(M, {2}) * B
-  Text
-    The highest-weight representative maps to quotient coordinate 1.
-    Its coset therefore spans the weight-2 space of the subquotient.
-SeeAlso
-  subquotientSection
-  basisVecs
-  weightSpace
-///
 
-doc ///
-Key
-  projectToSubquotient
-  (projectToSubquotient, SubquotientWeylModuleFp, List, List)
-  (projectToSubquotient, SubquotientWeylModuleFp, List, Matrix)
-  [projectToSubquotient, WeightFormat]
-Headline
-  Take classes of numerator vectors in subquotient coordinates
-Usage
-  v = projectToSubquotient(M, mu, u)
-Inputs
-  M:SubquotientWeylModuleFp
-    a subquotient T/S
-  mu:List
-    a weight in the selected coordinate convention
-  u:
-    a coefficient list or a matrix of columns in ambient coordinates, lying in the numerator weight space
-  WeightFormat => String
-    the weight-coordinate convention
-Outputs
-  v:Matrix
-    the corresponding columns in subquotient coordinates
-Description
-  Text
-    This applies @TO subquotientProjection@ to a coefficient list or to
-    a matrix of ambient-coordinate columns at one weight. For the result
-    to represent quotient classes, the supplied columns must belong to
-    @TEX "$T_\\mu$"@. Vectors of @TEX "$S_\\mu$"@ map to zero.
-    The result is a matrix over the defining prime field.
-  Example
-    W = weylModuleZ(cartanA 2, {2})
-    S = socleWeyl(W, 2)
-    T = subWeylModule(W, 2, {2}, {1})
-    M = subquotientWeylModule(S, T)
-    projectToSubquotient(M, {2}, {1})
-    projectToSubquotient(M, {0}, {1})
-  Text
-    The highest-weight vector survives with coordinate 1. The weight-zero
-    vector belongs to the denominator and hence has zero class.
-SeeAlso
-  subquotientProjection
-  liftFromSubquotient
-///
 
-doc ///
-Key
-  liftFromSubquotient
-  (liftFromSubquotient, SubquotientWeylModuleFp, List, List)
-  (liftFromSubquotient, SubquotientWeylModuleFp, List, Matrix)
-  [liftFromSubquotient, WeightFormat]
-Headline
-  Lift subquotient coordinates to chosen numerator representatives
-Usage
-  v = liftFromSubquotient(M, mu, u)
-Inputs
-  M:SubquotientWeylModuleFp
-    a subquotient T/S
-  mu:List
-    a weight in the selected coordinate convention
-  u:
-    a coefficient list or a matrix of columns in subquotient weight-space coordinates
-  WeightFormat => String
-    the weight-coordinate convention
-Outputs
-  v:Matrix
-    the corresponding columns in ambient numerator coordinates
-Description
-  Text
-    This applies the chosen linear section to a coefficient list or a
-    matrix of columns in a subquotient weight space. The output is in the
-    original ambient coordinates and belongs to @TEX "$T_\\mu$"@.
-    Changing the section changes each lift by an element of
-    @TEX "$S_\\mu$"@; the section need not be a homomorphism of representations.
-  Example
-    W = weylModuleZ(cartanA 2, {2})
-    S = socleWeyl(W, 2)
-    T = subWeylModule(W, 2, {2}, {1})
-    M = subquotientWeylModule(S, T)
-    v = liftFromSubquotient(M, {2}, {1})
-    projectToSubquotient(M, {2}, v)
-  Text
-    The representative is the highest-weight vector, and taking its class
-    recovers coordinate 1. This checks the section identity at weight 2.
-SeeAlso
-  subquotientSection
-  projectToSubquotient
-///
 
 doc ///
 Key
