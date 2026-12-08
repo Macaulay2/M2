@@ -54,8 +54,13 @@ Hom(Module, Module) := Module => opts -> (M, N) -> (
         H := runHooks((Hom, Module, Module), (opts, M, N), Strategy => opts.Strategy);
         if H === null then error "Hom: no strategy found for the given input";
         -- a hack: we really want to type "Hom(M, N) = ..."
-        H = if opts.MinimalGenerators then trim H else H;
-        H.cache.homomorphism = f -> map(N, M, adjoint'(f, M, N), Degree => first degrees source f + degree f);
+        if opts.MinimalGenerators then (
+            H' := trim H;
+            H'.cache.homomorphism = H.cache.homomorphism;
+            H = H';
+        );
+        -- H = if opts.MinimalGenerators then trim H else H;
+        -- H.cache.homomorphism = f -> map(N, M, adjoint'(f, M, N), Degree => first degrees source f + degree f);
         H.cache.formation = FunctionApplication { Hom, (M, N, opts) };
         H
     )
@@ -67,7 +72,13 @@ basicHom = (M, N) -> (
     if isFreeModule M and M.cache.?presentation then remove(M.cache, symbol presentation);
     kernel(transpose presentation M ** N)
 )
-addHook((Hom, Module, Module), Strategy => Default,  (opts, M, N) -> basicHom(M, N))
+
+addHook((Hom, Module, Module), Strategy => Default,  (opts, M, N) -> (
+    H := basicHom(M, N);
+    H.cache.homomorphism = f -> map(N, M, adjoint'(f, M, N), Degree => first degrees source f + degree f);
+    H
+))
+
 addHook((Hom, Module, Module), Strategy => Syzygies, (opts, M, N) -> (
     -- This algorithm accepts DegreeLimit, but is slower in some cases
     e := opts.DegreeLimit;
@@ -79,7 +90,11 @@ addHook((Hom, Module, Module), Strategy => Syzygies, (opts, M, N) -> (
     psi := (Hom(A, N) * Hom(G, piN)) // Hom(F, piN);
     p := id_(basicHom(G, L)) | map(basicHom(G, L), basicHom(F, K), 0);
     r := syz(psi | -Hom(F, B), DegreeLimit => e);
-    image(Hom(G, piN) * p * r)))
+    H := image(Hom(G, piN) * p * r);
+
+    H.cache.homomorphism = f -> map(N, M, adjoint'(f, M, N), Degree => first degrees source f + degree f);
+    H
+))
 
 addHook((Hom, Module, Module), Strategy => SkewCommutative, (opts, M, N) -> (
     R := ring M;
@@ -99,7 +114,7 @@ addHook((Hom, Module, Module), Strategy => SkewCommutative, (opts, M, N) -> (
     rho := homdescentdata auxH;
     H := pushFwd'(auxH, rho);
     H.cache.homomorphism = (h) -> auxH.cache.homomorphism H.cache#frommap h;
-    H.cache.homomorphism' = (X) -> H.cache#tomap homomorphism'(f, X);
+    -- H.cache.homomorphism' = (X) -> H.cache#tomap homomorphism'(f, X);
     H
 ))
 
