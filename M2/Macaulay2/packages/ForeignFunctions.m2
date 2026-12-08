@@ -16,8 +16,8 @@
 
 newPackage("ForeignFunctions",
     Headline => "foreign function interface",
-    Version => "0.9",
-    Date => "July 21, 2026",
+    Version => "0.10",
+    Date => "December 1, 2026",
     Authors => {{
 	    Name => "Doug Torrance",
 	    Email => "dtorrance9@gatech.edu",
@@ -43,6 +43,10 @@ newPackage("ForeignFunctions",
 ---------------
 
 -*
+
+0.10 (2026-12-01, M2 1.27.05)
+* replace macOS dlopen hack with sharedLibraryPaths, a mutable list of
+  directories (e.g., from Homebrew or MacPorts) to search for libraries
 
 0.9 (2026-07-21, M2 1.26.11)
 * allow null as first argument to foreignFunction/foreignSymbol
@@ -153,6 +157,9 @@ export {
 --    "foreignFunctionPointerType",
     "foreignSymbol",
     "getMemory",
+
+-- variables
+    "sharedLibraryPaths",
 
 -- symbols
     "Atomic",
@@ -612,20 +619,22 @@ describe SharedLibrary := lib -> Describe FunctionApplication(
     openSharedLibrary, lib#1)
 toExternalString SharedLibrary := toExternalFormat @@ describe
 
--- on some apple systems, dlopen doesn't check for libraries installed by
--- homebrew, so we try there if the first call to dlopen fails
+-- dlopen doesn't always check for libraries installed by package managers
+-- like homebrew or macports, so we try there if the first call fails
 importFrom_Core {"isAbsolutePath"}
-if version#"operating system" == "Darwin" then (
-    brewPrefix := replace("\\s+$", "", try get "!brew --prefix" else "");
-    dlopen' = filename -> (
-	if isAbsolutePath filename or brewPrefix == "" then dlopen filename
-	else (
-	    try dlopen filename
-	    else (
-		brewLibrary := brewPrefix | "/lib/" | filename;
-		if fileExists brewLibrary then dlopen brewLibrary
-		else error("could not find " | filename))))
-    ) else dlopen' = dlopen
+sharedLibraryPaths = new MutableList from select({
+        "/opt/homebrew/lib",
+        "/opt/local/lib",
+        "/home/linuxbrew/.linuxbrew/lib"},
+    isDirectory)
+
+dlopen' = filename -> (
+    if isAbsolutePath filename then dlopen filename
+    else try dlopen filename except err do (
+        dir := scan(sharedLibraryPaths,
+            dir -> if fileExists(dir | "/" | filename) then break dir);
+        if dir === null then error err
+        else dlopen(dir | "/" | filename)))
 
 openSharedLibrary = method(TypicalValue => SharedLibrary,
     Options => {FileName => null})
@@ -1874,6 +1883,36 @@ doc ///
       @TO "foreignFunction"@, is returned.
     Example
       openSharedLibrary "mpfr"
+    Text
+      If @CODE "dlopen"@ cannot find the library in its default search
+      locations, then the directories in @TO "sharedLibraryPaths"@ are tried.
+  SeeAlso
+    "sharedLibraryPaths"
+///
+
+doc ///
+  Key
+    "sharedLibraryPaths"
+  Headline
+    additional directories to search for shared libraries
+  Usage
+    sharedLibraryPaths
+  Description
+    Text
+      A @TO MutableList@ of directories that @TO openSharedLibrary@ searches,
+      in order, when @CODE "dlopen"@ cannot find a library in its default
+      search locations.  When the package is loaded, it contains whichever
+      of the following exist: @CODE "/opt/homebrew/lib"@ (Homebrew on Apple
+      silicon), @CODE "/opt/local/lib"@ (MacPorts), and
+      @CODE "/home/linuxbrew/.linuxbrew/lib"@ (Homebrew on Linux).
+    Example
+      peek sharedLibraryPaths
+    Text
+      Another directory may be added to the end of the list as follows.
+    CannedExample
+      i2 : sharedLibraryPaths#(#sharedLibraryPaths) = "/path/to/libs";
+  SeeAlso
+    openSharedLibrary
 ///
 
 doc ///
