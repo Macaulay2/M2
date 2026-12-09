@@ -15,8 +15,8 @@ m4_include(m4/openmp.m4)
 m4_include(m4/search-libraries.m4)
 m4_include(m4/ax_boost_base.m4)
 m4_include(m4/ax_boost_regex.m4)
-m4_include(m4/ax_blas.m4)
-m4_include(m4/ax_lapack.m4)
+m4_include(m4/m2_blas.m4)
+m4_include(m4/m2_lapack.m4)
 m4_include(m4/ax_check_compile_flag.m4)
 
 dnl define(TO_UPPER,[translit($1, [a-z], [A-Z])])
@@ -823,9 +823,9 @@ else if test $SHARED = no -a $TRY_STATIC = yes
 fi
 
 AS_IF([test $BUILD_lapack = no],
-    [AX_BLAS
-     AX_LAPACK
-     AS_IF([test $ax_blas_ok = no -o $ax_lapack_ok = no],
+    [M2_BLAS
+     M2_LAPACK
+     AS_IF([test $m2_blas_ok = no -o $m2_lapack_ok = no],
          [AC_MSG_NOTICE([blas/lapack not found; will build])
           BUILD_lapack=yes])])
 AS_IF([test $BUILD_lapack = yes],
