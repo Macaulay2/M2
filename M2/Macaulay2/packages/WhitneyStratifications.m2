@@ -1,7 +1,7 @@
 newPackage(
 	"WhitneyStratifications",
-	Version => "2.23", 
-    	Date => "June 21, 2025",
+	Version => "2.24",
+    	Date => "December 8, 2026",
     	Authors => {{Name => "Martin Helmer", 
 		  Email => "martin.helmer@swansea.ac.uk", 
 		  HomePage => "http://martin-helmer.com/"}},
@@ -17,7 +17,7 @@ export{
     "polarVars", 
     "eulerObsMatrix",
     "mapStratify", 
-    "isProper",
+    "IsProper",
     "nonProperSet",
     "StratsToFind",
     "AssocPrimes",
@@ -157,7 +157,7 @@ whitneyStratifyPol (Ideal):=opts->(I)->(
     return V;
     );
 
-mapStratifyPol=method(TypicalValue=>MutableHashTable,Options=>{isProper=>true,StratsToFind=>"all",Print=>false,AssocPrimes=>true, Algorithm=>"saturate"});
+mapStratifyPol=method(TypicalValue=>MutableHashTable,Options=>{IsProper=>true,StratsToFind=>"all",Print=>false,AssocPrimes=>true, Algorithm=>"saturate"});
 mapStratifyPol (List,Ideal,Ideal):=opts->(F,X,Y)->(
     R:=ring X;
     S:=ring Y;
@@ -168,7 +168,7 @@ mapStratifyPol (List,Ideal,Ideal):=opts->(F,X,Y)->(
     if opts.Print then<<"conRingX= "<<gens(conRingX)<<endl;
     n:=numgens(R);
     m:=numgens(S);
-    if opts.Print then<<"isProper= "<<opts.isProper<<endl;
+    if opts.Print then<<"IsProper= "<<opts.IsProper<<endl;
     V:=new MutableHashTable;
     VcheckedBeforeInd:=new MutableHashTable;
     W:=new MutableHashTable;
@@ -221,7 +221,7 @@ mapStratifyPol (List,Ideal,Ideal):=opts->(F,X,Y)->(
 	dimY=dimfX;
 	W#(dimY)=decompose Y;
 	);
-    if opts.isProper==false then(
+    if opts.IsProper==false then(
 	if opts.Print then<<"Computing Jolenck flag"<<endl;
 	JelY:=new MutableList from {};
 	JelX:=new MutableList from {};
@@ -857,7 +857,7 @@ whitneyStratify (Ideal,ZZ,ZZ):=opts->(I,level,Icodim)->(
     return V;
     );
 
-mapStratify=method(TypicalValue=>MutableHashTable,Options=>{isProper=>true,StratsToFind=>"all",Print=>false,AssocPrimes=>true});
+mapStratify=method(TypicalValue=>MutableHashTable,Options=>{IsProper=>true,StratsToFind=>"all",Print=>false,AssocPrimes=>true});
 mapStratify (List,Ideal,Ideal):=opts->(F,X,Y)->(
     R:=ring X;
     S:=ring Y;
@@ -868,7 +868,7 @@ mapStratify (List,Ideal,Ideal):=opts->(F,X,Y)->(
     if opts.Print then<<"conRingX= "<<gens(conRingX)<<endl;
     n:=numgens(R);
     m:=numgens(S);
-    if opts.Print then<<"isProper= "<<opts.isProper<<endl;
+    if opts.Print then<<"IsProper= "<<opts.IsProper<<endl;
     V:=new MutableHashTable;
     VcheckedBeforeInd:=new MutableHashTable;
     W:=new MutableHashTable;
@@ -921,7 +921,7 @@ mapStratify (List,Ideal,Ideal):=opts->(F,X,Y)->(
 	dimY=dimfX;
 	W#(dimY)=decompose Y;
 	);
-    if opts.isProper==false then(
+    if opts.IsProper==false then(
 	if opts.Print then<<"Computing Jolenck flag"<<endl;
 	JelY:=new MutableList from {};
 	JelX:=new MutableList from {};
@@ -1374,10 +1374,10 @@ Node
 	    S=QQ[(gens(R))_(toList(0..2))]
 	    gens S
 	    F={R_0,R_1,R_2}
-	    ms=mapStratify(F,I,ideal(0_S),isProper=>false)
+	    ms=mapStratify(F,I,ideal(0_S),IsProper=>false)
 	    peek last ms
 	Text
-	    For this and other root classification examples the option isProper=>false should be used, as the corresponding projection maps are in general not proper. Note that the top dimensional strata in this case are the four connected components of $\RR^3-V(a(b^2-4ac))$, and so on for the lower dimensional strata. 
+	    For this and other root classification examples the option IsProper=>false should be used, as the corresponding projection maps are in general not proper. Note that the top dimensional strata in this case are the four connected components of $\RR^3-V(a(b^2-4ac))$, and so on for the lower dimensional strata. 
 	
 	    Another root classification example, this time we find the regions of the parameter space $\{(a,b)\in \RR^2\}$ where the number of real roots to the system $x^2-y^2+b = -ax+x^2+by=0$ is constant; this is Example 1.2 in Reference [2]. 
 	Example
@@ -1385,7 +1385,7 @@ Node
 	    I=ideal(x^2-y^2+b, -a*x+x^2+b*y);
 	    S=QQ[(gens(R))_(toList(0..1))];
 	    F={R_0,R_1};
-	    ms=mapStratify(F,I,ideal(0_S),isProper=>false)
+	    ms=mapStratify(F,I,ideal(0_S),IsProper=>false)
 	    peek last ms
         Text
 	    Another broad class of interesting examples is parameterized projective varieties, as the projection map to the parameter space is induced by the projection $\PP^n\times \CC^m\to \CC^m$ and is hence always proper. Again we seek to understand how the topology of the variety changes with parameters. The following example is a special case of an example from the study of Feynman integrals in mathematical physics (in particular is arises from the "one loop bubble" for the case of equal masses). Note that for any fixed value of parameters M1, P, the resulting polynomial Gh is homogeneous.  
@@ -1445,8 +1445,8 @@ Node
 	    S=QQ[(gens(R))_(toList(0..2))]
 	    gens S
 	    F={R_0,R_1,R_2}
-	    ms1=mapStratifyPol(F,I,ideal(0_S),isProper=>false)
-	    ms2=mapStratifyPol(F,I,ideal(0_S),isProper=>false)
+	    ms1=mapStratifyPol(F,I,ideal(0_S),IsProper=>false)
+	    ms2=mapStratifyPol(F,I,ideal(0_S),IsProper=>false)
 	    ms={new MutableHashTable from for k in keys first ms1 list k=>toList((set(first ms1)#k)*(set(first ms2)#k)),new MutableHashTable from for k in keys last ms1 list k=>toList((set(last ms1)#k)*(set(last ms2)#k))}
 	    peek last ms
 
@@ -1686,7 +1686,7 @@ S=QQ[(gens(R))_(toList(0..1))]
 ansD1={ideal b, ideal(a^6-3*a^4*b^2+3*a^2*b^4-b^6+a^4*b-20*a^2*b^3-8*b^5-16*b^4)}
 gens S
 F={R_0,R_1}
-ms=mapStratify(F,I,ideal(0_S),isProper=>false)
+ms=mapStratify(F,I,ideal(0_S),IsProper=>false)
 assert(((last ms)#1)==ansD1)
 --Whitney Umbrella, affine
 R=QQ[x_0..x_2];
@@ -1809,9 +1809,9 @@ TEST ///
     I = ideal(a*x^2 + b*x + c)
     S2 = QQ[a,b,c]
     F = {R_0, R_1, R_2}
-    msAll = mapStratify(F, I, ideal(0_S2), isProper=>false);
-    msSO  = mapStratify(F, I, ideal(0_S2), isProper=>false, StratsToFind=>"singularOnly");
-    msMo  = mapStratify(F, I, ideal(0_S2), isProper=>false, StratsToFind=>"most");
+    msAll = mapStratify(F, I, ideal(0_S2), IsProper=>false);
+    msSO  = mapStratify(F, I, ideal(0_S2), IsProper=>false, StratsToFind=>"singularOnly");
+    msMo  = mapStratify(F, I, ideal(0_S2), IsProper=>false, StratsToFind=>"most");
     for ms in {msAll, msSO, msMo} do (
         assert(class ms === List);
         assert(#ms == 2);
@@ -1827,7 +1827,7 @@ TEST ///
     I = ideal(a*x^2 + b*x + c)
     S2 = QQ[(gens R)_{0..2}]
     F = {R_0, R_1, R_2}
-    ms1 = mapStratifyPol(F, I, ideal(0_S2), isProper=>false);
+    ms1 = mapStratifyPol(F, I, ideal(0_S2), IsProper=>false);
     assert(class ms1 === List)
     assert(#ms1 == 2)
     assert(class first ms1 === MutableHashTable)
