@@ -33,8 +33,7 @@ class ARingCCC : public SimpleARing<ARingCCC>
   typedef ARingRRR RealRingType;
   typedef RealRingType::ElementType RealElementType;
 
-  ARingCCC(unsigned long precision) : mRRR(precision) {}
-  ARingCCC() : mRRR(53) {}
+  ARingCCC(unsigned long precision = 53) : mRRR(precision) {}
   // ring informational
   size_t characteristic() const { return 0; }
   unsigned long get_precision() const { return mRRR.get_precision(); }
