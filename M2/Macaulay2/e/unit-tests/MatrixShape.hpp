@@ -116,7 +116,7 @@ void fillMatrixShape(const RingType& R,
       case MatrixShape::Identity:
         {
           assert(nrows == ncols && "Identity requires a square matrix");
-          R.set(a, 1);
+          R.set_from_long(a, 1);
           for (size_t i = 0; i < nrows; i++) setEntry(i, i, a);
           return;
         }
@@ -159,13 +159,13 @@ void fillMatrixShape(const RingType& R,
               for (size_t i = 0; i < nrows; i++)
                 {
                   if (i < k) R.set_zero(u[k * nrows + i]);
-                  else if (i == k) R.set(u[k * nrows + i], 1);
+                  else if (i == k) R.set_from_long(u[k * nrows + i], 1);
                   else next(u[k * nrows + i]);
                 }
               for (size_t j = 0; j < ncols; j++)
                 {
                   if (j < k) R.set_zero(v[k * ncols + j]);
-                  else if (j == k) R.set(v[k * ncols + j], 1);
+                  else if (j == k) R.set_from_long(v[k * ncols + j], 1);
                   else next(v[k * ncols + j]);
                 }
             }
@@ -196,7 +196,7 @@ void fillMatrixShape(const RingType& R,
                     next(a);
                     if (!R.is_zero(a)) break;
                   }
-                if (R.is_zero(a)) R.set(a, 1);
+                if (R.is_zero(a)) R.set_from_long(a, 1);
                 setEntry(r, c, a);
               }
           return;

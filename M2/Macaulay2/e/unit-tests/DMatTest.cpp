@@ -213,7 +213,7 @@ TYPED_TEST(DMatTest, entriesFromTriplesAndRingElements)
       if constexpr (RingHasRandom<Ring>::value)
         ring.random(owners[i]);
       else
-        ring.set(owners[i], static_cast<int>(2 * i + 1));
+        ring.set_from_long(owners[i], static_cast<int>(2 * i + 1));
     }
 
   std::vector<typename Ring::ElementType> rowMajor;
@@ -268,7 +268,7 @@ TYPED_TEST(DMatTest, swapExchangesRingShapeAndEntries)
   Mat first(ring, 2, 1), second(otherRing, 1, 2);
   this->fill(first, {2, -3});
   typename Ring::Element value(otherRing);
-  otherRing.set(value, 4);
+  otherRing.set_from_long(value, 4);
   Ops::setEntry(second, 0, 1, value);
 
   first.swap(second);
@@ -469,7 +469,7 @@ TYPED_TEST(DMatTest, dotProducts)
     {
       SCOPED_TRACE(sample.name);
       typename Ring::Element result(ring);
-      ring.set(result, 19);
+      ring.set_from_long(result, 19);
       Ops::dot_product(matrix, sample.first, sample.second, result);
       EXPECT_TRUE(ring.is_equal(result, this->scalar(sample.expected)))
           << "expected " << sample.expected;
@@ -658,7 +658,7 @@ TYPED_TEST(DMatTest, scalingByTheCharacteristicAnnihilates)
   // overflow the cast and need set_from_mpz (STYLE.md section 15).
   ASSERT_LT(characteristic, 1000);
   typename Ring::Element zero(ring);
-  ring.set(zero, static_cast<int>(characteristic));
+  ring.set_from_long(zero, static_cast<int>(characteristic));
   EXPECT_TRUE(ring.is_zero(zero));
 
   Mat matrix(ring, 3, 3);
@@ -775,7 +775,7 @@ TYPED_TEST(DMatTest, randomEntriesSurviveArithmetic)
   expectCancelledToZero(copy);
 
   typename Ring::Element one(ring);
-  ring.set(one, 1);
+  ring.set_from_long(one, 1);
   submatrix(copy) = submatrix(matrix);
   MatrixOps::scalarMultInPlace(copy, one);
   EXPECT_TRUE(MatrixOps::isEqual(copy, matrix));
@@ -990,11 +990,11 @@ TEST(DMatCC, normSquared)
   M2::ARingCC C;
   DMat<M2::ARingCC> matrix(C, 5, 5);
   for (size_t i = 0; i < 5; ++i)
-    C.set(matrix.entry(i, i), 1);
+    C.set_from_long(matrix.entry(i, i), 1);
 
   const auto& R = C.real_ring();
   M2::ARingCC::RealRingType::Element result(R), expected(R);
-  R.set(expected, 5);
+  R.set_from_long(expected, 5);
   normSquared(submatrix(matrix), result);
   EXPECT_TRUE(R.is_equal(result, expected));
 }

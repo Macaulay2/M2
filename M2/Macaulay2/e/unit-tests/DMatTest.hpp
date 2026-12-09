@@ -29,7 +29,7 @@ class DMatTest : public ::testing::Test
   class Scalar : public Ring::Element
   {
    public:
-    Scalar(const Ring& R, int value) : Ring::Element(R) { R.set(*this, value); }
+    Scalar(const Ring& R, int value) : Ring::Element(R) { R.set_from_long(*this, value); }
   };
 
   Scalar scalar(int value) const { return Scalar(ring, value); }
@@ -114,10 +114,10 @@ class DMatTest : public ::testing::Test
       // small fixed sequence is zero half the time in characteristic 2.
       for (int i = 0; i < 100; ++i)
         {
-          ring.set(out, 1 + (counter++ % 7));
+          ring.set_from_long(out, 1 + (counter++ % 7));
           if (!ring.is_zero(out)) return;
         }
-      ring.set(out, 1);
+      ring.set_from_long(out, 1);
     };
     fillMatrixShape(ring,
                     matrix.numRows(),
@@ -148,7 +148,7 @@ class DMatTest : public ::testing::Test
         for (size_t r = 0; r < rows; ++r)
           {
             SCOPED_TRACE(::testing::Message() << "row " << r);
-            R.set(expected, values[r * cols + c]);
+            R.set_from_long(expected, values[r * cols + c]);
             Ops::getEntry(matrix, r, c, actual);
             EXPECT_TRUE(equal(R, actual, expected));
             if (!R.is_zero(expected))
@@ -165,7 +165,7 @@ class DMatTest : public ::testing::Test
         EXPECT_EQ(Ops::lead_row(matrix, c, leading), lead);
         if (lead != std::numeric_limits<size_t>::max())
           {
-            R.set(expected, values[lead * cols + c]);
+            R.set_from_long(expected, values[lead * cols + c]);
             EXPECT_TRUE(equal(R, leading, expected));
           }
       }

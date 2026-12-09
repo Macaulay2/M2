@@ -110,10 +110,10 @@ class SMatTest : public ::testing::Test
       // small fixed sequence is zero half the time in characteristic 2.
       for (int i = 0; i < 100; ++i)
         {
-          ring.set(out, 1 + (counter++ % 7));
+          ring.set_from_long(out, 1 + (counter++ % 7));
           if (!ring.is_zero(out)) return;
         }
-      ring.set(out, 1);
+      ring.set_from_long(out, 1);
     };
     fillMatrixShape(ring,
                     matrix.numRows(),
