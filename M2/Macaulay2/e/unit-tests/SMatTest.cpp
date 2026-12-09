@@ -154,7 +154,7 @@ TYPED_TEST(SMatTest, entriesFromTriplesAndRingElements)
       if constexpr (RingHasRandom<Ring>::value)
         ring.random(owners[i]);
       else
-        ring.set(owners[i], static_cast<int>(2 * i + 1));
+        ring.set_from_long(owners[i], static_cast<int>(2 * i + 1));
     }
 
   std::vector<typename Ring::ElementType> rowMajor;
