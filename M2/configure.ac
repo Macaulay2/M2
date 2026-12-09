@@ -967,7 +967,7 @@ then AC_LANG(C)
 	  #error old flint
 	  #endif
 	  ])],
-	  AC_MSG_RESULT([yes])
+	  [AC_MSG_RESULT([yes])
 	  if test $SHARED = no -a $TRY_STATIC = yes
 	  then SEARCH_LIBRARIES(_fmpz_mod_mul1,/usr/lib/libflint.a /usr/local/lib/libflint.a,,
 					       [AC_MSG_ERROR([libflint.a not found])])
@@ -981,9 +981,9 @@ then AC_LANG(C)
 		   [AC_CHECK_HEADERS([flint/arb.h],,
 		       [AC_MSG_ERROR([Arb headers not found])])])
 	       AC_CHECK_FUNCS([flint_rand_init])
-	  fi,
-	  AC_MSG_RESULT([no])
-	  BUILD_flint=yes)
+	  fi],
+	  [AC_MSG_RESULT([no])
+	  BUILD_flint=yes])
       AC_CHECK_HEADERS([flint/nmod.h]) dnl only present in flint >= 2.9.0
 fi
 if test $BUILD_flint = yes
