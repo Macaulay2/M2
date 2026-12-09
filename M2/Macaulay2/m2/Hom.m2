@@ -54,13 +54,18 @@ Hom(Module, Module) := Module => opts -> (M, N) -> (
         H := runHooks((Hom, Module, Module), (opts, M, N), Strategy => opts.Strategy);
         if H === null then error "Hom: no strategy found for the given input";
         -- a hack: we really want to type "Hom(M, N) = ..."
-        if opts.MinimalGenerators then (
+        H = if opts.MinimalGenerators then (
             H' := trim H;
             H'.cache.homomorphism = H.cache.homomorphism;
-            H = H';
-        );
-        -- H = if opts.MinimalGenerators then trim H else H;
-        -- H.cache.homomorphism = f -> map(N, M, adjoint'(f, M, N), Degree => first degrees source f + degree f);
+            H'.cache.homomorphism' = (
+                hom' := H.cache.homomorphism';
+                (f) -> (
+                    h := hom' f;
+                    map(H', source h, h)
+                )
+            );
+            H'
+        ) else H;
         H.cache.formation = FunctionApplication { Hom, (M, N, opts) };
         H
     )
@@ -76,6 +81,7 @@ basicHom = (M, N) -> (
 addHook((Hom, Module, Module), Strategy => Default,  (opts, M, N) -> (
     H := basicHom(M, N);
     H.cache.homomorphism = f -> map(N, M, adjoint'(f, M, N), Degree => first degrees source f + degree f);
+    H.cache.homomorphism' = f -> adjoint(f, module ring f, source f, opts);
     H
 ))
 
@@ -92,7 +98,9 @@ addHook((Hom, Module, Module), Strategy => Syzygies, (opts, M, N) -> (
     r := syz(psi | -Hom(F, B), DegreeLimit => e);
     H := image(Hom(G, piN) * p * r);
 
+
     H.cache.homomorphism = f -> map(N, M, adjoint'(f, M, N), Degree => first degrees source f + degree f);
+    H.cache.homomorphism' = f -> adjoint(f, module ring f, source f, opts);
     H
 ))
 
@@ -108,13 +116,11 @@ addHook((Hom, Module, Module), Strategy => SkewCommutative, (opts, M, N) -> (
     pushFwd' := value PushForward.Dictionary#"pushFwd'";
     tomap := value PushForward.Dictionary#"tomap";
     frommap := value PushForward.Dictionary#"frommap";
-    homdescentdata := value PushForward.Dictionary#"homdescentdata";
 
     auxH := Hom(f, M, N);
-    rho := homdescentdata auxH;
-    H := pushFwd'(auxH, rho);
+    H := pushFwd'(auxH, f);
     H.cache.homomorphism = (h) -> auxH.cache.homomorphism H.cache#frommap h;
-    -- H.cache.homomorphism' = (X) -> H.cache#tomap homomorphism'(f, X);
+    H.cache.homomorphism' = (X) -> H.cache#tomap homomorphism'(f, X);
     H
 ))
 
@@ -169,7 +175,9 @@ homomorphism Vector := v -> (
 -- from a map M --> N produce a map R^1 -> Hom(M, N)
 homomorphism' = method(Options => options Hom)
 homomorphism' Matrix := Matrix => opts -> f -> (
-    adjoint(f, module ring f, source f, opts))
+    H := Hom(source f, target f, opts);
+    H.cache.homomorphism' f
+)
 
 -----------------------------------------------------------------------------
 
