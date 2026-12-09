@@ -604,3 +604,39 @@ Y = embeddedVariety F;
 assert(vol3 == 9)
 assert(chiT3 == {8})
 ///
+
+-- Test 34
+TEST ///
+-- the bounds on the unknowns are kept when the cohomology is cached
+R = rootSystemB(3);
+X = homogeneousVariety(R,set{1,3});
+L = homogeneousVectorBundle({weight(R,{0,-3,0})},{1},X);
+E = L*homogeneousCotangentBundle X;
+(h1, b1) = HH E;
+(h2, b2) = HH E;
+assert(h1 === h2 and b1 === b2)
+assert(#b1 == 1 and all(values b1, t -> t#"min" == 0 and t#"max" == 1))
+///
+
+-- Test 35
+TEST ///
+-- exterior powers of a sum of line bundles with multiplicities
+X = Fl{1,2,3};
+R = X#"rootSystem";
+L1 = homogeneousVectorBundle({weight(R,{1,0})},{2},X);
+L2 = homogeneousVectorBundle({weight(R,{0,1})},{2},X);
+E = exteriorPower(2, L1+L2);
+assert(rank E == 6)
+assert(set apply(#(E#"weights"), i -> (entries (E#"weights")#i, (E#"multiplicities")#i)) === set{({1,1},4), ({2,0},1), ({0,2},1)})
+///
+
+-- Test 36
+TEST ///
+-- empty zero loci
+X = Gr{1,3};
+R = X#"rootSystem";
+assert(isEmpty embeddedVariety homogeneousVectorBundle({weight(R,{0,0}), weight(R,{1,0})},{1,1},X))
+assert(not isEmpty embeddedVariety homogeneousVectorBundle({weight(R,{3,0})},{1},X))
+assert(not isEmpty embeddedVariety homogeneousVectorBundle({weight(R,{1,0})},{2},X))
+assert(try (embeddedVariety homogeneousVectorBundle({weight(R,{1,0})},{3},X); false) else true)
+///

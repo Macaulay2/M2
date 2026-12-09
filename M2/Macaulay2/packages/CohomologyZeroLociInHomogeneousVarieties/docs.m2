@@ -70,7 +70,7 @@ document {
 	TO SGr,
 	TO (dim, HomogeneousVariety),
 	TO (bundles, HomogeneousVariety),
-	TO (info, HomogeneousVariety),
+	TO (describe, HomogeneousVariety),
 	"Homogeneous vector bundles",
 	TO HomogeneousVectorBundle,
 	TO homogeneousVectorBundle,
@@ -176,7 +176,7 @@ document {
     Headline => "the class of all rational homogeneous varieties",
     PARA {"A ", EM "homogeneous variety", " is a projective variety isomorphic to the quotient ",
 	TEX///$G/P$///, " of a semisimple Lie group ", TEX///$G$///, " by a parabolic subgroup ",
-	TEX///$P$///, ". Objects of this class are mutable hash tables, whose entries are accessible by the commands ", TO peek, " or ", TO info, ". Among them there are"},
+	TEX///$P$///, ". Objects of this class are mutable hash tables, whose entries are accessible by the commands ", TO peek, " or ", TO (describe, HomogeneousVariety), ". Among them there are"},
     UL {
 	{TT ///"rootSystem"///, ", the root system of ", TEX///$G$///, ";"},
 	{TT ///"parabolicSubgroup"///, ", the ", TO ParabolicGroup, ";"},
@@ -189,7 +189,7 @@ document {
 	"X = Gr{2,5};",
 	"dim X",
 	"X#\"picardRank\"",
-	"info X"
+	"describe X"
 	},
     SeeAlso => {homogeneousVariety, EmbeddedVariety}
     }
@@ -356,19 +356,95 @@ document {
     }
 
 document {
-    Key => {(info, HomogeneousVariety), (info, FiltrationBundle), (info, EmbeddedVariety)},
+    Key => {factors, (factors, HomogeneousVariety)},
+    Headline => "the factors of a product of homogeneous varieties",
+    Usage => "factors X",
+    Inputs => {"X" => HomogeneousVariety},
+    Outputs => {List => {"the list of the irreducible homogeneous varieties ", TEX///$X_1,\dots,X_k$///,
+	    " such that ", TEX///$X = X_1\times\dots\times X_k$///, ", in order; just ", TT "{X}",
+	    " if ", TEX///$X$///, " is irreducible"}},
+    PARA {"The factors correspond to the connected components of the Dynkin diagram of ",
+	TEX///$X$///, ". Products of homogeneous varieties are built with ", TT "**", "."},
+    EXAMPLE {
+	"X = Gr{1,3} ** Gr{1,2};",
+	"apply(factors X, dim)",
+	"#factors Gr{2,4}"
+	},
+    SeeAlso => {pullBack, (symbol **, HomogeneousVariety, HomogeneousVariety)}
+    }
+
+document {
+    Key => {pullBack, (pullBack, HomogeneousVariety, List, FiltrationBundle)},
+    Headline => "the pull-back of a bundle from some factors of a product",
+    Usage => "pullBack(X,l,F)",
+    Inputs => {
+	"X" => HomogeneousVariety => {"a product ", TEX///$X_1\times\dots\times X_k$///},
+	"l" => List => {"the indices, between 1 and ", TEX///$k$///, ", of the factors on whose ",
+	    "product ", TEX///$F$///, " lives"},
+	"F" => FiltrationBundle => {"a bundle on the product of the factors ", TEX///$X_i$///,
+	    " with ", TEX///$i$///, " in ", TEX///$l$///}
+	},
+    Outputs => {FiltrationBundle => {"the pull-back of ", TEX///$F$///, " to ", TEX///$X$///,
+	    " along the projection; a ", TO HomogeneousVectorBundle, " if ", TEX///$F$///, " is one"}},
+    PARA {"The weights of ", TEX///$F$///, " are extended by zero on the other factors."},
+    EXAMPLE {
+	"X = Gr{1,3} ** Gr{1,2};",
+	"X1 = first factors X;",
+	"O1 = homogeneousVectorBundle({weight(rootSystem X1,{1,0})},{1},X1);",
+	"F = pullBack(X,{1},O1);",
+	"HH F"
+	},
+    SeeAlso => {factors, (symbol **, HomogeneousVariety, HomogeneousVariety)}
+    }
+
+document {
+    Key => (symbol **, HomogeneousVariety, HomogeneousVariety),
+    Headline => "the product of two homogeneous varieties",
+    Usage => "X1 ** X2",
+    Inputs => {"X1" => HomogeneousVariety, "X2" => HomogeneousVariety},
+    Outputs => {HomogeneousVariety => {"the product ", TEX///$X_1\times X_2$///}},
+    PARA {"If ", TEX///$X_1 = G_1/P_1$///, " and ", TEX///$X_2 = G_2/P_2$///, ", the product is ",
+	TEX///$(G_1\times G_2)/(P_1\times P_2)$///, ". Its root system is the direct sum of the two ",
+	"root systems: the nodes of the Dynkin diagram of ", TEX///$X_2$///, " come after those of ",
+	TEX///$X_1$///, ", and are renumbered accordingly. Products of more factors are obtained by ",
+	"iterating this operation."},
+    EXAMPLE {
+	"X = Gr{1,3} ** Gr{1,2};",
+	"dim X",
+	"apply(factors X, dim)",
+	"chern(1,X)"
+	},
+    SeeAlso => {factors, pullBack}
+    }
+
+document {
+    Key => (rootSystem, HomogeneousVariety),
+    Headline => "the root system of a homogeneous variety",
+    Usage => "rootSystem X",
+    Inputs => {"X" => HomogeneousVariety => {"a homogeneous variety ", TEX///$G/P$///}},
+    Outputs => {RootSystem => {"the root system of ", TEX///$G$///}},
+    EXAMPLE {
+	"X = Gr{2,4};",
+	"R = rootSystem X;",
+	"rank R"
+	},
+    SeeAlso => {homogeneousVariety, weight}
+    }
+
+document {
+    Key => {(describe, HomogeneousVariety), (describe, FiltrationBundle), (describe, EmbeddedVariety)},
     Headline => "a quick description of a variety (or of a bundle)",
-    Usage => "info X",
+    Usage => "describe X",
     Inputs => {"X" => HomogeneousVariety => {"or a ", TO FiltrationBundle, ", or an ", TO EmbeddedVariety}},
     Outputs => {{"a description of the object, listing its dimension or rank, its first ",
 	    "Chern class, the marked Dynkin diagram it lives on and, for bundles, the weights of the ",
 	    "irreducible factors"}},
     EXAMPLE {
 	"X = Gr{2,4};",
-	"info X",
-	"F = homogeneousVectorBundle({weight(X#\"rootSystem\",{0,1,0})},{1},X);",
-	"info F",
-	"info embeddedVariety F"
+	"describe X",
+	"F = homogeneousVectorBundle({weight(rootSystem X,{0,1,0})},{1},X);",
+	"describe F",
+	"describe embeddedVariety F"
 	}
     }
 
@@ -407,7 +483,7 @@ document {
 	"part of ", TEX///$P$///, "."},
     EXAMPLE {
 	"X = Gr{2,5};",
-	"R = X#\"rootSystem\";",
+	"R = rootSystem X;",
 	"E = homogeneousVectorBundle({weight(R,{0,1,0,0})},{2},X);",
 	"rank E",
 	"E#\"irreducible\""
@@ -445,7 +521,7 @@ document {
 	"structure sheaf is the special case of the zero weight, see ", TO structureSheaf, "."},
     EXAMPLE {
 	"X = Gr{1,4};",
-	"L = homogeneousVectorBundle({weight(X#\"rootSystem\",{3,0,0})},{1},X);",
+	"L = homogeneousVectorBundle({weight(rootSystem X,{3,0,0})},{1},X);",
 	"rank L",
 	"isAmple L"
 	},
@@ -616,7 +692,7 @@ document {
 	"X" => HomogeneousVariety => {"or a bundle, or an ", TO EmbeddedVariety}
 	},
     Outputs => {
-	RingElement => {"the first Chern class, written in the basis of the fundamental weights attached ",
+	Vector => {"the first Chern class, written in the basis of the fundamental weights attached ",
 	    "to the marked nodes, that is, as a vector of the Néron-Severi lattice of the ambient ",
 	    "homogeneous variety"}
 	},
@@ -628,7 +704,7 @@ document {
     EXAMPLE {
 	"X = Gr{2,5};",
 	"chern(1,X)",
-	"F = homogeneousVectorBundle({weight(X#\"rootSystem\",{0,1,0,0})},{2},X);",
+	"F = homogeneousVectorBundle({weight(rootSystem X,{0,1,0,0})},{2},X);",
 	"chern(1,F)",
 	"chern(1,embeddedVariety F)"
 	},
@@ -645,7 +721,7 @@ document {
 	"positive root of ", TEX///$G$///, " which is not a root of ", TEX///$P$///, "."},
     EXAMPLE {
 	"X = Gr{1,4};",
-	"R = X#\"rootSystem\";",
+	"R = rootSystem X;",
 	"isAmple homogeneousVectorBundle({weight(R,{1,0,0})},{1},X)",
 	"isAmple homogeneousVectorBundle({weight(R,{-1,0,0})},{1},X)"
 	},
@@ -747,7 +823,7 @@ document {
     PARA {"A shorthand for ", TO tensorProduct, "."},
     EXAMPLE {
 	"X = Gr{2,5};",
-	"R = X#\"rootSystem\";",
+	"R = rootSystem X;",
 	"E = homogeneousVectorBundle({weight(R,{0,1,0,0})},{1},X);",
 	"L = homogeneousVectorBundle({weight(R,{0,1,0,0})},{1},X);",
 	"rank (E*L)"
@@ -769,7 +845,7 @@ document {
 	},
     EXAMPLE {
 	"X = Gr{2,5};",
-	"R = X#\"rootSystem\";",
+	"R = rootSystem X;",
 	"E1 = homogeneousVectorBundle({weight(R,{0,1,0,0})},{1},X);",
 	"E2 = homogeneousVectorBundle({weight(R,{0,1,0,0})},{2},X);",
 	"(E1+E2)#\"multiplicities\""
@@ -791,7 +867,7 @@ document {
     PARA {"The decomposition is computed with the Adams operations, following the same strategy as ", HREF{"http://wwwmathlabo.univ-poitiers.fr/~maavl/LiE/", "LiE"}, "."},
     EXAMPLE {
 	"X = Gr{2,5};",
-	"R = X#\"rootSystem\";",
+	"R = rootSystem X;",
 	"E = homogeneousVectorBundle({weight(R,{0,1,0,0})},{1},X);",
 	"rank symmetricPower(2,E)"
 	},
@@ -832,7 +908,7 @@ document {
 	"dualized and their order is reversed."},
     EXAMPLE {
 	"X = Gr{2,5};",
-	"R = X#\"rootSystem\";",
+	"R = rootSystem X;",
 	"E = homogeneousVectorBundle({weight(R,{0,1,0,0})},{1},X);",
 	"chern(1,dual E) == - chern(1,E)"
 	},
@@ -975,14 +1051,39 @@ document {
 	", and its normal bundle is the restriction of ", TEX///$F$///,
 	". The relevant entries of the hash table are ", TT ///"ambientSpace"///, " and ",
 	TT ///"normalBundle"///, "."},
+    PARA {"If the rank of ", TEX///$F$///, " is larger than the dimension of ", TEX///$X$///,
+	", the zero locus is empty and ", TO embeddedVariety, " raises an error. The zero locus may ",
+	"be empty also when its expected dimension is nonnegative, for instance if ", TEX///$F$///,
+	" has a trivial summand: use ", TO (isEmpty, EmbeddedVariety), " to check it."},
     EXAMPLE {
 	"X = Gr{1,4};",
-	"F = homogeneousVectorBundle({weight(X#\"rootSystem\",{2,0,0})},{1},X);",
+	"F = homogeneousVectorBundle({weight(rootSystem X,{2,0,0})},{1},X);",
 	"Y = embeddedVariety F;",
 	"dim Y",
 	"chern(1,Y)"
 	},
     SeeAlso => {embeddedVariety, invariants}
+    }
+
+document {
+    Key => (isEmpty, EmbeddedVariety),
+    Headline => "whether a zero locus is empty",
+    Usage => "isEmpty Y",
+    Inputs => {"Y" => EmbeddedVariety},
+    Outputs => {Boolean => {"whether the zero locus ", TEX///$Y$///, " of a general section is empty"}},
+    PARA {"The zero locus ", TEX///$Y$///, " is empty exactly when it has no nonzero global functions, ",
+	"that is, when ", TEX///$h^0(Y,\mathcal{O}_Y) = 0$///, ". This number is computed from the ",
+	"Koszul complex; if the long exact sequences involved do not determine it, an error is raised."},
+    PARA {"For instance, the zero locus of a general section of ", TEX///$\mathcal{O} \oplus \mathcal{O}(1)$///,
+	" on ", TEX///$\mathbb{P}^2$///, " is empty, since the trivial summand has a nowhere vanishing ",
+	"section, while a plane cubic curve is not."},
+    EXAMPLE {
+	"X = Gr{1,3};",
+	"R = rootSystem X;",
+	"isEmpty embeddedVariety homogeneousVectorBundle({weight(R,{0,0}), weight(R,{1,0})},{1,1},X)",
+	"isEmpty embeddedVariety homogeneousVectorBundle({weight(R,{3,0})},{1},X)"
+	},
+    SeeAlso => {EmbeddedVariety, embeddedVariety, cohomologyRestriction}
     }
 
 document {
@@ -998,7 +1099,7 @@ document {
 	"isGloballyGenerated(F,X)",
 	"Y = embeddedVariety F;",
 	"dim Y",
-	"info Y"
+	"describe Y"
 	},
     SeeAlso => {EmbeddedVariety, isGloballyGenerated, invariants}
     }
@@ -1015,7 +1116,7 @@ document {
     EXAMPLE {
 	"R = rootSystemD(5);",
 	"X = homogeneousVariety(R,set{2,3,4,5});",
-	"F = homogeneousVectorBundle({weight(R,{0,0,0,0,1})},{2},X);",
+	"F = homogeneousVectorBundle({weight(R,{1,0,0,0,0})},{2},X);",
 	"dim embeddedVariety F"
 	},
     SeeAlso => {(dim, HomogeneousVariety)}
@@ -1026,9 +1127,9 @@ document {
 --------------------------------------------------------------------------------
 
 document {
-    Key => {(cohomology, FiltrationBundle), (homology, FiltrationBundle)},
+    Key => {(cohomology, FiltrationBundle), (homology, FiltrationBundle), (cohomology, ZZ, FiltrationBundle)},
     Headline => "the cohomology of a homogeneous vector bundle",
-    Usage => "(H,b) = cohomology E",
+    Usage => "(H,b) = cohomology E\nHH^i E",
     Inputs => {"E" => FiltrationBundle => {"or a ", TO HomogeneousVectorBundle}},
     Outputs => {
 	{"a pair ", TEX///$(H,b)$///, ", where ", TEX///$H$///,
@@ -1036,11 +1137,14 @@ document {
 	    ", for ", TEX///$i$///, " from 0 to ", TEX///$\dim X$///, ", and ", TEX///$b$///,
 	    " is a hash table of bounds for the unknowns possibly appearing in ", TEX///$H$///}
 	},
-    PARA {"For a completely reducible bundle the answer is given by Bott's theorem."},
+    PARA {"For a completely reducible bundle the answer is given by Bott's theorem. ",
+	TT "HH^i E", " gives the dimension of the ", TEX///$i$///, "-th cohomology group alone; ",
+	"it is 0 for ", TEX///$i$///, " outside the range from 0 to ", TEX///$\dim X$///, "."},
     EXAMPLE {
 	"X = Gr{2,5};",
         "(U,Q) = bundles X;", 
-	"cohomology Q"
+	"cohomology Q",
+	"HH^0 Q"
 	},
     PARA {"For a bundle given by a filtration the cohomology is computed from the long exact ",
 	"sequences of the filtration. These sequences do not always determine the answer, and in ",
@@ -1275,9 +1379,11 @@ document {
     Inputs => {
 	"X" => HomogeneousVariety => {"or, alternatively, an ", TO EmbeddedVariety}
 	},
-	  PARA {" holds the list of the numbers ", TEX///$h^{p,q}$///, " for ", TEX///$q$///,
-	    " from 0 to ", TEX///$\dim X$///, "; for a zero locus, a pair made of such a hash table ",
-	    "and of a hash table of bounds for the unknowns possibly appearing in it"},	
+    Outputs => {
+	{"a hash table whose key ", TEX///$p$///, " holds the list of the numbers ", TEX///$h^{p,q}$///,
+	    " for ", TEX///$q$///, " from 0 to ", TEX///$\dim X$///, "; for a zero locus, a pair made of such ",
+	    "a hash table and of a hash table of bounds for the unknowns possibly appearing in it"}
+	},
     PARA {"For a homogeneous variety the numbers are read off from the cohomology of the exterior ",
 	"powers of the cotangent bundle; for a zero locus one combines the conormal sequence with the ",
 	"Koszul complex, and the long exact sequences involved may leave some of the numbers ",
@@ -1476,7 +1582,7 @@ document {
 	"by Bott's theorem. It is used by ", TO volumeFano, "."},
     EXAMPLE {
 	"X = Gr{1,4};",
-	"R = X#\"rootSystem\";",
+	"R = rootSystem X;",
 	"L = homogeneousVectorBundle({weight(R,{1,0,0})},{1},X);",
 	"hilbertPolynomial(structureSheaf X, L)"
 	},

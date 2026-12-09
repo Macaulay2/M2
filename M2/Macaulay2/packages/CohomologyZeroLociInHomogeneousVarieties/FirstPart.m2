@@ -52,7 +52,7 @@ mixWeights (Weight,List,List) := (l,s,LX) -> (
     j := 0, k := 0;
     l = entries l;
     for i from 0 to n-1 do (
-	if toString (set {i+1}? set LX) == "<" or toString (set {i+1}? set LX) == "==" then (
+	if isMember(i + 1, LX) then (
 	    v#i = s#j;
 	    j = j + 1;
 	    )
@@ -117,8 +117,8 @@ isSingular (Weight,RootSystem) := (l,R) -> (
 
 -- Equal root systems can still be distinct objects (different varieties,
 -- sub-diagrams, user-built ones), so caches are keyed on content: Cartan
--- matrix + root norms (the RootNorms entry read positionally elsewhere).
-rootSystemKey = R -> (entries cartanMatrix R, R#((keys R)#1));
+-- matrix and lengths of the simple roots.
+rootSystemKey = R -> (entries cartanMatrix R, apply(rank R, i -> norm(R, simpleRoot(R, i+1))));
 
 -- coefficients of each positive coroot on the simple coroots, and the
 -- Weyl denominator prod <rho, alpha^vee>, per root system
@@ -216,6 +216,11 @@ chern(ZZ, FiltrationBundle) := (p,E) -> (
 	);
     E#"totalChernClass" = c
     )
+
+-- chern comes from Schubert2, where it returns a RingElement; here the first
+-- Chern class is a vector of the Neron-Severi lattice
+scan({HomogeneousVariety, EmbeddedVariety, HomogeneousVectorBundle, FiltrationBundle},
+    T -> typicalValues#(chern, ZZ, T) = Vector)
 
 
 --------------------------------- Ampleness -------------------------------------------------------------
@@ -398,10 +403,11 @@ pullBack(HomogeneousVariety,List,FiltrationBundle) := (X,l,F) -> (
             newWeights = newWeights/(v -> v | toList (rankRi:0));
             );
         );
-    if F#"irreducible" then (
-        return homogeneousVectorBundle(newWeights/(v -> weight(R,v)),F#"multiplicities",X);
-        );
-    filtrationBundle(newWeights/(v -> weight(R,v)),X)
+    -- a homogeneous vector bundle (also with several summands or multiplicities)
+    -- pulls back to a homogeneous vector bundle, a filtration to a filtration
+    if instance(F, HomogeneousVectorBundle) then
+        homogeneousVectorBundle(newWeights/(v -> weight(R,v)),F#"multiplicities",X)
+    else filtrationBundle(newWeights/(v -> weight(R,v)),X)
     )
     
 
@@ -421,7 +427,10 @@ structureSheaf HomogeneousVariety := X -> (
 
 ------------------------------------ equalities ----------------------------------
 
-ParabolicGroup == ParabolicGroup := (P1, P2) -> P1#"parabolic"  == P2#"parabolic" 
+-- same Dynkin type, with the components in the same order (the nodes are
+-- numbered globally), and the same marked nodes
+ParabolicGroup == ParabolicGroup := (P1, P2) -> (
+    toList P1#"dynkinType" === toList P2#"dynkinType" and P1#"parabolic" == P2#"parabolic")
 
 HomogeneousVariety == HomogeneousVariety := (X1, X2) -> X1#"rootSystem" == X2#"rootSystem" and X1#"parabolicSubgroup" == X2#"parabolicSubgroup" 
 

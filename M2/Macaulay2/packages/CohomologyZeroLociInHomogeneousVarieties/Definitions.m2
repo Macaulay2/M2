@@ -129,6 +129,9 @@ SGr List := p -> (
     homogeneousVariety (R,P)
     )
 
+-- the root system of the group G, for X = G/P
+rootSystem HomogeneousVariety := X -> X#"rootSystem"
+
 HomogeneousVariety ** HomogeneousVariety := (X1, X2) -> (
     R1 := X1#"rootSystem";
     R2 := X2#"rootSystem";
@@ -266,7 +269,7 @@ bundles HomogeneousVariety := X -> (
     toSequence bundleR
     )
 
-info HomogeneousVariety := X -> (
+describe HomogeneousVariety := X -> (
     R := X#"rootSystem";
     P := X#"parabolicSubgroup";
     isSimple := if X#"isSimple" then " an irreducible" else " a reducible";
@@ -278,11 +281,11 @@ info HomogeneousVariety := X -> (
         D = D | toString (X#"dynkinType")#dyn | " times ";
         };
     D = D | toString last X#"dynkinType" | " with marked nodes " | toString sort toList (set toList( 1..rank X#"rootSystem") - (X#"parabolicSubgroup")#"parabolic");
-    return D;
+    Describe net D
     )
 
 
-info FiltrationBundle := F -> (
+describe FiltrationBundle := F -> (
     X := F#"underlyingVariety";
     if F#"totally reducible" then (
 	if F#"irreducible" then (
@@ -333,7 +336,7 @@ info FiltrationBundle := F -> (
         D = D | toString (X#"dynkinType")#dyn | " times ";
         };
     D = D | toString last X#"dynkinType" | " with marked nodes " | toString sort toList (set toList( 1..rank X#"rootSystem") - (X#"parabolicSubgroup")#"parabolic");
-    return D;
+    Describe net D
     )
 
 
@@ -343,6 +346,7 @@ info FiltrationBundle := F -> (
 embeddedVariety = method(TypicalValue => EmbeddedVariety);
 embeddedVariety HomogeneousVectorBundle := F -> (
     X := F#"underlyingVariety";
+    if dim X < rank F then error "the zero locus is empty: the rank of the bundle is larger than the dimension of the variety";
     Y := new EmbeddedVariety from {
 	symbol cache => new CacheTable,
 	"picardRank" => null,
@@ -355,21 +359,21 @@ embeddedVariety HomogeneousVectorBundle := F -> (
     )
 
 
-info EmbeddedVariety := Y -> (
+describe EmbeddedVariety := Y -> (
     X := Y#"ambientSpace";
     F := Y#"normalBundle";
     if not isGloballyGenerated(F,X) then error "expected a globally generated vector bundle";
     D := " a variety of dimension " | dim Y | "\n";
     D = D | " first Chern class is " | toString entries chern(1,Y) | "\n";
-    C := lines info X;
+    C := lines toString net describe X;
     C = drop (C, -1);
     B := "";
     for c in C do (
 	B = B | toString c | "\n";
 	);
     D = D | "\n sitting inside" | B;
-    D = D | " cut by" | info F | " \n";
-    return D;
+    D = D | " cut by" | toString net describe F | " \n";
+    Describe net D
     )
 
 

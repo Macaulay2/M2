@@ -23,7 +23,9 @@ bott HomogeneousVectorBundle := E -> (
 
 cohomology FiltrationBundle :=
 homology FiltrationBundle := o -> E -> (
-    if E#"cohomology" =!= null then return (E#"cohomology",new HashTable from {});
+    -- cached result, with its bounds (none if it was computed by Bott's theorem)
+    if E#"cohomology" =!= null then return (E#"cohomology",
+        if E#?"cohomologyBounds" and E#"cohomologyBounds" =!= null then E#"cohomologyBounds" else new HashTable from {});
     if E#"totally reducible" then return (bott E,new HashTable from {});
     F := reverse E#"factors";
     H1 := bott F#0;
@@ -54,6 +56,12 @@ homology FiltrationBundle := o -> E -> (
     E#"cohomologyBounds" = H#1;
     (E#"cohomology", E#"cohomologyBounds")
     );
+
+-- HH^i E: the dimension of the i-th cohomology group (a polynomial in the
+-- unknowns, if it is not determined; their bounds are given by HH E)
+cohomology(ZZ, FiltrationBundle) := o -> (i,E) -> (
+    H := first cohomology E;
+    if i < 0 or i >= #H then 0 else H#i)
 
 
 eulerCharacteristic = method();
@@ -91,6 +99,13 @@ cohomologyRestriction (HomogeneousVariety,HomogeneousVectorBundle,FiltrationBund
     )
 
 cohomologyRestriction (EmbeddedVariety,FiltrationBundle) := (Y,G) -> cohomologyRestriction(Y#"ambientSpace",Y#"normalBundle",G)
+
+-- the zero locus of a general section is empty exactly when it has no nonzero
+-- global functions, i.e. when h^0(O_Y) = 0
+isEmpty EmbeddedVariety := Y -> (
+    h := first cohomologyRestriction(Y, structureSheaf Y#"ambientSpace");
+    if not liftable(h, ZZ) then error "isEmpty: h^0(O_Y) is not determined by the long exact sequences";
+    lift(h, ZZ) == 0)
 
 
 eulerCharacteristic (HomogeneousVariety,HomogeneousVectorBundle,FiltrationBundle) := (X,F,G) -> (

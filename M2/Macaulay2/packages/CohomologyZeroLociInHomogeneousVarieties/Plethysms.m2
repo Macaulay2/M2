@@ -161,7 +161,7 @@ symmetricPower (ZZ,HomogeneousVectorBundle) := (n,E) -> (
         l := (E#"parabolicWeights")#0;
         if rank RP == 0 then Ttemp = new HashTable from {(l,1)} -- case of the complete flag
         else Ttemp = new HashTable from symmetricPower(n,l,RP);
-        d := binomial(r+n-1,n-1)*chern(1,E)/binomial(r+n-1,n); 
+        d := n*chern(1,E)/r; 
         for t in keys Ttemp do (
             E' := homogeneousVectorBundle(toGlobalWeights({t},X#"parabolicSubgroup"),{1},X);
             c := lift(d-chern(1,E')/rank(E'),ZZ);
@@ -231,7 +231,7 @@ multipleSymmetricPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
         else Ttemp = multipleSymmetricPowerLie(k, l, RP);
         for i from 1 to k do (
             T := new MutableHashTable;
-            d := binomial(rB+i-1,i-1)*chern(1,B)/binomial(rB+i-1,i); 
+            d := i*chern(1,B)/rB; 
             -- this d must be the SLOPE of every summand that I compute with the representations
             for t in keys Ttemp#i do (
                 B' := homogeneousVectorBundle(toGlobalWeights({t},X#"parabolicSubgroup"),{1},X);
@@ -277,7 +277,7 @@ multipleSymmetricPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
             S := homogeneousVectorBundle({},{},X);
             if keys(result#w)#i == {} then E' := S;
             if keys(result#w)#i =!= {} then (
-                d := binomial(rE+i-1,i-1)*chern(1,E)/binomial(rE+i-1,i); 
+                d := i*chern(1,E)/rE; 
                 -- this d must be the SLOPE of every summand that I compute with the representations
                 for t in keys (result#w)#i do (
                     E' := homogeneousVectorBundle(toGlobalWeights({t},X#"parabolicSubgroup"),{1},X);
@@ -322,7 +322,7 @@ multipleSymmetricPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
             T := new MutableHashTable;
             S := homogeneousVectorBundle({},{},X);
             if keys(result#w)#i =!= {} then (
-                d := binomial(rE+i-1,i-1)*chern(1,E)/binomial(rE+i-1,i);
+                d := i*chern(1,E)/rE;
                 -- this d must be the SLOPE of every summand that I compute with the representations
                 for t in keys (result#w)#i do (
                     E' := homogeneousVectorBundle(toGlobalWeights({t},X#"parabolicSubgroup"),{1},X);
@@ -388,7 +388,7 @@ exteriorPower (ZZ,HomogeneousVectorBundle) := o -> (n,E) -> (
         l := (E#"parabolicWeights")#0; -- component without line bundle
         if rank RP == 0 then Ttemp = new HashTable from {(l,1)} -- case of the complete flag
         else Ttemp = new HashTable from exteriorPower(n,l,RP);
-        d := binomial(r-1,n-1)*chern(1,E)/binomial(r,n); 
+        d := n*chern(1,E)/r; 
         -- this d must be the SLOPE of every summand that I compute with the representations
         for t in keys Ttemp do (
             E' := homogeneousVectorBundle(toGlobalWeights({t},X#"parabolicSubgroup"),{1},X);
@@ -476,7 +476,7 @@ multipleExteriorPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
         else Ttemp = multipleExteriorPowerLie(k, l, RP);
         for i from 1 to min(k, rB) do (
             T := new MutableHashTable;
-            d := binomial(rB-1,i-1)*chern(1,B)/binomial(rB,i); 
+            d := i*chern(1,B)/rB; 
             -- this d must be the SLOPE of every summand that I compute with the representations
             for t in keys Ttemp#i do (
                 B' := homogeneousVectorBundle(toGlobalWeights({t},X#"parabolicSubgroup"),{1},X);
@@ -520,8 +520,8 @@ multipleExteriorPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
         for i from 1 to min(k, rB) do (
             T := new MutableHashTable;
             S := homogeneousVectorBundle({},{},X);
-            if keys(result#w)#i =!= {} then (
-                d := binomial(rE-1,i-1)*chern(1,E)/binomial(rE,i); 
+            if i <= rE and keys(result#w)#i =!= {} then (
+                d := i*chern(1,E)/rE; 
                 -- this d must be the SLOPE of every summand that I compute with the representations
                 for t in keys (result#w)#i do (
                     E' := homogeneousVectorBundle(toGlobalWeights({t},X#"parabolicSubgroup"),{1},X);
@@ -533,7 +533,7 @@ multipleExteriorPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
                 T = new HashTable from T;
                 E' := homogeneousVectorBundle(apply(keys T, t -> weight(R,entries t)), values T, X);
                 );
-            if keys(result#w)#i == {} then E' = S;
+            if i > rE or keys(result#w)#i == {} then E' = S;
             -- up to here I have turned all the powers of the first bundle into vector bundles
             newResult#w = newResult#w | {E'};
             ListBundles := new MutableHashTable from {};
@@ -567,7 +567,7 @@ multipleExteriorPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
             T := new MutableHashTable;
             S := homogeneousVectorBundle({},{},X);
             if i <= rE and keys(result#w)#i =!= {} then (
-                d := binomial(rE-1,i-1)*chern(1,E)/binomial(rE,i);
+                d := i*chern(1,E)/rE;
                 -- this d must be the SLOPE of every summand that I compute with the representations
                 for t in keys (result#w)#i do (
                     E' := homogeneousVectorBundle(toGlobalWeights({t},X#"parabolicSubgroup"),{1},X);
@@ -840,7 +840,7 @@ determinant HomogeneousVectorBundle := o -> E -> (
             l#(i-1) = lift(determinantCoeff(R',pos+1, t^L)*r,ZZ);
             );
         l = weight(R,toList l);
-        return homogeneousVectorBundle({l},{1},X);
+        homogeneousVectorBundle({l},{1},X)
         )
     else if #(E#"weights") == 1 then (
         t = (E#"weights")#0;
@@ -851,7 +851,7 @@ determinant HomogeneousVectorBundle := o -> E -> (
             l#(i-1) = lift(determinantCoeff(R',pos+1, t^L)*r,ZZ);
             );
         l = weight(R,toList l);
-        return homogeneousVectorBundle({((E#"multiplicities")#0)*l},{1},X);
+        homogeneousVectorBundle({((E#"multiplicities")#0)*l},{1},X)
         )
     else (
         M := {};
@@ -866,9 +866,9 @@ determinant HomogeneousVectorBundle := o -> E -> (
             M = M | {l};
             );
         M = transpose matrix M;
-        l = M * vector(E#"multiplicities");
-        return homogeneousVectorBundle({l},{1},X);
-        );
+        l = weight(R, entries(M * vector(E#"multiplicities")));
+        homogeneousVectorBundle({l},{1},X)
+        )
     )
 
 
