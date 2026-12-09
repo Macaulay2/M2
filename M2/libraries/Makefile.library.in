@@ -36,7 +36,6 @@ CFLAGS += -w
 ifeq ($(OPTIMIZE),no)
 CXXFLAGS += -O0
 CFLAGS += -O0
-FCFLAGS += -O0
 endif
 
 ifeq (@OS@,Darwin)
@@ -63,8 +62,6 @@ TOOLNAMES =					\
 COMPILEFLAGS  =					\
 	CXXFLAGS="$(CXXFLAGS)"			\
 	CFLAGS="$(CFLAGS)"			\
-	FFLAGS="$(FCFLAGS)"			\
-	FCFLAGS="$(FCFLAGS)"			\
 	TARGET_ARCH=$(TARGET_ARCH)
 ALLFLAGS =					\
 	$(TOOLNAMES)				\

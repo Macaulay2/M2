@@ -194,8 +194,6 @@ jobs:
         if: matrix.build-system == 'autotools'
         run: |
           ../../autogen.sh
-          export F77=gfortran-14
-          export FC=gfortran-14
           ../../configure --with-system-gc --with-fplll
 
       - name: Build libraries using Make
