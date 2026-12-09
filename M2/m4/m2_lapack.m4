@@ -1,10 +1,10 @@
 # ===========================================================================
-#        https://www.gnu.org/software/autoconf-archive/ax_lapack.html
+#   Based on https://www.gnu.org/software/autoconf-archive/ax_lapack.html
 # ===========================================================================
 #
 # SYNOPSIS
 #
-#   AX_LAPACK([ACTION-IF-FOUND[, ACTION-IF-NOT-FOUND]])
+#   M2_LAPACK([ACTION-IF-FOUND[, ACTION-IF-NOT-FOUND]])
 #
 # DESCRIPTION
 #
@@ -14,20 +14,16 @@
 #
 #   To link with LAPACK, you should link with:
 #
-#     $LAPACK_LIBS $BLAS_LIBS $LIBS $FLIBS
+#     $LAPACK_LIBS $BLAS_LIBS $LIBS
 #
-#   in that order. BLAS_LIBS is the output variable of the AX_BLAS macro,
-#   called automatically. FLIBS is the output variable of the
-#   AC_F77_LIBRARY_LDFLAGS macro (called if necessary by AX_BLAS), and is
-#   sometimes necessary in order to link with F77 libraries. Users will also
-#   need to use AC_F77_DUMMY_MAIN (see the autoconf manual), for the same
-#   reason.
+#   in that order. BLAS_LIBS is the output variable of the M2_BLAS macro,
+#   called automatically.
+#
+#   This is a modified version of AX_LAPACK (serial 10) from the Autoconf
+#   Archive that does not need a Fortran compiler; see m2_blas.m4.
 #
 #   The user may also use --with-lapack=<lib> in order to use some specific
-#   LAPACK library <lib>. In order to link successfully, however, be aware
-#   that you will probably need to use the same Fortran compiler (which can
-#   be set via the F77 env. var.) as was used to compile the LAPACK and BLAS
-#   libraries.
+#   LAPACK library <lib>, or set the LAPACK_LIBS environment variable.
 #
 #   ACTION-IF-FOUND is a list of shell commands to run if a LAPACK library
 #   is found, and ACTION-IF-NOT-FOUND is a list of commands to run it if it
@@ -38,6 +34,7 @@
 #
 #   Copyright (c) 2009 Steven G. Johnson <stevenj@alum.mit.edu>
 #   Copyright (c) 2019 Geoffrey M. Oxberry <goxberry@gmail.com>
+#   Copyright (c) 2026 The Macaulay2 authors
 #
 #   This program is free software: you can redistribute it and/or modify it
 #   under the terms of the GNU General Public License as published by the
@@ -65,70 +62,64 @@
 #   modified version of the Autoconf Macro, you may extend this special
 #   exception to the GPL to apply to your modified version as well.
 
-#serial 10
-
-AU_ALIAS([ACX_LAPACK], [AX_LAPACK])
-AC_DEFUN([AX_LAPACK], [
-AC_REQUIRE([AX_BLAS])
-ax_lapack_ok=no
+AC_DEFUN([M2_LAPACK], [
+AC_REQUIRE([M2_BLAS])
+AC_LANG_PUSH([C])
+m2_lapack_ok=no
 
 AC_ARG_WITH(lapack,
         [AS_HELP_STRING([--with-lapack=<lib>], [use LAPACK library <lib>])])
 case $with_lapack in
         yes | "") ;;
-        no) ax_lapack_ok=disable ;;
+        no) m2_lapack_ok=disable ;;
         -* | */* | *.a | *.so | *.so.* | *.dylib | *.dylib.* | *.o)
                  LAPACK_LIBS="$with_lapack"
         ;;
         *) LAPACK_LIBS="-l$with_lapack" ;;
 esac
 
-# Get fortran linker name of LAPACK function to check for.
-AC_F77_FUNC(cheev)
-
 # We cannot use LAPACK if BLAS is not found
-if test "x$ax_blas_ok" != xyes; then
-        ax_lapack_ok=noblas
+if test "x$m2_blas_ok" != xyes; then
+        m2_lapack_ok=noblas
         LAPACK_LIBS=""
 fi
 
 # First, check LAPACK_LIBS environment variable
+if test $m2_lapack_ok = no; then
 if test "x$LAPACK_LIBS" != x; then
-        save_LIBS="$LIBS"; LIBS="$LAPACK_LIBS $BLAS_LIBS $LIBS $FLIBS"
-        AC_MSG_CHECKING([for $cheev in $LAPACK_LIBS])
-        AC_LINK_IFELSE([AC_LANG_CALL([], [$cheev])], [ax_lapack_ok=yes], [LAPACK_LIBS=""])
-        AC_MSG_RESULT($ax_lapack_ok)
-        LIBS="$save_LIBS"
-        if test $ax_lapack_ok = no; then
-                LAPACK_LIBS=""
-        fi
+        _M2_LINALG_TRY([dgesv_ zgesv_], [$LAPACK_LIBS $BLAS_LIBS],
+                [m2_lapack_ok=yes], [LAPACK_LIBS=""])
+fi
 fi
 
 # LAPACK linked to by default?  (is sometimes included in BLAS lib)
-if test $ax_lapack_ok = no; then
-        save_LIBS="$LIBS"; LIBS="$LIBS $BLAS_LIBS $FLIBS"
-        AC_CHECK_FUNC($cheev, [ax_lapack_ok=yes])
-        LIBS="$save_LIBS"
+if test $m2_lapack_ok = no; then
+        _M2_LINALG_TRY([dgesv_ zgesv_], [$BLAS_LIBS], [m2_lapack_ok=yes])
+fi
+
+# LAPACK in libflame (also AMD AOCL-LAPACK)?
+if test $m2_lapack_ok = no; then
+        _M2_LINALG_TRY([dgesv_ zgesv_], [-lflame $BLAS_LIBS],
+                [m2_lapack_ok=yes; LAPACK_LIBS="-lflame"])
 fi
 
 # Generic LAPACK library?
-for lapack in lapack lapack_rs6k; do
-        if test $ax_lapack_ok = no; then
-                save_LIBS="$LIBS"; LIBS="$BLAS_LIBS $LIBS"
-                AC_CHECK_LIB($lapack, $cheev,
-                    [ax_lapack_ok=yes; LAPACK_LIBS="-l$lapack"], [], [$FLIBS])
-                LIBS="$save_LIBS"
-        fi
-done
+if test $m2_lapack_ok = no; then
+        _M2_LINALG_PKG_LIBS([lapack])
+        _M2_LINALG_TRY([dgesv_ zgesv_], [$m2_linalg_libs $BLAS_LIBS],
+                [m2_lapack_ok=yes; LAPACK_LIBS="$m2_linalg_libs"])
+fi
 
 AC_SUBST(LAPACK_LIBS)
 
+AC_LANG_POP([C])
+
 # Finally, execute ACTION-IF-FOUND/ACTION-IF-NOT-FOUND:
-if test x"$ax_lapack_ok" = xyes; then
+if test x"$m2_lapack_ok" = xyes; then
         ifelse([$1],,AC_DEFINE(HAVE_LAPACK,1,[Define if you have LAPACK library.]),[$1])
         :
 else
-        ax_lapack_ok=no
+        m2_lapack_ok=no
         $2
 fi
-])dnl AX_LAPACK
+])dnl M2_LAPACK
