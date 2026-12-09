@@ -146,8 +146,8 @@ documentableMethods = key -> select(methods key, isDocumentableMethod)
 -- documentationValue
 -----------------------------------------------------------------------------
 
-subclasses = T -> keys fold(ancestors  T, showStructure(),      lookup)
-subobjects = T -> keys fold(ancestors' T, showClassStructure(), lookup)
+subclasses = T -> (showStructure())#T ?? {}
+subobjects = T -> (showClassStructure())#T ?? {}
 subobjects' = T -> if T === Package then { Core, User } else subobjects T
 descendants  = T -> flatten prepend(L := subclasses T, apply(L, descendants))
 descendants' = T -> flatten prepend(L := subobjects T, apply(L, descendants'))

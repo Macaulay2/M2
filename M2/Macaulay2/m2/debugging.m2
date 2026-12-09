@@ -92,38 +92,32 @@ benchmark = (s) -> (
      t)
 
 -----------------------------------------------------------------------------
-Descent = new Type of MutableHashTable
-net Descent := x -> stack sort apply(pairs x,
-     (k,v) -> (
-	  if #v === 0
-	  then net k
-	  else net k | " : " | net v
-	  ))
-texMath Descent := x -> "\\left|\\begin{array}{l}" | concatenate sort apply(pairs x,
-     (k,v) -> (
-	  if #v === 0
-	  then texMath net k -- sucks but no choice
-	  else texMath net k | " : " | texMath v
-	  ) | "\\\\") | "\\end{array}\\right."
+Descent = new Type of HashTable
+protect symbol descentRoot
+descentRoots = d -> d.descentRoot ?? {}
+
+net Descent := d -> (
+    render := nodes -> stack sort apply(nodes, v -> if d#?v then net v | " : " | render d#v else net v);
+    render descentRoots d)
+texMath Descent := d -> (
+    render := nodes -> (
+        rows := apply(nodes, v -> (if d#?v then texMath v | " : " | render d#v else texMath v) | "\\\\\n");
+        "\\left|\\begin{array}{l}" | concatenate sort rows | "\\end{array}\\right.");
+    render descentRoots d)
 justTypes := syms -> select(apply(syms, value), s -> instance(s, Type))
 allThingsWithNames := syms -> select(apply(syms, value), s -> hasAttribute(s,ReverseDictionary))
-     
+
 show1 := method()
 show1(Sequence,Function) := show1(List,Function) := (types,pfun) -> (
-     world := new Descent;
-     install := v -> (
-	  w := (
-	       if pfun === parent and v === Thing
-	       or pfun === class and v === Type
-	       then world
-	       else install pfun v);
---	  if hasAttribute(v,PrintNet) then v = getAttribute(v,PrintNet) else
---	  if hasAttribute(v,PrintNames) then v = getAttribute(v,PrintNames) else
---	  if hasAttribute(v,ReverseDictionary) then v = getAttribute(v,ReverseDictionary);
-	  w#v ??= new Descent
-	  );
-     scan(types, install);
-     world)
+    if #types === 0 then return new Descent;
+    root := if pfun === parent then Thing else Type;
+    parents := new MutableHashTable from {root => symbol descentRoot};
+    visit := v -> if not parents#?v then (
+        p := pfun v;
+        parents#v = p;
+        visit p);
+    scan(types, visit);
+    new Descent from partition(pairs parents, last, first))
 show1(Thing,Function) := (X,pfun) -> show1({X},pfun)
 showUserStructure = Command(() -> show1(justTypes userSymbols(), parent))
 allValues = () -> unique join(flatten(values \ dictionaryPath), select(getAttributes ReverseDictionary,

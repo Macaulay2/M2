@@ -416,13 +416,10 @@ M2CODE Thing := x -> htmlClass(CODE x, "language-macaulay2")
 
 hypertext = method(Dispatch => Thing, TypicalValue => Hypertext)
 hypertext Hypertext := identity
-hypertext Descent := x -> SPAN prepend( "style" => "display:inline-table;text-align:left", -- TODO move style to CSS
-    deepSplice apply(sortByName pairs x,
-     (k,v) -> (
-	  if #v === 0
-	  then k
-	  else (k, " : ", v)
-	  , BR{})))
+hypertext Descent := d -> (
+    render := nodes -> SPAN prepend("style" => "display:inline-table;text-align:left", -- TODO move style to CSS
+        splice apply(nodes, v -> append(if d#?v then (v, " : ", render d#v) else sequence v,BR{})));
+    render descentRoots d)
 hypertext Time := x -> DIV { x#1, DIV ("-- ", toString x#0, " seconds", "class" => "token comment") }
 SAMPc = c -> x -> SAMP {toString x,"class"=>"token "|c}
 hypertext Command :=

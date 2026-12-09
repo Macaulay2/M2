@@ -667,8 +667,10 @@ document {
 
 document {
      Key => Descent,
-     "A type of mutable hash table used by ", TO "showUserStructure", ", ", TO "showClassStructure", ",
-     and ", TO "showStructure", " to display their tree of results conveniently."
+     "An immutable hash table used by ", TO "showUserStructure", ", ", TO "showClassStructure", ",
+     and ", TO "showStructure", " to display their results as a tree.",
+     PARA{"Each non-leaf node is mapped to the list of its immediate children. A nonempty tree also has
+          an entry under a private symbol whose value is the singleton list containing the root."}
      }
 
 document {
