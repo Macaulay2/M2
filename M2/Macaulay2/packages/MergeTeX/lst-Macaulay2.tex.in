@@ -1,0 +1,29 @@
+% @M2BANNER@
+\usepackage{listings}
+\usepackage{xcolor}
+\definecolor{maccolor}{rgb}{0.3,0.3,0.8}
+\newcommand\macoutput[1]{{\tt [Macaulay2 output o#1]}}%placeholder to compile w/o running M2
+\lstdefinelanguage{Macaulay2}
+{
+basicstyle={\ttfamily},
+keywordstyle=[1]{\color{violet!80!black}},
+keywordstyle=[2]{\color{green!40!black}},
+keywordstyle=[3]{\color{maccolor!80!black}},
+keywordstyle=[4]{\color{teal!60!black}},
+commentstyle={\color{gray}},
+stringstyle={\color{red!40!black}},
+rulecolor=\color{maccolor},
+basewidth={1.2ex}, %workaround for prompts being same width as normal tt text
+sensitive=true,
+morecomment=[l]{--},
+morecomment=[s]{-*}{*-},
+morestring=[b]",
+morestring=[s]{///}{///},
+escapechar={`},
+escapebegin={\rmfamily},
+morekeywords=[1]{@M2KEYWORDS@},
+morekeywords=[2]{@M2DATATYPES@},
+morekeywords=[3]{@M2FUNCTIONS@},
+morekeywords=[4]{@M2CONSTANTS@}
+}
+\lstalias{Macaulay2output}{Macaulay2}
