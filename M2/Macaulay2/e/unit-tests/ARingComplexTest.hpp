@@ -230,11 +230,6 @@ TYPED_TEST_P(ComplexRing, Storage)
     EXPECT_EQ(C.computeHashValue(a), C.computeHashValue(b));
   }
 
-  // TODO: drop this check once https://github.com/Macaulay2/M2/pull/4852,
-  // which fixes ARingCCi::set_var, is merged.
-  if constexpr (std::is_same_v<TypeParam, M2::ARingCCi>)
-    GTEST_SKIP() << "requires #4852 (ARingCCi::set_var)";
-
   {
     // This ring has no polynomial variables. Its variable placeholder
     // should be the number one.
@@ -467,11 +462,6 @@ TYPED_TEST_P(ComplexRing, Arithmetic)
     EXPECT_TRUE(this->hasValue(result, 7, -4)) << "multiplication";
   }
 
-  // TODO: drop this check once https://github.com/Macaulay2/M2/pull/4852,
-  // which fixes ARingCC accumulation, is merged.
-  if constexpr (std::is_same_v<TypeParam, M2::ARingCC>)
-    GTEST_SKIP() << "requires #4852 (ARingCC accumulation)";
-
   {
     // Start with 1 + i already saved in result. Adding and then removing a*b
     // should recover that starting value.
@@ -639,11 +629,6 @@ TYPED_TEST_P(ComplexRing, Syzygy)
   const auto& C = this->C;
   typename TypeParam::Element a(C), b(C), result(C);
 
-  // TODO: drop this check once https://github.com/Macaulay2/M2/pull/4852,
-  // which fixes ARingCCi::set_var, is merged.
-  if constexpr (std::is_same_v<TypeParam, M2::ARingCCi>)
-    GTEST_SKIP() << "requires #4852 (ARingCCi::set_var)";
-
   {
     // Choose nonzero inputs with a known cancelling pair. First check x and
     // y, then check that the two products add to zero.
@@ -728,11 +713,6 @@ TYPED_TEST_P(ComplexPointRing, Arithmetic)
   // Adding a product must keep the value already in result.
   const auto& C = this->C;
   typename TypeParam::Element a(C), result(C);
-
-  // TODO: drop this check once https://github.com/Macaulay2/M2/pull/4852,
-  // which fixes ARingCC accumulation, is merged.
-  if constexpr (std::is_same_v<TypeParam, M2::ARingCC>)
-    GTEST_SKIP() << "requires #4852 (ARingCC accumulation)";
 
   {
     SCOPED_TRACE("arithmetic: real scalar and mixed point");
