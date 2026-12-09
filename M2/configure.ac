@@ -607,7 +607,7 @@ AC_SUBST(BUILTLIBS)
 #    (Programs linked by this configure script are linked with the options in LIBS.  This allows libraries
 #    dependent on previously detected libraries to be detected by tests that involve linking.
 
-AC_SUBST(LIBLIST, " gc gdbm gmp mpfr mpfi normaliz readline ntl flint factory lapack mpsolve frobby glpk cddlib fplll givaro fflas_ffpack linbox gtest tbb memtailor mathic mathicgb eigen ")
+AC_SUBST(LIBLIST, " gc gdbm gmp mpfr mpfi normaliz readline ntl flint factory mpsolve frobby glpk cddlib fplll givaro fflas_ffpack linbox gtest tbb memtailor mathic mathicgb eigen ")
 # The list LIBLIST is the list of libraries that might be used and linked into M2.
 
 AC_SUBST(PROGLIST, "4ti2 gfan csdp nauty lrslib topcom cohomcalg msolve palp")
@@ -619,7 +619,6 @@ AC_SUBST(PROGLIST, "4ti2 gfan csdp nauty lrslib topcom cohomcalg msolve palp")
 #    mathic needs memtailor
 #    factory needs flint, ntl and gmp; it includes and installs gftables, so doesn't need it separately
 #    libfac has been replaced by code in factory
-#    lapack includes blas, makes both libblas and liblapack
 #    mpfr needs gmp
 #    	  mpfr puts pointers to gmp numbers in thread local variables, unless
 # 	  specially configured, so we shouldn't tell gmp to use libgc (we used to do that)
@@ -643,7 +642,7 @@ AC_SUBST(PROGLIST, "4ti2 gfan csdp nauty lrslib topcom cohomcalg msolve palp")
 #    linbox is provided as an option for experimentation
 #    linbox needs fflas_ffpack and givaro
 #    givaro uses gmp
-#    fflas_ffpack needs givaro and lapack, but fflas_ffpack is just source code, so we don't *have* to build it
+#    fflas_ffpack needs givaro and BLAS/LAPACK, but fflas_ffpack is just source code, so we don't *have* to build it
 #    flint depends on gmp and mpfr
 #    frobby depends on gmp
 #    mpfi needs mpfr
@@ -673,7 +672,7 @@ PKGNAME_fflas_ffpack=fflas-ffpack
 #############################################################################
 
 LIBLIST=" $LIBLIST "
-AC_ARG_ENABLE(build-libraries, AS_HELP_STRING(--enable-build-libraries=...,[list of libraries and programs to build from downloaded source code (e.g., gc gdbm mpfr mpfi readline ntl factory lapack mpsolve frobby glpk cddlib givaro fflas_ffpack linbox 4ti2 gfan normaliz csdp nauty lrslib msolve palp)]),
+AC_ARG_ENABLE(build-libraries, AS_HELP_STRING(--enable-build-libraries=...,[list of libraries and programs to build from downloaded source code (e.g., gc gdbm mpfr mpfi readline ntl factory mpsolve frobby glpk cddlib givaro fflas_ffpack linbox 4ti2 gfan normaliz csdp nauty lrslib msolve palp)]),
     [for i in $enableval
      do case " $LIBLIST $PROGLIST " in
 	    *" $i "*) 
@@ -822,17 +821,12 @@ else if test $SHARED = no -a $TRY_STATIC = yes
      fi
 fi
 
-AS_IF([test $BUILD_lapack = no],
-    [M2_BLAS
-     M2_LAPACK
-     AS_IF([test $m2_blas_ok = no -o $m2_lapack_ok = no],
-         [AC_MSG_NOTICE([blas/lapack not found; will build])
-          BUILD_lapack=yes])])
-AS_IF([test $BUILD_lapack = yes],
-    [dnl we need our patched FFLAS-FFPACK when no CBLAS
-     BUILD_fflas_ffpack=yes
-     BLAS_LIBS=-lrefblas
-     LAPACK_LIBS=-llapack])
+M2_BLAS([], [AC_MSG_ERROR(m4_normalize([no BLAS library found; install one
+    (e.g., OpenBLAS, FlexiBLAS, or the reference BLAS) or specify it using
+    --with-blas or BLAS_LIBS]))])
+M2_LAPACK([], [AC_MSG_ERROR(m4_normalize([no LAPACK library found; install one
+    (e.g., OpenBLAS, FlexiBLAS, or the reference LAPACK) or specify it using
+    --with-lapack or LAPACK_LIBS]))])
 AC_SUBST([LINALGLIBS], ["$LAPACK_LIBS $BLAS_LIBS"])
 
 AC_SUBST([GCOV],[no])
