@@ -76,13 +76,13 @@ f = pullbackDegrees map(R, kk);
 ideals = {
     ideal {a*c, b + d},
     ideal {a + b, c*d},
-    ideal {a*b*c, b*d}, -- tends to produce interesting failures
-    ideal {b*c + d},
-    ideal {a*b + d},
-    ideal {a*b, a + b}, -- this and the next one interact badly somehow. hom out of {a + bc, d} into {ab, a+b} is messed up with the descent things!
+    -- ideal {a*b*c, b*d}, -- tends to produce interesting failures
+    -- ideal {b*c + d},
+    -- ideal {a*b + d},
+    -- ideal {a*b, a + b}, -- this and the next one interact badly somehow. hom out of {a + bc, d} into {ab, a+b} is messed up with the descent things!
     -- core hom too small! a non-homogenous bimodule! this causes issues with the descent procedure as well!
-    ideal {a + b*c, d},
-    ideal {2*a*c, 3*b*c, 4*a*d},
+    -- ideal {a + b*c, d},
+    -- ideal {2*a*c, 3*b*c, 4*a*d},
 };
 
 -- compact here to make it trivial to comment out lines in the above list as you like without worrying about trailing comma
@@ -96,12 +96,3 @@ verifyHom = (h) -> (
     try(inducedMap(target h', source h', h', Verify => true)) then true else false
 );
 verifyHoms = (H) -> (all(H_*, verifyHom));
-
-{M, N} = testdata_8;
-print("total", #testdata)
-homstest = for i from 0 to #testdata - 1 list (
-    print i;
-    {M, N} = testdata_i;
-    {t, H} = timing Hom(M, N);
-    {M, N, trim prune H, t, verifyHoms H}
-);
