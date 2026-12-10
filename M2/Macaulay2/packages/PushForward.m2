@@ -23,7 +23,8 @@ newPackage(
     Keywords => {"Commutative Algebra"},
     AuxiliaryFiles => true,
     PackageImports => {
-        "Complexes" -- compute resolution for Ext
+        "Complexes", -- compute resolution for Ext
+        "CanonicalMaps", -- compute resolution for Ext
     }
 )
 
@@ -38,7 +39,7 @@ export {
     "pushforward",
     "pushforward'",
     "isModuleFinite",
-    "pushFwdGens"
+    "pushFwdGens",
 }
 
 -------------
@@ -255,7 +256,6 @@ makeModuleRankOneFree = (f, N) -> (
         )
     ) else (
         (
-
             X,
             -- the following strange pattern is because this cache value is about to be overwritten.
             -- we must preserve it by storing it in local context before we return the function using it.
@@ -400,6 +400,11 @@ pushFwdOpts = (M) -> if isPushFwd M then M.cache.formation#1#2
 -- Hom / Ext --
 ---------------
 load "./PushForward/Hom.m2"
+
+------------------------
+-- Descent procedures --
+------------------------
+load "./PushForward/descent.m2"
 
 -----------
 -- TESTS --
