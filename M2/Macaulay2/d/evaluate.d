@@ -421,55 +421,50 @@ evalForCode(c:forCode):Expr := (
      else (
 	  hasFromClause := c.fromClause != dummyCode;
 	  hasToClause := c.toClause != dummyCode;
-	  fromvalue := nullE;
-	  tovalue := nullE;
 	  if hasFromClause then (
-	       fromvalue = eval(c.fromClause);
-	       when fromvalue 
+	       fromvalue := eval(c.fromClause);
+	       when fromvalue
 	       is Error do return fromvalue
-	       else nothing);
-	  if hasToClause then (
-	       tovalue = eval(c.toClause);
-	       when tovalue
-	       is Error do return tovalue
-	       else nothing);
-	  if ((hasFromClause && isForLoopIndexSequence(fromvalue)) || (hasToClause && isForLoopIndexSequence(tovalue))) then (
-	       multiIndexLoop = true;
-	       if !hasToClause then return printErrorMessageE(c.fromClause,"expected 'to' clause for sequence index loop");
-	       dimension := if hasFromClause then forLoopIndexSequenceLength(fromvalue) else forLoopIndexSequenceLength(tovalue);
-	       multiIndexDimension = dimension;
-	       if hasToClause && forLoopIndexSequenceLength(tovalue) != dimension then return printErrorMessageE(
-		    c.toClause, "expected sequence or list of length " + tostring(dimension));
-	       if !singleLoopVariable && length(variableFrameIndices) != dimension then return printErrorMessageE(
-		    c.variablePosition, "expected loop variable list of length " + tostring(dimension));
-	       starts = new array(int) len dimension do provide 0;
-	       finishes = new array(int) len dimension do provide 0;
-	       indexes = new array(int) len dimension do provide 0;
-	       if hasFromClause then (
-		    e := fillForLoopIndexBounds(fromvalue,c.fromClause,starts);
-		    when e is Error do return e else nothing);
-	       e := fillForLoopIndexBounds(tovalue,c.toClause,finishes);
-	       when e is Error do return e else nothing;
-	       multiIndexActive = true;
-	       for k from 0 to dimension-1 do (
-		    indexes.k = starts.k;
-		    if starts.k > finishes.k then multiIndexActive = false);
-	       indexValues = new array(Expr) len dimension at k do provide toExpr(starts.k))
-	  else (
-	       if hasFromClause then (
-		    when fromvalue
-		    is f:ZZcell do (
+	       is f:ZZcell do (
 		    if isInt(f) then j = toInt(f)
 		    else return printErrorMessageE(c.fromClause,"expected a small integer"))
-		    else return printErrorMessageE(c.fromClause,"expected an integer"));
-	       if hasToClause then (
+	       else if isForLoopIndexSequence(fromvalue) then (
+		    if !hasToClause then return printErrorMessageE(c.fromClause,"expected 'to' clause for sequence index loop");
+		    multiIndexLoop = true;
+		    multiIndexDimension = forLoopIndexSequenceLength(fromvalue);
+		    if !singleLoopVariable && length(variableFrameIndices) != multiIndexDimension then return printErrorMessageE(
+			 c.variablePosition, "expected loop variable list of length " + tostring(multiIndexDimension));
+		    starts = new array(int) len multiIndexDimension do provide 0;
+		    e := fillForLoopIndexBounds(fromvalue,c.fromClause,starts);
+		    when e is Error do return e else nothing)
+	       else return printErrorMessageE(c.fromClause,"expected an integer"));
+	  if hasToClause then (
+	       tovalue := eval(c.toClause);
+	       when tovalue
+	       is Error do return tovalue
+	       is f:ZZcell do (
+		    if multiIndexLoop then return printErrorMessageE(c.toClause,"expected a sequence or list of integers");
 		    toLimit = true;
-		    when tovalue
-		    is f:ZZcell do (
 		    if isInt(f) then n = toInt(f)
 		    else return printErrorMessageE(c.toClause,"expected a small integer"))
-		    else return printErrorMessageE(c.toClause,"expected an integer")));
-	  );
+	       else (
+		    if !multiIndexLoop then (
+			 if hasFromClause || !isForLoopIndexSequence(tovalue) then return printErrorMessageE(c.toClause,"expected an integer");
+			 multiIndexLoop = true;
+			 multiIndexDimension = forLoopIndexSequenceLength(tovalue);
+			 if !singleLoopVariable && length(variableFrameIndices) != multiIndexDimension then return printErrorMessageE(
+			      c.variablePosition, "expected loop variable list of length " + tostring(multiIndexDimension));
+			 starts = new array(int) len multiIndexDimension do provide 0);
+		    dimension := multiIndexDimension;
+		    finishes = new array(int) len dimension do provide 0;
+		    e := fillForLoopIndexBounds(tovalue,c.toClause,finishes);
+		    when e is Error do return e else nothing;
+		    indexes = new array(int) len dimension do provide 0;
+		    multiIndexActive = true;
+		    for k from 0 to dimension-1 do (
+			 indexes.k = starts.k;
+			 if starts.k > finishes.k then multiIndexActive = false);
+		    indexValues = new array(Expr) len dimension at k do provide toExpr(starts.k))));
      localFrame = Frame(localFrame,c.frameID,c.framesize,false,new Sequence len c.framesize do provide nullE);
      while true do (
 	  if multiIndexLoop then (

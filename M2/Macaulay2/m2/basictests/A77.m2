@@ -120,6 +120,16 @@ assert( (for (a,b) from (2000000000,0) to (-2000000000,0) when a == 2000000000 l
 assert( (for (a,b) from (2147483646,0) to (2147483647,1) list (a,b)) ==
     {(2147483646,0),(2147483646,1),(2147483647,0),(2147483647,1)} )
 
+-- Validate the starting bound before evaluating the ending bound.
+toCalls = 0
+scan({"bad",2^100}, lo -> (
+    assert(try (for a from lo to (toCalls = toCalls+1; 1) do (); false) else true);
+    assert(toCalls == 0)))
+scan({(0,"bad"),(0,2^100),(0,0,0)}, lo -> (
+    assert(try (for (a,b) from lo to (toCalls = toCalls+1; (1,1)) do (); false) else true);
+    assert(toCalls == 0)))
+assert( (for (a,b) to {0,1} list (a,b)) == {(0,0),(0,1)} )
+
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/basictests A77.okay"
 -- End:
