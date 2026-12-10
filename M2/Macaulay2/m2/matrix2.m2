@@ -220,19 +220,23 @@ trim = method (Options => { Strategy => null -* TODO: add DegreeLimit => {} *-})
 trim Ring         := Ring => o -> identity
 trim QuotientRing := Ring => o -> R -> quotient trim(ideal presentation R, o)
 
--- should these trimhooks themselves be persisted across call's to trim?
-protect trimhooks;
-installTrimHook = (M, f) -> M.cache.trimhooks = append(M.cache.trimhooks ?? {}, f)
-runTrimHooks = (M, M') -> for f in M.cache.trimhooks ?? {} do f M'
+trimSafeCacheRegistry = new CacheTable;
+registerTrimSafeCacheKeys = (ks) -> (
+    scan(ks, k -> (
+        if not instance(k, Symbol) then error "trim safe cache registry only accepts symbols as keys";
+        trimSafeCacheRegistry#k = true;
+    ));
+)
+trimSafeCacheKeys = () -> keys trimSafeCacheRegistry
 
--- TODO: the strategies should be separated
 trim Ideal  := Ideal  => opts -> I -> ideal trim(module I, opts)
-trim Module := Module => opts -> M ->(
+trim Module := Module => opts -> M -> (
     N := trimAux(M, opts);
-    -- even on cache hit we run this
-    runTrimHooks(M, N);
+    -- do this outside the cache layer to handle edge cases where M.cache is updated in between calls to trim M
+    for k in trimSafeCacheKeys() do if M.cache#?k then N.cache#k = M.cache#k;
     N
 )
+-- TODO: the strategies should be separated
 trimAux = (M, opts) -> M.cache#(symbol trim => opts) ??= if isFreeModule M then M else tryHooks(
     (trim, Module), (opts, M), (opts, M) -> (
 	if opts.Strategy === null then opts = opts ++ { Strategy => Complement };
@@ -299,7 +303,6 @@ trimAux = (M, opts) -> M.cache#(symbol trim => opts) ??= if isFreeModule M then 
             N = subquotient(F, if N.?generators then compress LLL N.generators, if N.?relations then compress LLL N.relations);
         );
         N.cache.trim = N; -- is this right? what is the point of attaching N to it's own cache?
-        runTrimHooks(M, N);
         N
     )
 )

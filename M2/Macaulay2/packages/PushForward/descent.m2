@@ -28,7 +28,6 @@ pushFwd'(Module, RingMap) := Module => (M, f) -> M.cache#(pushFwd', f) ??= (
 
     result.cache.descend' = descend';
     result.cache.descend = descend;
-    installTrimHook(result, t -> (t.cache.descend = descend; t.cache.descend' = descend'));
     result
 )
 
@@ -64,6 +63,7 @@ descend'(Module, Matrix) := Matrix => (M, m) -> (
     if not M.cache.?descend' then error "no descent methods installed for this module";
     M.cache.descend' m
 )
+registerTrimSafeCacheKeys({symbol descend, symbol descend'})
 
 -------------------
 end

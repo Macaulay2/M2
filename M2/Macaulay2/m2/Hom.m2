@@ -53,8 +53,6 @@ Hom(Module, Module) := Module => opts -> (M, N) -> (
     Y#cachekey ??= (
         H := runHooks((Hom, Module, Module), (opts, M, N), Strategy => opts.Strategy);
         if H === null then error "Hom: no strategy found for the given input";
-        -- force homomorphism and homomorphism' keys to persist
-        installTrimHook(H, t -> (t.cache.homomorphism = H.cache.homomorphism; t.cache.homomorphism' = H.cache.homomorphism'));
         H = if opts.MinimalGenerators then trim H else H;
         H.cache.formation = FunctionApplication { Hom, (M, N, opts) };
         H
@@ -149,6 +147,7 @@ homomorphism' Matrix := Matrix => opts -> f -> (
     H := Hom(source f, target f, opts);
     H.cache.homomorphism' f
 )
+registerTrimSafeCacheKeys({symbol homomorphism, symbol homomorphism'})
 
 -----------------------------------------------------------------------------
 
