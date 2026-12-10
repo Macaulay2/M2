@@ -120,6 +120,38 @@ homomorphism'(RingMap, Matrix) := Matrix => opts -> (f, L) -> (
     result // H.cache.toambienthommodule
 )
 
+-- for computing Hom out of a bimodule over a skew-ring as a module over that ring
+addHook((Hom, Module, Module), Strategy => SkewCommutative, (opts, M, N) -> (
+    R := ring M;
+    if not isSkewCommutative R then return null;
+    if not isBimodule M then error "Hom: from one-sided module requires an explicit pushFwd map. See Hom(RingMap, Module, Module)";
+
+    f := flatCenterMap R;
+    auxH := Hom(f, M, N);
+    H := pushFwd'(auxH, f);
+    H.cache.homomorphism = (h) -> homomorphism descend h;
+    H.cache.homomorphism' = (X) -> descend'(H, homomorphism'(f, X));
+    H
+))
+
+flatCenterMap = method()
+flatCenterMap(Ring) := Ring => R -> R.cache.flatCenterMap ??= (
+    if not isSkewCommutative R then error "flatCenterMap requires skew commutative ring";
+    map(R, prune (R / ideal apply(R.SkewCommutative, i -> R_i)))
+)
+
+-- functoriality for Hom over skew-rings
+-- todo just stashing these here pending hookifying the Hom methods so that a hook can be installed
+SkewHom = method(Options => options Hom)
+SkewHom(Matrix, Module) := Matrix => o -> (F, N) -> (
+    toModule := Hom(source F, N, o);
+    fromModule := Hom(target F, N, o);
+    f := flatCenterMap ring N;
+    map(toModule, fromModule, matrix {(x -> descend'(toModule, x)) \ (Hom(f, F, N) * (descend \ fromModule_*))})
+)
+SkewHom(Module, Matrix) := Matrix => o -> (M, g) -> ()
+SkewHom(Matrix, Matrix) := Matrix => o -> (f, g) -> SkewHom(source f, g, o) * SkewHom(f, source g, o)
+
 End(RingMap, Ring)   :=
 End(RingMap, Ideal)  := Module => o -> (f, X) -> Hom(f, module X, module X, o)
 End(RingMap, Module) := Module => o -> (f, M) -> Hom(f, M, M, o)
@@ -127,12 +159,6 @@ End(RingMap, Module) := Module => o -> (f, M) -> Hom(f, M, M, o)
 -- todo: support dual via this approach
 -- dual(RingMap, Module)
 -- dual(RingMap, Matrix)
-
--- todo: if M is a bimodule, then we should be able to construct Hom(M, N) as an
--- R-module but some work is required to get macaulay2 to put the correct module
--- structure in the non-commutative case. it is unclear if the above pushFwd
--- shenanigans could be sidestepped in favor of a more direct construction in
--- the bimodule case.
 
 --- Ext ---
 Ext(ZZ, RingMap, Ring, Ring)   :=

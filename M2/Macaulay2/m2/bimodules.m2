@@ -2,7 +2,6 @@ isBimodule = method()
 isBimodule Module := Boolean => (M) -> M.cache.isBimodule ??= (
     R := ring M;
     if isCommutative R then return true;
-    if isSkewCommutative R and isHomogeneous M then return true;
 
     mrels := image relations M;
     mgens := image generators M;

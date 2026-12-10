@@ -220,71 +220,89 @@ trim = method (Options => { Strategy => null -* TODO: add DegreeLimit => {} *-})
 trim Ring         := Ring => o -> identity
 trim QuotientRing := Ring => o -> R -> quotient trim(ideal presentation R, o)
 
+-- should these trimhooks themselves be persisted across call's to trim?
+protect trimhooks;
+installTrimHook = (M, f) -> M.cache.trimhooks = append(M.cache.trimhooks ?? {}, f)
+runTrimHooks = (M, M') -> for f in M.cache.trimhooks ?? {} do f M'
+
 -- TODO: the strategies should be separated
 trim Ideal  := Ideal  => opts -> I -> ideal trim(module I, opts)
-trim Module := Module => opts -> M -> M.cache#(symbol trim => opts) ??= if isFreeModule M then M else tryHooks(
+trim Module := Module => opts -> M ->(
+    N := trimAux(M, opts);
+    -- even on cache hit we run this
+    runTrimHooks(M, N);
+    N
+)
+trimAux = (M, opts) -> M.cache#(symbol trim => opts) ??= if isFreeModule M then M else tryHooks(
     (trim, Module), (opts, M), (opts, M) -> (
 	if opts.Strategy === null then opts = opts ++ { Strategy => Complement };
-	  -- we preserve the ambient free module of which M is subquotient and try to minimize the generators and relations
-	  --   without computing an entire gb
-	  -- does using "complement" as in "mingens Module" above offer a benefit?
- 	  mingb := m -> gb (m, StopWithMinimalGenerators=>true, Syzygies=>false, ChangeMatrix=>false);
-	  zr := f -> if f === null or f == 0 then null else f;
-	  F := ambient M;
-	  epi := g -> -1 === rawGBContains(g, rawIdentity(raw F,0));
-     	  if not M.?generators then M = subquotient(ambient M,id_(ambient M),if M.?relations then M.relations);
-	  N := (
-	       if M.?relations then (
-		    if opts.Strategy === Complement then (
-			 gns := mingens(M,opts);
-			 rlns := mingens(image M.relations,opts);
-			 gns' := mingb gns;
-			 gns = if not epi raw gns' then mingens gns';
-			 if gns === M.generators and rlns === M.relations then M
-			 else subquotient(F, gns, zr rlns))
-		    else if opts.Strategy === Inhomogeneous then (
-			 tot := mingb fullgens M;
-		    	 rel := mingb(M.relations);
-			 if tot === M.generators and rel === M.relations 
-			 then M
-			 else subquotient(F, if not epi raw tot then mingens mingb (mingens tot % rel), zr mingens rel ))
-		    else error "trim: unrecognized Strategy option")
-	       else (
-		    if opts.Strategy === Complement then (
-			 g := mingens(M,opts);
-			 if g === M.generators then M else (
-			      M' := image g;
-			      -- The code below was intended to give M' a cheap Groebner basis,
-     			      -- but we comment out it, because even if Syzygies is set to false, ChangeMatrix might have been true, and we don't record that somehow.
-			      -- Mgc := M.generators.cache;
-			      -- M'gc := M'.generators.cache;
-			      -- scan(pairs Mgc, (k,v) -> (
-			      -- 		if instance(k,GroebnerBasisOptions) then (
-			      -- 		     if not k.Syzygies then M'gc#k = v
-			      -- 		     else (
-			      -- 			  k' := new GroebnerBasisOptions from {
-			      -- 			       HardDegreeLimit => k.HardDegreeLimit,
-			      -- 			       Syzygies => false,
-			      -- 			       SyzygyRows => 0
-			      -- 			       };
-			      -- 			  M'gc#k' = v; -- the gb, v, may actually have syzygies, but they won't be accessed
-			      -- 			  )
-			      -- 		     );
-			      -- 		));
-			      M'))
-		    else if opts.Strategy === Inhomogeneous then (
-	  	    	 tot = mingb M.generators;
-		    	 subquotient(F, if not epi raw tot then mingens tot, ))
-		    else error "trim: unrecognized Strategy option"));
-	  if N.?generators and epi raw mingb N.generators then N = subquotient(ambient N,,if N.?relations then N.relations);
-	  -- TODO: make into a separate hook
-	  if ring M === ZZ then (
-	       LLLBases := needsPackage "LLLBases";
-	       LLL := value LLLBases.Dictionary#"LLL";
-	       N = subquotient(F, if N.?generators then compress LLL N.generators, if N.?relations then compress LLL N.relations);
-	       );
-	  N.cache.trim = N;
-	  N))
+        -- we preserve the ambient free module of which M is subquotient and try to minimize the generators and relations
+        --   without computing an entire gb
+        -- does using "complement" as in "mingens Module" above offer a benefit?
+        mingb := m -> gb (m, StopWithMinimalGenerators=>true, Syzygies=>false, ChangeMatrix=>false);
+        zr := f -> if f === null or f == 0 then null else f;
+        F := ambient M;
+        epi := g -> -1 === rawGBContains(g, rawIdentity(raw F,0));
+        if not M.?generators then M = subquotient(ambient M,id_(ambient M),if M.?relations then M.relations);
+        N := (
+            if M.?relations then (
+                if opts.Strategy === Complement then (
+                    gns := mingens(M,opts);
+                    rlns := mingens(image M.relations,opts);
+                    gns' := mingb gns;
+                    gns = if not epi raw gns' then mingens gns';
+                    if gns === M.generators and rlns === M.relations then M
+                    else subquotient(F, gns, zr rlns)
+                ) else if opts.Strategy === Inhomogeneous then (
+                    tot := mingb fullgens M;
+                    rel := mingb(M.relations);
+                    if tot === M.generators and rel === M.relations
+                    then M
+                    else subquotient(F, if not epi raw tot then mingens mingb (mingens tot % rel), zr mingens rel)
+                )
+                else error "trim: unrecognized Strategy option"
+            ) else (
+                if opts.Strategy === Complement then (
+                    g := mingens(M,opts);
+                    if g === M.generators then M else (
+                        image g
+                        -- M' := image g;
+                        -- The code below was intended to give M' a cheap Groebner basis,
+                        -- but we comment out it, because even if Syzygies is set to false, ChangeMatrix might have been true, and we don't record that somehow.
+                        -- Mgc := M.generators.cache;
+                        -- M'gc := M'.generators.cache;
+                        -- scan(pairs Mgc, (k,v) -> (
+                        -- 		if instance(k,GroebnerBasisOptions) then (
+                        -- 		     if not k.Syzygies then M'gc#k = v
+                        -- 		     else (
+                        -- 			  k' := new GroebnerBasisOptions from {
+                        -- 			       HardDegreeLimit => k.HardDegreeLimit,
+                        -- 			       Syzygies => false,
+                        -- 			       SyzygyRows => 0
+                        -- 			       };
+                        -- 			  M'gc#k' = v; -- the gb, v, may actually have syzygies, but they won't be accessed
+                        -- 			  )
+                        -- 		     );
+                        -- 		));
+                    )
+                ) else if opts.Strategy === Inhomogeneous then (
+                    tot = mingb M.generators;
+                    subquotient(F, if not epi raw tot then mingens tot, )
+                ) else error "trim: unrecognized Strategy option"
+            )
+        );
+        if N.?generators and epi raw mingb N.generators then N = subquotient(ambient N,,if N.?relations then N.relations);
+        -- TODO: make into a separate hook
+        if ring M === ZZ then (
+            LLLBases := needsPackage "LLLBases";
+            LLL := value LLLBases.Dictionary#"LLL";
+            N = subquotient(F, if N.?generators then compress LLL N.generators, if N.?relations then compress LLL N.relations);
+        );
+        N.cache.trim = N; -- is this right? what is the point of attaching N to it's own cache?
+        runTrimHooks(M, N);
+        N
+    )
+)
 
 trimPID := M -> if M.?relations then (if M.?generators then trimPID image generators M else ambient M) / trimPID image relations M else if not M.?generators then M else (
     f := presentation M;

@@ -17,21 +17,18 @@ pushFwd'(Module, RingMap) := Module => (M, f) -> M.cache#(pushFwd', f) ??= (
     cokermap := cokernelMap relsR;
     result := target cokermap;
 
-    tomap := (x) -> (
-        if instance(x, Vector) then x = matrix x;
-        cokermap * (f ** matrix x)
-    );
+    descend' := (x) -> cokermap * (f ** matrix x);
 
     spl := splitProjection f;
-    frommap := (y) -> (
-        if instance(y, Vector) then y = matrix y;
+    descend := (y) -> (
         y' := y // cokermap;
         x' := matrix for a in flatten entries y' list {spl * pushforward(f, a)};
         map(M, source x', x')
     );
 
-    result.cache.tomap = tomap;
-    result.cache.frommap = frommap;
+    result.cache.descend' = descend';
+    result.cache.descend = descend;
+    installTrimHook(result, t -> (t.cache.descend = descend; t.cache.descend' = descend'));
     result
 )
 
@@ -50,6 +47,22 @@ splitProjection = (f) -> f.cache.splitProjection ??= (
         if G =!= null and isWellDefined G and G*F == id_D then return G
     );
     error "cannot find splitting map";
+)
+
+-- for raising and lowering elements between a module and it's pushFwd' form
+descend = method()
+descend(Vector) := Matrix => v -> descend matrix v
+descend(Matrix) := Matrix => m -> (
+    M := target m;
+    if not M.cache.?descend then error "no descent methods installed for this module";
+    M.cache.descend m
+)
+
+descend' = method()
+descend'(Module, Vector) := Matrix => (M, v) -> descend'(M, matrix v)
+descend'(Module, Matrix) := Matrix => (M, m) -> (
+    if not M.cache.?descend' then error "no descent methods installed for this module";
+    M.cache.descend' m
 )
 
 -------------------

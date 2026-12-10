@@ -40,12 +40,6 @@ export {
     "pushforward'",
     "isModuleFinite",
     "pushFwdGens",
-
-    -- included for testing. package interface must be polished
-    "frommap",
-    "tomap",
-    "pushFwd'",
-    "homdescentdata"
 }
 
 -------------

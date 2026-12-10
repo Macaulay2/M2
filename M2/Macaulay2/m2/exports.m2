@@ -1247,6 +1247,8 @@ export {
 	"transpose",
 	"trap",
 	"trim",
+    "installTrimHook",
+    "runTrimHooks",
 	"true",
 	"truncate",
 	"truncateOutput",

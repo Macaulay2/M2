@@ -53,19 +53,9 @@ Hom(Module, Module) := Module => opts -> (M, N) -> (
     Y#cachekey ??= (
         H := runHooks((Hom, Module, Module), (opts, M, N), Strategy => opts.Strategy);
         if H === null then error "Hom: no strategy found for the given input";
-        -- a hack: we really want to type "Hom(M, N) = ..."
-        H = if opts.MinimalGenerators then (
-            H' := trim H;
-            H'.cache.homomorphism = H.cache.homomorphism;
-            H'.cache.homomorphism' = (
-                hom' := H.cache.homomorphism';
-                (f) -> (
-                    h := hom' f;
-                    map(H', source h, h)
-                )
-            );
-            H'
-        ) else H;
+        -- force homomorphism and homomorphism' keys to persist
+        installTrimHook(H, t -> (t.cache.homomorphism = H.cache.homomorphism; t.cache.homomorphism' = H.cache.homomorphism'));
+        H = if opts.MinimalGenerators then trim H else H;
         H.cache.formation = FunctionApplication { Hom, (M, N, opts) };
         H
     )
@@ -104,27 +94,7 @@ addHook((Hom, Module, Module), Strategy => Syzygies, (opts, M, N) -> (
     H
 ))
 
-addHook((Hom, Module, Module), Strategy => SkewCommutative, (opts, M, N) -> (
-    R := ring M;
-    if not isSkewCommutative R then return null;
-    if not isBimodule M then error "Hom: from one-sided module requires an explicit pushFwd map. See Hom(RingMap, Module, Module)";
-
-    R' := prune (R / ideal apply(R.SkewCommutative, i -> R_i));
-    f := map(R, R');
-
-    PushForward := needsPackage "PushForward";
-    pushFwd' := value PushForward.Dictionary#"pushFwd'";
-    tomap := value PushForward.Dictionary#"tomap";
-    frommap := value PushForward.Dictionary#"frommap";
-
-    auxH := Hom(f, M, N);
-    H := pushFwd'(auxH, f);
-    H.cache.homomorphism = (h) -> auxH.cache.homomorphism H.cache#frommap h;
-    H.cache.homomorphism' = (X) -> H.cache#tomap homomorphism'(f, X);
-    H
-))
-
-
+-- hookify to handle skew hom cases
 Hom(Matrix, Module) := Matrix => o -> (f, N) -> inducedMap(Hom(source f, N, o), Hom(target f, N, o), transpose cover f ** N, Verify => false)
 Hom(Module, Matrix) := Matrix => o -> (M, g) -> inducedMap(Hom(M, target g, o), Hom(M, source g, o),      dual cover M ** g, Verify => false)
 Hom(Matrix, Matrix) := Matrix => o -> (f, g) -> Hom(source f, g, o) * Hom(f, source g, o)
@@ -132,6 +102,7 @@ Hom(Matrix, Matrix) := Matrix => o -> (f, g) -> Hom(source f, g, o) * Hom(f, sou
 -----------------------------------------------------------------------------
 
 -- TODO: compare speed with Hom(M, R^1)
+-- todo: handle skew-rings correctly
 dual Module := Module => {} >> o -> F -> F.cache.dual ??= (
     if isFreeModule F then return new Module from (ring F,rawDual raw F);
     -- todo: enable the following two lines that guard against using this method in cases where the computation is incorrect
