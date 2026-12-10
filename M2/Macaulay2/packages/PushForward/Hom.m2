@@ -142,19 +142,20 @@ addHook((Hom, Module, Module), Strategy => SkewCommutative, (opts, M, N) -> (
     H
 ))
 addHook((Hom, Matrix, Module), Strategy => SkewCommutative, (opts, F, N) -> (
-    if not isSkewCommutative ring R then return null;
-    toModule := Hom(source F, N, o);
-    fromModule := Hom(target F, N, o);
+    if not isSkewCommutative ring N then return null;
+    fromModule := Hom(target F, N, opts);
+    toModule := Hom(source F, N, opts);
     f := flatCenterMap ring N;
+    -- is using the pushforward of F on the nose really the right thing to do here?
+    -- i am suspicious
     map(toModule, fromModule, matrix {(x -> descend'(toModule, x)) \ (Hom(f, F, N) * (descend \ fromModule_*))})
 ))
-addHook((Hom, Module, Matrix), Strategy => SkewCommutative, (opts, M, F) -> (
-    if not isSkewCommutative ring R then return null;
-    -- todo this needs fixing up this is the other hook
-    toModule := Hom(source F, N, o);
-    fromModule := Hom(target F, N, o);
-    f := flatCenterMap ring N;
-    map(toModule, fromModule, matrix {(x -> descend'(toModule, x)) \ (Hom(f, F, N) * (descend \ fromModule_*))})
+addHook((Hom, Module, Matrix), Strategy => SkewCommutative, (opts, M, G) -> (
+    if not isSkewCommutative ring M then return null;
+    fromModule := Hom(M, source G, opts);
+    toModule := Hom(M, target G, opts);
+    f := flatCenterMap ring M;
+    map(toModule, fromModule, matrix {(x -> descend'(toModule, x)) \ (Hom(f, M, G) * (descend \ fromModule_*))})
 ))
 
 End(RingMap, Ring)   :=

@@ -93,25 +93,25 @@ addHook((Hom, Module, Module), Strategy => Syzygies, (opts, M, N) -> (
 ))
 registerTrimSafeCacheKeys({symbol homomorphism, symbol homomorphism'})
 
-Hom(Matrix, Module) := Matrix => o -> (f, N) -> (
+Hom(Matrix, Module) := Matrix => opts -> (f, N) -> (
     F := runHooks((Hom, Matrix, Module), (opts, f, N), Strategy => opts.Strategy);
     if F === null then error "Hom: no strategy found for the given input";
     F
 )
 addHook((Hom, Matrix, Module), Strategy => Default, (opts, f, N) -> (
-    inducedMap(Hom(source f, N, o), Hom(target f, N, o), transpose cover f ** N, Verify => false)
+    inducedMap(Hom(source f, N, opts), Hom(target f, N, opts), transpose cover f ** N, Verify => false)
 ))
 
-Hom(Module, Matrix) := Matrix => o -> (M, f) -> (
+Hom(Module, Matrix) := Matrix => opts -> (M, f) -> (
     F := runHooks((Hom, Module, Matrix), (opts, M, f), Strategy => opts.Strategy);
     if F === null then error "Hom: no strategy found for the given input";
     F
 )
-addHook((Hom, Module, Matrix), Strategy => Default, (opts, M, f) -> (
-    inducedMap(Hom(M, target g, o), Hom(M, source g, o), dual cover M ** g, Verify => false)
+addHook((Hom, Module, Matrix), Strategy => Default, (opts, M, g) -> (
+    inducedMap(Hom(M, target g, opts), Hom(M, source g, opts), dual cover M ** g, Verify => false)
 ))
 
-Hom(Matrix, Matrix) := Matrix => o -> (f, g) -> Hom(source f, g, o) * Hom(f, source g, o)
+Hom(Matrix, Matrix) := Matrix => opts -> (f, g) -> Hom(source f, g, opts) * Hom(f, source g, opts)
 
 -----------------------------------------------------------------------------
 
