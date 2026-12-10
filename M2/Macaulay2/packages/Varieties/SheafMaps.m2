@@ -750,36 +750,6 @@ dual SheafMap := SheafMap => options(dual, Matrix) >> opts -> f -> (
     f.cache#key = (opts,h);
     h)
 
--- A free symmetric power uses weakly increasing tuples in engine order.
--- For a presented module, Core uses the ordered monomials in the degree-d
--- part of its symmetric algebra, modulo the relations of that algebra.
-symmetricPowerMonomials := (d, M, A) -> (
-    if isFreeModule M then return freeSymmetricMonomials(d, M);
-    key := (symbol symmetricPowerMonomials, d);
-    M.cache#key ??= matrix entries basis(d, A, SourceRing => ring M, Degree => {d, degreeLength ring M:0}))
-
-symmetricPowerMatrix := (d, m) -> (
-    M := source m; N := target m;
-    P := sheafSymmetricPowerModule(d, M); Q := sheafSymmetricPowerModule(d, N);
-    k := apply(degree m, e -> d*e);
-    if numgens P == 0 or numgens Q == 0 or m == 0 then return map(Q, P, 0, Degree => k);
-    if isFreeModule M and isFreeModule N and numrows m == 1
-    then return map(Q, P, symmetricPower(d, m), Degree => k);
-    -- Over a nonfield base the presentation uses all the monomials of the
-    -- free cover. Substitution on covers descends modulo the power relations.
-    integral := not isField coefficientRing ring m;
-    F := if integral then cover N else N;
-    A := symmetricAlgebra F;
-    -- Substitute each column for a generator and expand over the base ring.
-    -- This computes ordinary symmetric powers in every characteristic.
-    images := if integral or isFreeModule M then symmetricPower(d, vars A * promote(cover m, A))
-        else (
-            B := symmetricAlgebra M;
-            (symmetricAlgebra(A, B, m)) symmetricPowerMonomials(d, M, B));
-    mons := symmetricPowerMonomials(d, F, A);
-    c := last coefficients(images, Variables => gens A, Monomials => mons);
-    map(Q, P, sub(c, ring m), Degree => k))
-
 sheafPowerAction := (power, d, f, opts) -> (
     if d == 1 then return f;
     -- Consecutive uses of a differential need its same power. Keep the
@@ -792,7 +762,7 @@ sheafPowerAction := (power, d, f, opts) -> (
     X := variety f;
     M := module source f;
     N := module target f;
-    onObject := L -> if power === symmetricPower then sheafSymmetricPowerModule(d, L) else exteriorPower(d, L, opts);
+    onObject := L -> if power === symmetricPower then symmetricPower(d, L) else exteriorPower(d, L, opts);
     P := sheaf(X, onObject M);
     if d <= 0 then return id_P;
     m := preferredSheafMatrix f;
@@ -800,7 +770,7 @@ sheafPowerAction := (power, d, f, opts) -> (
     k := apply(degree m, e -> d*e);
     Q := sheaf(X, onObject N);
     if module P == 0 or module Q == 0 or m == 0 then return map(Q, P, map(module Q, module P, 0, Degree => k));
-    onMatrix := h -> if power === symmetricPower then symmetricPowerMatrix(d, h) else (
+    onMatrix := h -> if power === symmetricPower then symmetricPower(d, h) else (
         a := exteriorPower(d, h, opts);
         map(target a, source a, a, Degree => apply(degree h, e -> d*e)));
     T := source m;

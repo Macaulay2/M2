@@ -436,24 +436,9 @@ component(CoherentSheaf, Thing) := (F, k) -> (
 
 -- multilinear ops
 -- TODO: document
-freeSymmetricMonomials = (d, F) -> (
-    F.cache#(symbol freeSymmetricMonomials, d) ??= symmetricPower(d, vars symmetricAlgebra F))
-
-sheafSymmetricPowerModule = (d, M) -> (
-    R := ring M;
-    if d <= 1 or isFreeModule M or isField coefficientRing R then return symmetricPower(d, M);
-    -- In a presentation F -> M, the relations of Sym^d M are products
-    -- of the linear relations with every degree-(d-1) monomial of F.
-    M.cache#(symbol sheafSymmetricPowerModule, d) ??= (
-        r := presentation M; F := target r;
-        A := symmetricAlgebra F;
-        products := (vars A * promote(r, A)) ** freeSymmetricMonomials(d-1, F);
-        c := last coefficients(products, Variables => gens A, Monomials => freeSymmetricMonomials(d, F));
-        coker map(symmetricPower(d, F), source r ** symmetricPower(d-1, F), sub(c, R), Degree => toList(degreeLength R:0))))
-
 determinant        CoherentSheaf  := CoherentSheaf => o ->     F  -> exteriorPower(rank F, F, o)
 exteriorPower (ZZ, CoherentSheaf) := CoherentSheaf => o -> (i, F) -> if i === 1 then F else sheaf(F.variety, exteriorPower(i, F.module, o))
-symmetricPower(ZZ, CoherentSheaf) := CoherentSheaf =>      (i, F) -> if i === 1 then F else sheaf(F.variety, sheafSymmetricPowerModule(i, F.module))
+symmetricPower(ZZ, CoherentSheaf) := CoherentSheaf =>      (i, F) -> if i === 1 then F else sheaf(F.variety, symmetricPower(i, F.module))
 
 annihilator CoherentSheaf := Ideal => o -> F -> annihilator(module F, o)
 
