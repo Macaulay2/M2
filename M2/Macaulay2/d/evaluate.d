@@ -30,6 +30,10 @@ export chars := new array(Expr) len 256 do (
 	i = i+1;
 	));
 
+-- The tuple branch replaces these shared empty arrays before using them.
+emptyForLoopIndexes := array(int)();
+emptyForLoopIndexValues := array(Expr)();
+
 -- symbols for iteration; will be reassigned at top level
 export iteratorS := setupvar("iterator", nullE);
 export nextS := setupvar("next", nullE);
@@ -382,10 +386,10 @@ evalForCode(c:forCode):Expr := (
      j := 0;				    -- the value of the loop variable if it's an integer loop, else the index in the list if it's "for i in w ..."
      w := emptySequence;				    -- the list x when it's "for i in w ..."
      n := 0;				    -- the upper bound on j, if there is a toClause.
-     starts := new array(int) len 0 do provide 0;
-     finishes := new array(int) len 0 do provide 0;
-     indexes := new array(int) len 0 do provide 0;
-     indexValues := new array(Expr) len 0 do provide nullE;
+     starts := emptyForLoopIndexes;
+     finishes := emptyForLoopIndexes;
+     indexes := emptyForLoopIndexes;
+     indexValues := emptyForLoopIndexValues;
      iter := nullE;                         -- iterator
      nextfunc := nullE;                     -- next function for iterator
      listLoop := false;
