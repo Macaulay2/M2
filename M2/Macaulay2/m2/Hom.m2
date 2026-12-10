@@ -91,6 +91,7 @@ addHook((Hom, Module, Module), Strategy => Syzygies, (opts, M, N) -> (
     H.cache.homomorphism' = f -> adjoint(f, module ring f, source f, opts);
     H
 ))
+registerTrimSafeCacheKeys({symbol homomorphism, symbol homomorphism'})
 
 -- hookify to handle skew hom cases
 Hom(Matrix, Module) := Matrix => o -> (f, N) -> inducedMap(Hom(source f, N, o), Hom(target f, N, o), transpose cover f ** N, Verify => false)
@@ -147,7 +148,6 @@ homomorphism' Matrix := Matrix => opts -> f -> (
     H := Hom(source f, target f, opts);
     H.cache.homomorphism' f
 )
-registerTrimSafeCacheKeys({symbol homomorphism, symbol homomorphism'})
 
 -----------------------------------------------------------------------------
 

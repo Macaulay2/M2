@@ -49,7 +49,6 @@ Hom(RingMap, Module, Module) := Module => opts -> (f, M, N) -> (
             CHoms := apply(Cs, C -> Hom(f, C, N));
             auxH := directSum(CHoms);
             H = if opts.MinimalGenerators then trim auxH else auxH;
-            H.cache.components = auxH.cache.components;
             remap := inducedMap(auxH, H);
             H.cache.homomorphism = (h) -> (
                 -- do some decomposition song and dance here to map things around
@@ -76,6 +75,7 @@ Hom(RingMap, Module, Module) := Module => opts -> (f, M, N) -> (
         H
     )
 )
+registerTrimSafeCacheKeys {symbol toambienthommodule, symbol descentdata}
 
 
 -- induced map: Hom(f, target F, M) -> Hom(f, source F, M)

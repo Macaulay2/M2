@@ -229,6 +229,9 @@ registerTrimSafeCacheKeys = (ks) -> (
 )
 trimSafeCacheKeys = () -> keys trimSafeCacheRegistry
 
+-- the natural place to register components is in matrix.m2 but that is loaded before this
+registerTrimSafeCacheKeys({symbol components})
+
 trim Ideal  := Ideal  => opts -> I -> ideal trim(module I, opts)
 trim Module := Module => opts -> M -> (
     N := trimAux(M, opts);

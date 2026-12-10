@@ -30,6 +30,7 @@ pushFwd'(Module, RingMap) := Module => (M, f) -> M.cache#(pushFwd', f) ??= (
     result.cache.descend = descend;
     result
 )
+registerTrimSafeCacheKeys({symbol descend, symbol descend'})
 
 -- given a ring map f: S -> R that includes S^1 as an R-module direct summand of pushFwd(f, R^1)
 -- return the associated projection map from pushFwd(f, R^1) -> S^1
@@ -63,7 +64,6 @@ descend'(Module, Matrix) := Matrix => (M, m) -> (
     if not M.cache.?descend' then error "no descent methods installed for this module";
     M.cache.descend' m
 )
-registerTrimSafeCacheKeys({symbol descend, symbol descend'})
 
 -------------------
 end
