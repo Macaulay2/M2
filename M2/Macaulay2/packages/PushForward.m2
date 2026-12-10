@@ -24,7 +24,7 @@ newPackage(
     AuxiliaryFiles => true,
     PackageImports => {
         "Complexes", -- compute resolution for Ext
-        "CanonicalMaps", -- compute resolution for Ext
+        "CanonicalMaps",
     }
 )
 
@@ -201,7 +201,15 @@ makeModule(RingMap, Module) := (f, N) -> (
     prunedN := prune N;
     auxN := ambient prunedN/image relations prunedN;
     k := (numgens ambient prunedN) * (numgens source matR);
-    sourceGens := gens prunedN ** matR;
+    sourceGens := (
+        -- avoid use of tensor products for forming this matrix.
+        -- In the non-commutative case, tensor product depends on pushforward!
+        Rgens := flatten entries matR;
+        Ngens := prunedN_*;
+        -- the order of elements here is load-bearing as the pf / pf' methods
+        -- defined below depend on it for correctness
+        matrix flatten((g -> (r -> r * g) \\ Ngens) \\ Rgens)
+    );
     mp := if isHomogeneous f then
         try(map(auxN, , f, sourceGens)) else map(auxN, S^k, f, sourceGens)
     else

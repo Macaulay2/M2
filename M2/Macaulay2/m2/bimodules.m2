@@ -1,11 +1,18 @@
 isBimodule = method()
 isBimodule Module := Boolean => (M) -> M.cache.isBimodule ??= (
     R := ring M;
-    if isCommutative R then return true;
+    if isCommutative R or isFreeModule M then return true;
 
-    mrels := image relations M;
-    mgens := image generators M;
-    all(generators ring M, r -> isSubset(mrels*r, mrels) and isSubset(mgens * r, mgens))
+    mrels := relations M;
+    relentries := entries mrels;
+    mgens := generators M;
+    genentries := entries mgens;
+
+    -- all multiplications are between ring elements so no tensor products are involved
+    all(generators ring M, r -> (
+        (mrels == 0 or isSubset(image matrix(relentries * r), image mrels)) and
+            (mgens == 0 or isSubset(image matrix(genentries * r), image mgens))
+    ))
 );
 
 -- compute the natural right multiplication product m * r

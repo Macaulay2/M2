@@ -28,36 +28,57 @@ Module + Module := Module => (M,N) -> (
 tensor(Thing, Thing) := true >> opts -> (M, N) -> M ** N
 undocumented' (tensor, Thing, Thing)
 
+makeModuleTensorCacheKey = (M, N) -> (
+    (
+        tensor, M, N,
+        if M.cache.?formation then M.cache.formation,
+        if N.cache.?formation then N.cache.formation
+    )
+)
+
 Module ** Module := Module => (M, N) -> tensor(M, N)
 Module^** ZZ     := Module => (F, n) -> BinaryPowerMethod(F, n, tensor, module @@ ring, dual)
 tensor(Module, Module) := Module => {} >> opts -> (M, N) -> (
-     (oM,oN) := (M,N);
-     Y := youngest(M.cache.cache,N.cache.cache);
-     if Y#?(symbol **,M,N) then return Y#(symbol **,M,N);
-     if M.?generators and not isFreeModule N
-     or N.?generators and not isFreeModule M then (
-	  if M.?generators then M = cokernel presentation M;
-	  if N.?generators then N = cokernel presentation N;
-	  );
-     R := ring M;
-     if R =!= ring N then error "expected modules over the same ring";
-     T := if isFreeModule M then (
-	       if isFreeModule N then (
-		    new Module from (R, raw M ** raw N)
-		    )
-	       else subquotient(
-		    if N.?generators then M ** N.generators,
-		    if N.?relations then M ** N.relations))
-	  else (
-	       if isFreeModule N then (
-		    subquotient(
-			 if M.?generators then M.generators ** N,
-			 if M.?relations then M.relations ** N))
-	       else cokernel map(R, rawModuleTensor( raw M.relations, raw N.relations )));
-     Y#(symbol **,oM,oN) = T;
-     -- we do not set T.cache.components, as "components" is for sums, not tensor products
-     T.cache.formation = FunctionApplication (tensor, (M,N));
-     T)
+    Y := youngest(M.cache.cache, N.cache.cache);
+    cacheKey := makeModuleTensorCacheKey(M, N);
+    Y#cacheKey ??= (
+        -- todo: doesn't support passing strategy
+        T := runHooks((tensor, Module, Module), (opts, M, N), Strategy => null);
+        if T === null then error "tensor: no strategy found for the given input";
+        -- we do not set T.cache.components, as "components" is for sums, not tensor products
+        T.cache.formation = FunctionApplication (tensor, (M, N));
+        T
+    )
+)
+
+-- todo: should this hook be split into 2+ hooks?
+addHook((tensor, Module, Module), Strategy => Default, (opts, M, N) -> (
+    R := ring M;
+    if R =!= ring N then error "expected modules over the same ring";
+
+    if M.?generators and not isFreeModule N or N.?generators and not isFreeModule M then (
+        if M.?generators then M = cokernel presentation M;
+        if N.?generators then N = cokernel presentation N;
+    );
+
+    T := if isFreeModule M then (
+        if isFreeModule N then (
+            new Module from (R, raw M ** raw N)
+        ) else subquotient(
+            if N.?generators then M ** N.generators,
+            if N.?relations then M ** N.relations
+        )
+    ) else (
+        if isFreeModule N then (
+            subquotient(
+                if M.?generators then M.generators ** N,
+                if M.?relations then M.relations ** N
+            )
+        ) else cokernel map(R, rawModuleTensor(raw M.relations, raw N.relations))
+    );
+    T
+))
+
 
 tensorAssociativity = method()
 tensorAssociativity(Module, Module, Module) := Matrix => (A, B, C) -> map((A ** B) ** C, A ** (B ** C), 1)
