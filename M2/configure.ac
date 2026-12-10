@@ -15,14 +15,14 @@ m4_include(m4/openmp.m4)
 m4_include(m4/search-libraries.m4)
 m4_include(m4/ax_boost_base.m4)
 m4_include(m4/ax_boost_regex.m4)
-m4_include(m4/ax_blas.m4)
-m4_include(m4/ax_lapack.m4)
+m4_include(m4/m2_blas.m4)
+m4_include(m4/m2_lapack.m4)
 m4_include(m4/ax_check_compile_flag.m4)
 
 dnl define(TO_UPPER,[translit($1, [a-z], [A-Z])])
 
 echo "relevant environment variable values, if any:"
-for x in CC FC CXX AR CPPFLAGS CFLAGS FCFLAGS CXXFLAGS LDFLAGS LIBS ISSUE DISTRIBUTION PKG_CONFIG_PATH GFTABLESDIR
+for x in CC CXX AR CPPFLAGS CFLAGS CXXFLAGS LDFLAGS LIBS ISSUE DISTRIBUTION PKG_CONFIG_PATH GFTABLESDIR
 do eval v=\$$x
    test "$v" && echo "   $x = $v"
 done
@@ -306,16 +306,13 @@ fi
 [
  CFLAGS=` echo $CFLAGS | sed -e 's/-O[0-9]//g' -e 's/   */ /g' -e 's/^  *//' -e 's/ * $//' `
  CXXFLAGS=` echo $CXXFLAGS | sed -e 's/-O[0-9]//g' -e 's/   */ /g' -e 's/^  *//' -e 's/ * $//' `
- FCFLAGS=` echo $FCFLAGS | sed -e 's/-O[0-9]//g' -e 's/   */ /g' -e 's/^  *//' -e 's/ * $//' `
 ]
 
 if test "$OPTIMIZE" = yes
 then CFLAGS="$CFLAGS -O2"
      CXXFLAGS="$CXXFLAGS -O2"
-     FCFLAGS="$FCFLAGS -O2"
 else CFLAGS="$CFLAGS -O0"
      CXXFLAGS="$CXXFLAGS -O0"
-     FCFLAGS="$FCFLAGS -O0"
 fi
 
 AC_SUBST(GCCVERSION)
@@ -372,11 +369,6 @@ AC_DEFUN([BREW_ADD_FLAGS],
 BREW_ADD_FLAGS
 
 export PKG_CONFIG_PATH
-
-AC_PROG_FC
-AC_FC_LIBRARY_LDFLAGS
-AC_PROG_F77
-AC_F77_LIBRARY_LDFLAGS
 
 AC_CHECK_HEADERS(sys/ioctl.h termios.h sys/mman.h sys/socket.h netdb.h netinet/in.h arpa/inet.h sys/time.h time.h sys/wait.h sys/resource.h io.h linux/personality.h stddef.h elf.h execinfo.h syscall.h math.h pthread.h assert.h alloca.h malloc.h dlfcn.h)
 AC_CHECK_HEADERS(winsock2.h) dnl used with ws2_32.dll under mingw64
@@ -607,7 +599,7 @@ AC_SUBST(BUILTLIBS)
 #    (Programs linked by this configure script are linked with the options in LIBS.  This allows libraries
 #    dependent on previously detected libraries to be detected by tests that involve linking.
 
-AC_SUBST(LIBLIST, " gc gdbm gmp mpfr mpfi normaliz readline ntl flint factory lapack mpsolve frobby glpk cddlib fplll givaro fflas_ffpack linbox gtest tbb memtailor mathic mathicgb eigen ")
+AC_SUBST(LIBLIST, " gc gdbm gmp mpfr mpfi normaliz readline ntl flint factory mpsolve frobby glpk cddlib fplll givaro fflas_ffpack linbox gtest tbb memtailor mathic mathicgb eigen ")
 # The list LIBLIST is the list of libraries that might be used and linked into M2.
 
 AC_SUBST(PROGLIST, "4ti2 gfan csdp nauty lrslib topcom cohomcalg msolve palp")
@@ -619,7 +611,6 @@ AC_SUBST(PROGLIST, "4ti2 gfan csdp nauty lrslib topcom cohomcalg msolve palp")
 #    mathic needs memtailor
 #    factory needs flint, ntl and gmp; it includes and installs gftables, so doesn't need it separately
 #    libfac has been replaced by code in factory
-#    lapack includes blas, makes both libblas and liblapack
 #    mpfr needs gmp
 #    	  mpfr puts pointers to gmp numbers in thread local variables, unless
 # 	  specially configured, so we shouldn't tell gmp to use libgc (we used to do that)
@@ -643,7 +634,7 @@ AC_SUBST(PROGLIST, "4ti2 gfan csdp nauty lrslib topcom cohomcalg msolve palp")
 #    linbox is provided as an option for experimentation
 #    linbox needs fflas_ffpack and givaro
 #    givaro uses gmp
-#    fflas_ffpack needs givaro and lapack, but fflas_ffpack is just source code, so we don't *have* to build it
+#    fflas_ffpack needs givaro and BLAS/LAPACK, but fflas_ffpack is just source code, so we don't *have* to build it
 #    flint depends on gmp and mpfr
 #    frobby depends on gmp
 #    mpfi needs mpfr
@@ -673,7 +664,7 @@ PKGNAME_fflas_ffpack=fflas-ffpack
 #############################################################################
 
 LIBLIST=" $LIBLIST "
-AC_ARG_ENABLE(build-libraries, AS_HELP_STRING(--enable-build-libraries=...,[list of libraries and programs to build from downloaded source code (e.g., gc gdbm mpfr mpfi readline ntl factory lapack mpsolve frobby glpk cddlib givaro fflas_ffpack linbox 4ti2 gfan normaliz csdp nauty lrslib msolve palp)]),
+AC_ARG_ENABLE(build-libraries, AS_HELP_STRING(--enable-build-libraries=...,[list of libraries and programs to build from downloaded source code (e.g., gc gdbm mpfr mpfi readline ntl factory mpsolve frobby glpk cddlib givaro fflas_ffpack linbox 4ti2 gfan normaliz csdp nauty lrslib msolve palp)]),
     [for i in $enableval
      do case " $LIBLIST $PROGLIST " in
 	    *" $i "*) 
@@ -822,17 +813,12 @@ else if test $SHARED = no -a $TRY_STATIC = yes
      fi
 fi
 
-AS_IF([test $BUILD_lapack = no],
-    [AX_BLAS
-     AX_LAPACK
-     AS_IF([test $ax_blas_ok = no -o $ax_lapack_ok = no],
-         [AC_MSG_NOTICE([blas/lapack not found; will build])
-          BUILD_lapack=yes])])
-AS_IF([test $BUILD_lapack = yes],
-    [dnl we need our patched FFLAS-FFPACK when no CBLAS
-     BUILD_fflas_ffpack=yes
-     BLAS_LIBS=-lrefblas
-     LAPACK_LIBS=-llapack])
+M2_BLAS([], [AC_MSG_ERROR(m4_normalize([no BLAS library found; install one
+    (e.g., OpenBLAS, FlexiBLAS, or the reference BLAS) or specify it using
+    --with-blas or BLAS_LIBS]))])
+M2_LAPACK([], [AC_MSG_ERROR(m4_normalize([no LAPACK library found; install one
+    (e.g., OpenBLAS, FlexiBLAS, or the reference LAPACK) or specify it using
+    --with-lapack or LAPACK_LIBS]))])
 AC_SUBST([LINALGLIBS], ["$LAPACK_LIBS $BLAS_LIBS"])
 
 AC_SUBST([GCOV],[no])
@@ -967,7 +953,7 @@ then AC_LANG(C)
 	  #error old flint
 	  #endif
 	  ])],
-	  AC_MSG_RESULT([yes])
+	  [AC_MSG_RESULT([yes])
 	  if test $SHARED = no -a $TRY_STATIC = yes
 	  then SEARCH_LIBRARIES(_fmpz_mod_mul1,/usr/lib/libflint.a /usr/local/lib/libflint.a,,
 					       [AC_MSG_ERROR([libflint.a not found])])
@@ -981,9 +967,9 @@ then AC_LANG(C)
 		   [AC_CHECK_HEADERS([flint/arb.h],,
 		       [AC_MSG_ERROR([Arb headers not found])])])
 	       AC_CHECK_FUNCS([flint_rand_init])
-	  fi,
-	  AC_MSG_RESULT([no])
-	  BUILD_flint=yes)
+	  fi],
+	  [AC_MSG_RESULT([no])
+	  BUILD_flint=yes])
       AC_CHECK_HEADERS([flint/nmod.h]) dnl only present in flint >= 2.9.0
 fi
 if test $BUILD_flint = yes
@@ -1962,14 +1948,12 @@ dnl the order of this list should agree with that in Macaulay2/bin/Makefile.in
 AC_MSG_NOTICE([     BUILTLIBS          = $BUILTLIBS])
 AC_MSG_NOTICE([     LINALGLIBS         = $LINALGLIBS])
 AC_MSG_NOTICE([     LIBS               = $LIBS])
-AC_MSG_NOTICE([     FCLIBS             = $FCLIBS])
 AC_MSG_NOTICE([using CC                = $CC])
 AC_MSG_NOTICE([using CPP               = $CPP])
 AC_MSG_NOTICE([using CPPFLAGS          = $CPPFLAGS])
 AC_MSG_NOTICE([using CFLAGS            = $CFLAGS])
 AC_MSG_NOTICE([using CXX               = $CXX])
 AC_MSG_NOTICE([using CXXFLAGS          = $CXXFLAGS])
-AC_MSG_NOTICE([using FC                = $FC])
 AC_MSG_NOTICE([using AR                = $AR])
 AC_MSG_NOTICE([using RANLIB            = $RANLIB])
 AC_MSG_NOTICE([using LDFLAGS           = $LDFLAGS])

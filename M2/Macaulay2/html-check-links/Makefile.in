@@ -22,8 +22,7 @@ ifeq ($(YACC),bison)
 YFLAGS += --verbose
 endif
 
-# we don't include @LIBS@ here because including -llapack would make it also
-# necessary to link with the fortran support libraries:
+# we don't include @LIBS@ here, since we need only a few of those libraries:
 LOADLIBES += -lgc
 # we should have added this only after checking for its presence/necessity in configure.ac:
 # LOADLIBES += -ldl

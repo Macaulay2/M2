@@ -29,12 +29,10 @@ SHELL = /bin/sh
 # here we set the variables that "make" uses
 CC = @CC@
 CXX = @CXX@
-FC = @FC@
 AR = @AR@
 CFLAGS = @CFLAGS@
 CPPFLAGS += @CPPFLAGS@
 CXXFLAGS = @CXXFLAGS@
-FCFLAGS = @FCFLAGS@
 LDFLAGS = @LDFLAGS@
 OPENMP_CXXFLAGS = @OPENMP_CXXFLAGS@
 
