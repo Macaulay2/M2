@@ -14,8 +14,9 @@ rightmultiply(Matrix, RingElement) := Matrix => (m, r) -> (
     M := target m;
     if not isBimodule M then error "rightmultiply: requires a bimodule";
 
-    -- in general this is not well-defined
+    -- in general this is not well-defined but we quotient the ambiguity away below
     ambientMap := inducedMap(ambient M, M, Verify => false);
-    -- using this map is ok becuase the ambiguity introduced is immediately quotiented away
+    -- the correct multiplication comes from working in the image it is not
+    -- enough to work in the cover with just the coefficients
     (ambientMap * m) * r // ambientMap
 )
