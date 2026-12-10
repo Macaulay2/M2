@@ -471,7 +471,9 @@ evalForCode(c:forCode):Expr := (
 	       if !multiIndexActive then break;
 	       if singleLoopVariable then localFrame.values.(singleFrameIndex) = Expr(
 		    new Sequence len multiIndexDimension at k do provide indexValues.k)
-	       else for k from 0 to multiIndexDimension-1 do localFrame.values.(variableFrameIndices.k) = indexValues.k;
+	       else (
+		    frameValues := localFrame.values;
+		    for k from 0 to multiIndexDimension-1 do frameValues.(variableFrameIndices.k) = indexValues.k);
 	       multiIndexActive = advanceForLoopIndexes(indexes,starts,finishes,indexValues))
 	  else (
 	       if toLimit && j > n then break;
