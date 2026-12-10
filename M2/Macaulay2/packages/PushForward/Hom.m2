@@ -120,6 +120,14 @@ homomorphism'(RingMap, Matrix) := Matrix => opts -> (f, L) -> (
     result // H.cache.toambienthommodule
 )
 
+-- this is the map used as an implementation detail of computing Hom out of bimodules over skew-rings
+-- it needs to be consistent across different calls to Hom so we cache it.
+flatCenterMap = method()
+flatCenterMap(Ring) := Ring => R -> R.cache.flatCenterMap ??= (
+    if not isSkewCommutative R then error "flatCenterMap requires skew commutative ring";
+    map(R, prune (R / ideal apply(R.SkewCommutative, i -> R_i)))
+)
+
 -- for computing Hom out of a bimodule over a skew-ring as a module over that ring
 addHook((Hom, Module, Module), Strategy => SkewCommutative, (opts, M, N) -> (
     R := ring M;
@@ -133,24 +141,21 @@ addHook((Hom, Module, Module), Strategy => SkewCommutative, (opts, M, N) -> (
     H.cache.homomorphism' = (X) -> descend'(H, homomorphism'(f, X));
     H
 ))
-
-flatCenterMap = method()
-flatCenterMap(Ring) := Ring => R -> R.cache.flatCenterMap ??= (
-    if not isSkewCommutative R then error "flatCenterMap requires skew commutative ring";
-    map(R, prune (R / ideal apply(R.SkewCommutative, i -> R_i)))
-)
-
--- functoriality for Hom over skew-rings
--- todo just stashing these here pending hookifying the Hom methods so that a hook can be installed
-SkewHom = method(Options => options Hom)
-SkewHom(Matrix, Module) := Matrix => o -> (F, N) -> (
+addHook((Hom, Matrix, Module), Strategy => SkewCommutative, (opts, F, N) -> (
+    if not isSkewCommutative ring R then return null;
     toModule := Hom(source F, N, o);
     fromModule := Hom(target F, N, o);
     f := flatCenterMap ring N;
     map(toModule, fromModule, matrix {(x -> descend'(toModule, x)) \ (Hom(f, F, N) * (descend \ fromModule_*))})
-)
-SkewHom(Module, Matrix) := Matrix => o -> (M, g) -> ()
-SkewHom(Matrix, Matrix) := Matrix => o -> (f, g) -> SkewHom(source f, g, o) * SkewHom(f, source g, o)
+))
+addHook((Hom, Module, Matrix), Strategy => SkewCommutative, (opts, M, F) -> (
+    if not isSkewCommutative ring R then return null;
+    -- todo this needs fixing up this is the other hook
+    toModule := Hom(source F, N, o);
+    fromModule := Hom(target F, N, o);
+    f := flatCenterMap ring N;
+    map(toModule, fromModule, matrix {(x -> descend'(toModule, x)) \ (Hom(f, F, N) * (descend \ fromModule_*))})
+))
 
 End(RingMap, Ring)   :=
 End(RingMap, Ideal)  := Module => o -> (f, X) -> Hom(f, module X, module X, o)
