@@ -676,7 +676,7 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
     accept := candidate -> (
         if candidate != 0 and (not multigraded or isHomogeneous candidate_(0,0)) then (
             if multigraded and not isHomogeneous candidate then candidate = matrix {{candidate_(0,0)}};
-            K := ideal (gens J | candidate);
+            K := if attained == 0 then ideal candidate else ideal (gens J | candidate);
             -- A nonzero element of a proper ideal in a polynomial domain has height one.
             if (attained == 0 and certify and tower === null and isPolynomialRing R)
                 or codim(checkIn K) == attained+1 then (J = K; attained = attained+1)));
