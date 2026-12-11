@@ -3,8 +3,8 @@ newPackage( "Style",
      AuxiliaryFiles => true,
      Headline => "style sheets and images for the documentation",
      Keywords => {"Documentation"},
-     Version => "1.2",
-     Date => "August 6, 2026"
+     Version => "1.3",
+     Date => "December 7, 2026"
      )
 
 ---------------------------------------------
