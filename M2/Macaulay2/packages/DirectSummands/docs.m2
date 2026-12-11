@@ -238,6 +238,20 @@ Node
         apply(L, isIndecomposable)
         assert isIsomorphic(M, directSum L)
       Text
+        If $M$ was constructed as a direct sum, the returned list can refine
+        its original decomposition. Its labels, inclusions and projections
+        continue to refer to the original blocks, including when those blocks
+        were numbered by position.
+      Example
+        R = QQ[x]; W = directSum(R^1,R^{-2}); V = directSum(W,R^{-1});
+        apply(directSummands V,rank)
+        apply(components V,rank)
+        V^[0]*V_[0] == id_W
+      Text
+        The list has three rank-one summands. In the original decomposition
+        $V=W\oplus R(-1)$ the first block still has rank two, and its projection
+        composed with its inclusion is the identity on $W$.
+      Text
         Note that when the input module is not homogeneous, the calculation is treated as occurring over
 	the local ring at the origin. That is, the resulting modules will have direct summand isomorphic
 	to M after localizing at the origin.
