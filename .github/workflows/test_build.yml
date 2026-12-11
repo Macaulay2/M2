@@ -75,7 +75,7 @@ jobs:
           brew install automake bison boost libtool tbb ccache ctags llvm make yasm libffi msolve googletest fplll eigen jansson r palp
           brew install texinfo || true # sometimes post-install step fails
           brew install --only-dependencies macaulay2/tap/M2
-          brew link factory --force
+          brew link --formula factory --force
 
 # ----------------------
 #   Install missing tools and libraries for Linux

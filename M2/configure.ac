@@ -356,7 +356,7 @@ dnl BREW_ADD_FLAG([FORMULA], [DIR], [FLAG], [PREFIX], [SEPARATOR])
 dnl adds PREFIX$(brew --prefix FORMULA)/DIR (if it exists) to FLAG,
 dnl separated by SEPARATOR
 AC_DEFUN([BREW_ADD_FLAG],
-    [AS_IF([test "x$BREW" = xbrew -a -d $($BREW --prefix $1)/$2],
+    [AS_IF([test "x$BREW" = xbrew -a -d $($BREW --prefix $1 2>/dev/null)/$2],
          [$3="${$3+$$3$5}$4$($BREW --prefix $1)/$2"])])
 
 dnl BREW_ADD_FLAGS([FORMULA])
