@@ -239,6 +239,14 @@ relativeModuleDepth = (J,M) -> (
     if M == 0 or J == R then return infinity;
     if isField R then return 0;
     if isFreeModule M and isPolynomialRing R and isField coefficientRing R then return codim J;
+    -- Every entry of a one-row presentation annihilates its cyclic quotient.
+    -- Compare scalar entries so that shifts of its free generator do not matter.
+    if not M.?generators and M.?relations and numrows M.relations == 1 and numcols M.relations <= 8 then (
+        rels := M.relations;
+        F := gens J;
+        if numcols F == 1 then (
+            if any(numcols rels,i -> F_(0,0) == rels_(0,i)) then return 0)
+        else if numcols F == numcols rels and all(numcols F,i -> F_(0,i) == rels_(0,i)) then return 0);
     -- For a principal ideal, its Koszul homology is the kernel and cokernel
     -- of scalar multiplication. A nonzero homogeneous quotient supported at
     -- the graded vertex cannot have grade infinity.
@@ -640,13 +648,28 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
     -- Outside the cone case, the final codimension does not certify earlier
     -- prefixes because a section may remove an entire component away from the vertex.
     validEarlierPrefixes := F -> all(numcols F - 1, i -> codim ideal F_{0..i} == i+1);
+    -- If these generators attain their largest possible height, each subset
+    -- does too when all sections pass through their component vertices.
+    -- Monomials in a monomial presentation also have a positive ordinary
+    -- grading, independently of the supplied degrees.
+    fullHeight := numgens I == height;
+    subsetHeights := fullHeight and tower === null and (cone or (
+        isAffineRing R and isField coefficientRing R and (
+            isPolynomialRing R or isQuotientRing R and isPolynomialRing ambient R
+            and leadTerm gens ideal R == gens ideal R) and leadTerm gens I == gens I));
     empty := ideal map(R^1,R^0,0);
+    seedEntries := set {};
     J := opts.Seed;
     if J === null then J = empty else (
         if not instance(J,Ideal) or ring J =!= R then error "expected a Seed ideal in the input ring";
-        if J == 0 then J = empty else if not isHomogeneous gens J or numgens J > c
-            or codim(checkIn J) != numgens J or (checkIn gens J)%checkedI != 0
-            or not cone and not validEarlierPrefixes(checkIn gens J) then error "bad Seed ideal");
+        if J == 0 then J = empty else (
+            if numgens J > c or not isHomogeneous gens J then error "bad Seed ideal";
+            if subsetHeights then seedEntries = set first entries gens J;
+            if not (subsetHeights and #seedEntries == numgens J
+                and isSubset(seedEntries,set first entries gens I)) then (
+                seedEntries = set {};
+                if codim(checkIn J) != numgens J or (checkIn gens J)%checkedI != 0
+                    or not cone and not validEarlierPrefixes(checkIn gens J) then error "bad Seed ideal")));
     fixedSeed := J;
     attained := numgens J;
     if attained == c then return J;
@@ -662,7 +685,7 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
         ds := degrees source gens I;
         candidate := if positiveGrading and ds != sort ds then
             ideal sort(gens I,DegreeOrder=>Ascending,MonomialOrder=>Descending) else I;
-        if height == c and (cone or validEarlierPrefixes(checkIn gens candidate)) then return candidate);
+        if height == c and (cone or subsetHeights or validEarlierPrefixes(checkIn gens candidate)) then return candidate);
 
     F := sort(restore gens trim checkedI, DegreeOrder => Ascending, MonomialOrder => Descending);
     multigraded := degreeLength R > 1;
@@ -672,6 +695,14 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
     certify := positiveGrading and cone;
     groups := if positiveGrading then sort unique degs else unique degs;
     byDegree := partition(i -> degs#i,toList(0..#degs-1));
+    if subsetHeights and #seedEntries == attained and numcols F == height
+        and (cone or leadTerm F == F) then (
+        -- Preserve the order of the ordinary degree-group scan. Trimming can
+        -- change generators, so confirm that all seed entries still occur.
+        ids := select(flatten apply(groups,d -> byDegree#d),i -> not member(F_(0,i),seedEntries));
+        if #ids == height-attained then (
+            tail := F_(take(ids,c-attained));
+            return ideal(if attained == 0 then tail else gens J | tail)));
     den := if opts.Density == 0 then min(1.,(1.+c)/numcols F) else 1.*opts.Density;
     accept := candidate -> (
         if candidate != 0 and (not multigraded or isHomogeneous candidate_(0,0)) then (
@@ -827,23 +858,27 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
             if #pair == 2 then (
                 accept(F_{pair#0} + F_{pair#1});
                 if attained == c then return J));
+        -- In a nonpositive multigrading trySpan already checks the height
+        -- of the current degree group, which bounds its possible progress.
+        if multigraded and not cone then (
+            trySpan(checkIn F_ids,d);
+            if attained == c then return J;
+            continue);
         columns := F_seen;
         -- Later products of these generators stay in the same ideal.
         -- Its codimension bounds all progress possible at the current degree.
         limit := if k == #groups-1 then c else min(c,codim(checkIn(J + ideal columns)));
         if attained < limit then (
             if multigraded then (
-                if cone then (
-                    -- Include multiples of lower-degree generators that
-                    -- already reach this degree, even across a large gap.
-                    checkedColumns := checkIn columns;
-                    bound := max(256,opts.Attempts);
-                    checkedDegree := degree(checkIn F_(0,first(byDegree#d)));
-                    b := basis(checkedDegree,subquotient(checkedColumns,checkIn gens J),Limit=>bound+1);
-                    if numcols b > bound then searchDegree(columns,d,limit,false)
-                    else if numcols b > 0 then
-                        trySpan(checkedColumns * map(source checkedColumns,source b,b),d))
-                else trySpan(checkIn F_(byDegree#d),d))
+                -- Include multiples of lower-degree generators that
+                -- already reach this degree, even across a large gap.
+                checkedColumns := checkIn columns;
+                bound := max(256,opts.Attempts);
+                checkedDegree := degree(checkIn F_(0,first(byDegree#d)));
+                b := basis(checkedDegree,subquotient(checkedColumns,checkIn gens J),Limit=>bound+1);
+                if numcols b > bound then searchDegree(columns,d,limit,false)
+                else if numcols b > 0 then
+                    trySpan(checkedColumns * map(source checkedColumns,source b,b),d))
             else searchDegree(columns,d,limit,false);
             if attained == c then return J;
             if k < #groups-1 and positiveGrading then (
@@ -2101,6 +2136,28 @@ J=systemOfParameters(2,H,Attempts=>0,Density=>1);
 assert(numgens J==2 and isHomogeneous gens J and (gens J)%H==0
     and codim ideal J_0==1 and codim J==2)
 ///
+
+TEST ///
+-- A finite-length module on the translated point intersects its own ideal.
+R=QQ[x,y,z]/(x*y); J=ideal(x-1,y,z); M=R^1/J;
+assert(depth(J,M)==0 and depth(ideal(x,y,z),M)==infinity)
+assert(depth(J,R^0)==infinity and depth(ideal(1_R),M)==infinity)
+-- Shifts change the presentation degrees but preserve its scalar relations.
+N=R^{-3}/ideal(x,z);
+assert(depth(ideal(x,z),N)==0 and depth(ideal z,N)==0)
+assert(depth(ideal(x,y),N)==1 and depth(ideal(1_R),N)==infinity)
+-- A scalar in a multirow relation need not kill the represented module.
+N=coker matrix{{z},{1_R},{0_R}};
+assert(depth(ideal z,N)==1)
+N=subquotient(matrix{{1_R},{0_R}},matrix{{z},{1_R}});
+assert(depth(ideal z,N)==1)
+B=QQ[t]; A=B[t]; p=promote(B_0,A); q=A_0;
+M=A^1/ideal(p,q);
+assert(depth(ideal p,M)==0 and depth(ideal q,M)==0)
+N=A^1/ideal p;
+assert(depth(ideal p,N)==0 and depth(ideal q,N)==1)
+///
+
 
 end--
 
