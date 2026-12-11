@@ -49,40 +49,38 @@ higherHomotopyFactorization(RingElement,Complex) := (f,C) -> (
  --do example that contradicts the h(F**F) <= h(F) beta(F)  
     
 toBranchedCover = method();
-toBranchedCover(ZZdFactorization,Symbol) := (C,z) -> (Q := ring C;
-    --code assumes the input is a well-defined factorization
-    if not((unique flatten degrees Q)=={0}) then error "Variables from ambient ring should have degree 0";
+mfBranchedCover = (C,z) -> (
+    Q := ring C;
+    if any(flatten degrees (flattenRing Q)#0,i -> i != 0) then
+        error "expected ambient variables of degree zero";
     d := period C;
-    if d==2 then Q.rootOfUnity = -1;
-    if Q.?rootOfUnity then t:=Q.rootOfUnity
-    else  error "Need to adjoin dth root of unity";
-    P := product(d,i->C.dd_i);
-    f := sub(P_(0,0),Q);
+    t := mfRootOfUnity C;
+    f := potential C;
     S := Q[z];
-    zn := (S_*)_0;
-    Sk := S/(zn^d+sub(f,S));
-    use Sk;
-    T := table(toList(0..d-1),toList(0..d-1),(u,v) -> 
-	    if u==v then sub(t^(u),Sk)*zn*id_(sub(C_u,Sk)) 
-	    else if u==(v-1)%d then sub(C.dd_u,Q)
-	    else 0
-	    );
-    Cterms := directSum for i to d-1 list C_i**Sk;
-    map(Cterms,Cterms,sub(matrix T,Sk))
+    B := S/(S_0^d+sub(f,S));
+    terms := apply(d,i -> C_i**B);
+    blocks := table(d,d,(i,j) -> (
+        x := if i == (j-1)%d then C.dd_j**B else map(terms#i,terms#j,0);
+        if i == j then x + sub(t^i,B)*B_0*id_(terms#i) else x
+        ));
+    M := directSum terms;
+    map(M,M,matrix blocks)
     )
+toBranchedCover(ZZdFactorization,Symbol) := mfBranchedCover
+toBranchedCover(ZZdFactorization,RingElement) := (C,z) -> mfBranchedCover(C,baseName z)
 
-toBranchedCover(ZZdFactorization,RingElement) := (C,z) -> (toBranchedCover(C,getSymbol "z"))
-
---this redefines the ring to have all variables degree 0
+-- Flatten coefficient towers so that the degrees of their variables disappear too.
+mfForgetGrading = R -> (
+    if numgens R == 0 then return id_R;
+    (A,p) := flattenRing R;
+    S := newRing(A,Degrees=>toList(numgens A:0));
+    phi := map(S,A,vars S,DegreeMap=>d -> degree 1_S) * p;
+    if R.?rootOfUnity then S.rootOfUnity = phi promote(R.rootOfUnity,R);
+    phi
+    )
 zeroOutDegrees = method();
-zeroOutDegrees(Ring) := R -> (n := length gens R;
-    (baseRing R)[R_*,Degrees => toList(n:0)]
-    )
-
-zeroOutDegrees(ZZdFactorization) := C -> (Rn := zeroOutDegrees ring C;
-    phi := map(Rn,ring C);
-    phi(C)
-    )
+zeroOutDegrees(Ring) := R -> target mfForgetGrading R
+zeroOutDegrees(ZZdFactorization) := C -> (mfForgetGrading ring C) ** C
 
 degreeSorter = method();
 degreeSorter(ZZ,Module) := (d,M) -> (theDegs := degrees M;
@@ -104,46 +102,42 @@ degreeSorter(ZZ,ZZ,Matrix) := (d,deg,M) -> (L1 := degreeSorter(d,source M);
     )
    
 
+-- Multiplication by the branch variable is an endomorphism over the base.
+-- Its d-th power is scalar on the presented module; taking its raw matrix
+-- on a free cover can discard the relations that enforce this identity.
+mfBranchedToFactorization = (M,Q) -> (
+    R := ring M;
+    if not instance(R,QuotientRing) or numgens ambient R != 1 or numcols presentation R != 1 then
+        error "expected a branched cover with one branch variable and one relation";
+    relation := (presentation R)_(0,0);
+    powers := apply(exponents relation,e -> e#0);
+    d := max powers;
+    if d < 1 or any(powers,k -> k != 0 and k != d) or not isUnit leadCoefficient relation then
+        error "expected a relation of the form z^d + f up to a unit";
+    A := baseRing ambient R;
+    phi := map(R,A);
+    U := if instance(M,Matrix) then prune coker degreeSorter(d,-1,M) else M;
+    T := pushFwd(phi,R_0*id_U);
+    if not isFreeModule source T then (
+        -- For a presentation from toBranchedCover, the original generators
+        -- give a basis over A even when pushFwd returns redundant generators.
+        b := pushforward(source T,map(U,,gens U));
+        if isIsomorphism b then T = (T*b)//b;
+        );
+    if A =!= Q then T = map(Q,A) ** T;
+    ZZdfactorization toList(d:T)
+    )
+
 branchedToMF = method();
-branchedToMF(Module) := ZZdFactorization =>  M -> (R := ring M;
-    d := first degree (R.relations_(0,0));
-    zn := (R_*)_0;
-    phi := map(R,baseRing ambient R);
-    T := matrix pushFwd(phi,zn*id_M);
-    ZZdfactorization toList(d:T)
-    )
-
-branchedToMF(Module,Ring) := ZZdFactorization =>  (M,Q) -> (R := ring M;
-    d := first degree (R.relations_(0,0));
-    zn := (R_*)_0;
-    phi := map(R, Q);
-    T := sub(matrix pushFwd(phi,zn*id_M), Q);
-    ZZdfactorization toList(d:T)
-    )
-
-branchedToMF(Matrix) := ZZdFactorization => M -> (R := ring M;
-    d := first degree (R.relations_(0,0));
-    zn := (R_*)_0;
-    phi := map(R,baseRing ambient R);
-    Mn := degreeSorter(d,-1,M);
-    T := matrix pushFwd(phi,zn*id_(prune coker Mn));
-    ZZdfactorization toList(d:T)
-    )
-
-branchedToMF(Matrix,Ring) := ZZdFactorization =>  (M,Q) -> (R := ring M;
-    d := first degree (R.relations_(0,0));
-    zn := (R_*)_0;
-    phi := map(R, baseRing ambient R);
-    Mn := degreeSorter(d,-1,M);
-    T := sub(matrix pushFwd(phi,zn*id_(prune coker Mn)), Q);
-    ZZdfactorization toList(d:T)
-    )
-   
-
-
+branchedToMF(Module) := ZZdFactorization =>
+branchedToMF(Matrix) := ZZdFactorization => M ->
+    mfBranchedToFactorization(M,baseRing ambient ring M)
+branchedToMF(Module,Ring) := ZZdFactorization =>
+branchedToMF(Matrix,Ring) := ZZdFactorization => mfBranchedToFactorization
 
 mooreMF = method();
 mooreMF(ZZ) := p -> (
+    if p < 0 or (p != 0 and not isPrime p) then error "expected zero or a prime characteristic";
     a := local a;
     x := local x;
     Q := if p==0 then QQ[a_0..a_2,x_0..x_2] else ZZ/p[a_0..a_2,x_0..x_2];
@@ -162,14 +156,17 @@ rk1MCM2gen = method()
 rk1MCM2gen(List, ZZ) := ZZdFactorization =>  (L,d) -> (a := local a;
     b := local b;
     x := local x;
-    Q := if d==0 then QQ[x_1..x_4,a,b] else ZZ/d[x_1..x_4,a,b]; 
+    if sort L =!= {2,3,4} then error "expected a permutation of {2,3,4}";
+    if d < 0 or (d != 0 and not isPrime d) then error "expected zero or a prime characteristic";
+    k := if d == 0 then QQ else ZZ/d;
+    Q := k[x_1..x_4,a,b,Degrees=>{1,1,1,1,0,0}];
     an := (Q_*)_4;
     bn := (Q_*)_5;
     S := Q/(an^2-an+1,bn^2-bn+1);
     use S;
     (i,j,s) := toSequence L;
     M1 := matrix{{x_1-an*x_s,-(x_i^2+bn*x_i*x_j+bn^2*x_j^2)},{x_i-bn*x_j,x_1^2+an*x_1*x_s+an^2*x_s^2}};
-    M2 := matrix{{x_1^2+an*x_1*x_s+an^2*x_s^2,x_i^2+bn*x_i*x_j+bn^2*x_j^2},{-(x_i-bn*x_j),x_1-an*x_s}};
+    M2 := map(source M1,target M1,{{x_1^2+an*x_1*x_s+an^2*x_s^2,x_i^2+bn*x_i*x_j+bn^2*x_j^2},{-(x_i-bn*x_j),x_1-an*x_s}},Degree=>3);
     ZZdfactorization {M1,M2}
     )
 
@@ -217,17 +214,26 @@ rk1MCM3gen(ZZ) := ZZdFactorization => type -> rk1MCM3gen(0, type)
 *-
 
 
-classicalAdjoint = (G) -> (
-n := rank target G;
-m := rank source G;
-matrix table(n, n, (i, j) -> (-1)^(i+j) * det(
-submatrix(G, {0..j-1, j+1..n-1},
-{0..i-1, i+1..m-1}))));
-
---constructs factorizations of determinant of a matrix using the adjoint
 adjointFactorization = method()
 adjointFactorization(Matrix) := ZZdFactorization => M -> (
-    ZZdfactorization {M, classicalAdjoint M}
+    S := source M;
+    T := target M;
+    n := numcols M;
+    if numrows M != n or not isFreeModule S or not isFreeModule T then
+        error "expected a square matrix between free modules";
+    -- The determinant degree follows from the shifts even when det M is zero.
+    adj := if n == 0 then map(S,T,0,Degree=> -degree M) else (
+        deg := (n-1)*degree M + sum(degrees S) - sum(degrees T);
+        -- The exterior power gives all complementary minors in one engine
+        -- call. Its dynamic strategy reuses polynomial subdeterminants, but
+        -- the intermediate cache grows combinatorially on large dense inputs.
+        strategy := if n <= 8 and numgens ring M > 0 and precision ring M == infinity
+                    then Dynamic else null;
+        minorsMatrix := exteriorPower(n-1,M,Strategy=>strategy);
+        entries := table(n,n,(i,j) -> (-1)^(i+j)*minorsMatrix_(n-1-j,n-1-i));
+        map(S,T,entries,Degree=>deg)
+        );
+    ZZdfactorization hashTable {1=>M,2=>adj}
     )
 
 
