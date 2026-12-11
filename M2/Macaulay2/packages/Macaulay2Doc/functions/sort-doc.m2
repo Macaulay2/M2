@@ -2,16 +2,27 @@
 --- author(s): 
 --- notes: 
 
-document { 
-     Key => sort,
-     Headline => "sort a list or columns of a matrix",
-     SeeAlso => {rsort, sortColumns, symbol<=, symbol?},
-     Subnodes => {
-	 TO (sort, List),
-	 TO (sort, Matrix),
-	 TO sortColumns,
-         },
-     }
+doc ///
+  Key
+    sort
+  Headline
+    sort a list or the columns of a matrix
+  Description
+    Text
+      @TT "sort"@ puts the elements of a list, or the columns of a matrix, in
+      ascending order; @TO rsort@ puts them in descending order.  Equal elements
+      of a list keep their original order; see @TO [sort, Stable]@.
+    Example
+      sort {4, 2, 6, 3, 8, 2}
+      sort({"bb", "a", "ccc", "dd"}, length)
+  SeeAlso
+    rsort
+    symbol ?
+  Subnodes
+    (sort, List)
+    (sort, Matrix)
+    sortColumns
+///
 document { 
      Key => (sort,Matrix),
      Headline => "sort the columns of a matrix",
@@ -53,51 +64,128 @@ document {
 	 TO Descending
          },
      }
-document { 
-     Key => {(sort,List), (sort, List, Function)},
-     Headline => "sort a list",
-     Usage => "sort v",
-     Inputs => { "v" },
-     Outputs => {
-	  List => {" of the same length as ", TT "v", " sorted in ascending order"}
-	  },
-     PARA {
-	  "The sort function uses ", TO symbol<=, " to compare elements of the
-	  list, which in turn calls upon the comparison operator ", TO symbol?, ", so, to determine how the elements are sorted,
-	  refer to its documentation.  Methods for new user defined types of objects
-	  can be installed for it, too, to obtain the desired sorting behavior."
-	  },
-     EXAMPLE {
-	  "sort {c,e,a,f,b,f}",
-	  "sort {4,2,6,3,8,2}"
-	  },
-     PARA {
-	  "Comparison of strings is implemented so that symbols come
-	  before alphanumeric characters, upper and lower case characters are
-	  sorted together, and strings of digits are sorted by size of the implied number."
-	  },
-     EXAMPLE ///sort {"a11","a1","a2","A11","A1","A2","B2"}///,
-     PARA {
-	  "Visible lists (lists, sequences, and arrays) are compared lexicographically."
-	  },
-     EXAMPLE ///sort {(1,1),(2,1),(3,1),(1,2),(3,2)}///,
-     PARA{
-	  "If the elements of the list are polynomials, then the monomial order
-	  is used to sort the elements according to their lead terms."
-	  },
-     EXAMPLE {
-	  "R = ZZ[a..d,MonomialOrder=>Lex];",
-	  "sort{a*d, b^100, c^3*d}"
-	  },
-     PARA{
-	  "The optional arguments are not used in this version of sort."
-	  },
-     Caveat => {
-	  "If a list contains elements of different types, the sorting still
-	  occurs, but might not be particularly intuitive."
-	  },
-     SeeAlso => { rsort, symbol<=, symbol? }
-     }
+doc ///
+  Key
+    (sort, List)
+  Headline
+    sort a list
+  Usage
+    sort L
+  Inputs
+    L:List
+    Stable => Boolean
+      whether elements that are equal or incomparable keep their order in @TT "L"@
+  Outputs
+    :List
+      the elements of @TT "L"@, in ascending order
+  Description
+    Text
+      Elements are compared with @TO symbol ?@, so the order depends on the type
+      of the elements, and you can install a method for @TO symbol ?@ to sort
+      elements of a new type.  Numbers are compared by value, strings
+      alphabetically (with strings of digits compared as numbers), and lists and
+      sequences lexicographically.
+    Example
+      sort {3, 1/2, 2.5, 1}
+      sort {"a11", "a1", "a2", "A11", "A1", "A2", "B2"}
+      sort {{1, 2}, {2, 1}, {1, 1}, {1}}
+    Text
+      Polynomials are compared by their leading terms, using the monomial order
+      of the ring.
+    Example
+      R = QQ[a..d, MonomialOrder => Lex];
+      sort {a*d, b^100, c^3*d}
+    Text
+      Elements that are equal or incomparable under @TO symbol ?@ keep their
+      order in @TT "L"@; see @TO [sort, Stable]@.
+      Sorting a list of length $n$ takes time proportional to $n \log n$.
+      The options @TO [sort, DegreeOrder]@ and @TO [sort, MonomialOrder]@ are
+      only used for matrices.
+  Caveat
+    If the list contains elements of different types, they are still sorted,
+    but the order may not be what you expect.
+  SeeAlso
+    rsort
+    symbol ?
+  Subnodes
+    [sort, Stable]
+    (sort, List, Function)
+///
+
+doc ///
+  Key
+    (sort, List, Function)
+  Headline
+    sort a list by the values of a function
+  Usage
+    sort(L, f)
+  Inputs
+    L:List
+    f:Function
+      applied to each element of @TT "L"@
+  Outputs
+    :List
+      the elements of @TT "L"@, ordered by the values of @TT "f"@
+  Description
+    Text
+      The values @TT "f x"@ are compared with @TO symbol ?@.  Elements with the
+      same value of @TT "f"@ keep their order in @TT "L"@, and @TT "f"@ is
+      evaluated only once for each element.
+    Example
+      sort({"bb", "a", "ccc", "dd", "e"}, length)
+      R = QQ[x, y];
+      sort({x^2, y, x*y, 1_R, x}, degree)
+    Text
+      @TT "rsort(L, f)"@ orders the elements by decreasing value of @TT "f"@,
+      still keeping elements with the same value in their original order.
+    Example
+      rsort({"bb", "a", "ccc", "dd", "e"}, length)
+  SeeAlso
+    (sort, List)
+    rsort
+///
+
+doc ///
+  Key
+    Stable
+    [sort, Stable]
+    [rsort, Stable]
+    [sortColumns, Stable]
+  Headline
+    keep equal and incomparable elements in their original order
+  Usage
+    sort(L, Stable => false)
+  Description
+    Text
+      By default, @TT "Stable => true"@, elements of @TT "L"@ that are equal or
+      incomparable under @TO symbol ?@ appear in the result in the same order as
+      in @TT "L"@; a sort with this property is called stable.
+
+      For example, sets are compared by inclusion, so sets that do not contain
+      one another are incomparable.  Sorting moves the empty set to the front
+      and leaves the other sets in their original order.
+    Example
+      L = {set{1,3}, set{0}, set{2}, set{}}
+      sort L
+      rsort L
+    Text
+      Note that @TT "rsort L"@ keeps equal elements in their original order too,
+      so it is not the same as reversing @TT "sort L"@.
+
+      The default uses a merge sort.  With @TT "Stable => false"@, a quicksort
+      is used instead: equal or incomparable elements may then come out in any
+      order, which for long lists may differ from one call to the next.  Both
+      take time proportional to $n \log n$ for a list of length $n$.  The merge
+      sort usually makes fewer comparisons, and many fewer on lists that are
+      already nearly in order; the quicksort can be faster on long lists with
+      many repeated elements.
+
+      The option is ignored when sorting the columns of a matrix.  The function
+      @TO (sort, List, Function)@ is always stable.
+  SeeAlso
+    (sort, List)
+    rsort
+///
 document { 
      Key => [sort, MonomialOrder],
      Headline => "specify Ascending or Descending monomial order",
