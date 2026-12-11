@@ -70,6 +70,11 @@ fieldTowerPresentation = (cacheValue symbol fieldTowerPresentation) (R -> (
 transportDepthModule = (f,M) -> subquotient(f ambient M,
     if M.?generators then f M.generators, if M.?relations then f M.relations)
 
+-- A submodule of a free module over a polynomial domain is torsion-free.
+polynomialSubmodule = M -> (
+    R := ring M;
+    isSubmodule M and isPolynomialRing R and isAffineRing R and isField coefficientRing R)
+
 -- Work over a polynomial ring over a field. The map is essential when
 -- variables in different levels of a coefficient tower have the same name.
 ambientDepthModule = M -> (
@@ -78,14 +83,20 @@ ambientDepthModule = M -> (
     S := ring I;
     if not isField coefficientRing S then error "expected an affine algebra over a field";
     if S === R then return (I, f, M);
-    if I == 0 and isFreeModule M then return (I, f, f M);
+    -- Nonzero free summands and their graded shifts all have the same depth.
+    if isFreeModule M then return (I, f, if I == 0 then module S else comodule I);
     m := f presentation M;
     (I, f, coker(m | (gens I ** target m))))
+
+-- A cyclic quotient of a polynomial ring by c equations of height c is CM.
+cyclicCompleteIntersection = (M,c) -> (
+    not M.?generators and numgens M == 1 and numcols relations M == c)
 
 -- A positive grading puts the vertex in the support of every nonzero
 -- graded module and makes a minimal graded resolution minimal there.
 gradedVertexDepth = (M,d) -> (
-    if d == 0 then 0 else numgens ring M - length res prune M)
+    n := numgens ring M;
+    if d == 0 or cyclicCompleteIntersection(M,n-d) then d else n - length res prune M)
 
 relativeDepth = (J,M) -> (
     S := ring M;
@@ -99,15 +110,37 @@ relativeDepth = (J,M) -> (
         return relativeDepth(ideal(g gens J),g ** M));
     atVertex := isHomogeneous M and isHomogeneous J;
     -- grade is infinite precisely when V(J) misses the support of M.
-    if not atVertex and M/J == 0 then return infinity;
+    fiber := if not atVertex then M/J;
+    if fiber =!= null and fiber == 0 then return infinity;
     d := dim M;
     if d == 0 then return 0;
     if atVertex and dim J == 0 then return gradedVertexDepth(M,d);
-    Q := S^1/J;
-    for i from 0 to d-1 do if Ext^i(Q,M) != 0 then return i;
-    d)
+    c := numgens S - d;
+    ci := cyclicCompleteIntersection(M,c);
+    Q := if not ci then comodule J;
+    if not ci then (
+        if Hom(Q,M) != 0 then return 0;
+        if numgens J == 1 then return 1);
+    e := dim(if atVertex then M/J else fiber);
+    if ci then return d-e;
+    -- At a minimum-height prime of Supp(M/J), local dimension is at most d-e.
+    upper := min(d-e,numgens J);
+    if upper <= 1 then return upper;
+    -- For a many-generator ideal it can cost less to resolve M than S/J.
+    -- In a minimal graded resolution, a zero free module ends the complex.
+    if isHomogeneous M and numgens J > c+1 then (
+        F := res(prune M,LengthLimit=>c+2);
+        if numgens F_(c+2) == 0 then (
+            if numgens F_(c+1) == 0 then return d-e;
+            -- Local projective dimension is c or c+1. The top Ext module E
+            -- detects the latter. Grade drops by one precisely when E meets
+            -- a component of Supp(M/J) of dimension e at its generic point.
+            E := coker transpose F.dd_(c+1);
+            return if dim(E/J) == e then d-e-1 else d-e));
+    for i from 1 to upper-1 do if Ext^i(Q,M) != 0 then return i;
+    upper)
 
-depth(Ideal,Module) := ZZ => (J,M) -> (
+relativeModuleDepth = (J,M) -> (
     R := ring M;
     if ring J =!= R then error "expected an ideal and module over the same ring";
     if not isCommutative R then error "'Depth' not implemented yet for noncommutative rings.";
@@ -118,8 +151,24 @@ depth(Ideal,Module) := ZZ => (J,M) -> (
     if M == 0 or J == R then return infinity;
     if isField R then return 0;
     if isFreeModule M and isPolynomialRing R and isField coefficientRing R then return codim J;
+    -- For a principal ideal, its Koszul homology is the kernel and cokernel
+    -- of scalar multiplication. A nonzero homogeneous quotient supported at
+    -- the graded vertex cannot have grade infinity.
+    if numgens J == 1 and isAffineRing R and isField coefficientRing R and heft R =!= null then (
+        x := J_0;
+        if x == 0 then return 0;
+        if polynomialSubmodule M then return 1;
+        if isFreeModule M and numgens M > 1 then M = R^1;
+        if isHomogeneous x and isHomogeneous M then (
+            if isPolynomialRing R and dim M == 0 then return 0)
+        else if M/J == 0 then return infinity;
+        return if isInjective(x * id_M) then 1 else 0);
     (I,f,N) := ambientDepthModule M;
     relativeDepth(if ring I === R then J else I + ideal(f gens J), N))
+
+depth(Ideal,Module) := ZZ => (J,M) -> (
+    cache := youngest(J.cache,M.cache.cache);
+    cache#(depth,J,M) ??= relativeModuleDepth(J,M))
 
 TEST/// --- test 0
 A = QQ[x_1..x_3]/ideal(x_1^2, x_1*x_2)
@@ -172,26 +221,18 @@ assert( apply( 4, i -> (depth( ideal(vars SS)_(toList(0..i)), SS^1))) === {1,1,1
 ///
 
 
--- Not a TEST
-/// --- test 5.5
-S = ZZ/101[x_1..x_(16)]
-I = minors(4, genericMatrix(S,x_1,4,4))
-R = S/I
-J = minors(2, genericMatrix(R,x_1,4,4))
-M = R^1/minors(3, genericMatrix(R,x_1,4,4));
-
-ring J === ring M
-(ideal vars ring M) === J  --- This is certainly false
-
-time depth M
-time depth(J,M) -- bad
-
-time depth(ideal vars S, S^1)
+TEST/// --- test 5.5
+S = ZZ/101[x_1..x_16]
+X = genericMatrix(S,x_1,4,4)
+R = S/ideal det X
+Y = sub(X,R)
+M = R^1/minors(3,Y)
+assert(depth(minors(2,Y),M) == 5)
 ///
 
 -----------------------------------------------------------------------------
 
-depth(Module) := ZZ => M -> (
+depth(Module) := ZZ => (cacheValue symbol depth) (M -> (
     R := ring M;
     if not isCommutative R then error "depth undefined for noncommutative rings";
     tower := fieldTowerPresentation R;
@@ -204,7 +245,7 @@ depth(Module) := ZZ => M -> (
     S := ring N;
     if isFreeModule N then return numgens S;
     if heft S =!= null and isHomogeneous N then return gradedVertexDepth(N,dim N);
-    relativeDepth(ideal vars S,N))
+    relativeDepth(ideal vars S,N)))
 
 -----------------------------------------------------------------------------
 
@@ -224,7 +265,7 @@ depth(Ideal,Ring) := ZZ => (I,A) -> (
 
 -----------------------------------------------------------------------------
 
-depth(Ring) := ZZ => A -> depth( A^1 )
+depth(Ring) := ZZ => A -> depth module A
 
 
 -----------------------------------------------------------------------------
@@ -249,7 +290,16 @@ depth(Ideal,Ideal) := ZZ => (I,A) -> (
 -- A final surjective multiplication makes the full sequence improper.
 -- Counting injective steps alone does not require building the last cokernel.
 regularPrefixLength = (X,M,requireProper) -> (
-    for i from 0 to #X-1 do (
+    R := ring M;
+    if isFreeModule M and numgens M > 1 then M = R^1;
+    start := 0;
+    if #X > 0 and polynomialSubmodule M then (
+        x := promote(X_0,R);
+        if x != 0 then (
+            if #X == 1 then return if requireProper and (M == 0 or isUnit x) then 0 else 1;
+            M = coker(x * id_M);
+            start = 1));
+    for i from start to #X-1 do (
         f := X_i * id_M;
         if not isInjective f then return i;
         if i+1 < #X then M = coker f
@@ -278,6 +328,8 @@ isRegularSequence(List, Module) := Boolean => (X,M) -> (
         return isRegularSequence(apply(X,x -> f x),transportDepthModule(f,M)));
     if #X == 0 then return M != 0;
     if any(X, x -> x == 0) then return false;
+    if #X == 1 and polynomialSubmodule M then return M != 0 and not isUnit X_0;
+    if isFreeModule M and numgens M > 1 then M = R^1;
     if (instance(R,PolynomialRing) or instance(R,QuotientRing)) and
         isCommutative R and degreeLength R > 0 and isField coefficientRing R and
         heft R =!= null and isHomogeneous M and all(X,isHomogeneous) then (
@@ -316,6 +368,11 @@ parameterScalarSpace = k -> (
 -- Successive powers leave any fixed finite prime-field span of coefficients.
 fractionParameters = k -> if instance(k,FractionField) and char k > 0 then gens k else {}
 
+-- In a positively graded affine algebra over a field, each homogeneous
+-- section meets the vertex and drops dimension by at most one.
+isPositivelyGradedAffineAlgebra = R -> (not isField R and isAffineRing R and isField coefficientRing R
+    and heft R =!= null and isHomogeneous R)
+
 inhomogeneousSystemOfParameters = method(Options => {Sparseness => .5, Bound => 1, Attempts => 100, Maximal => true})
 inhomogeneousSystemOfParameters(Ideal,Ring) := Matrix => opts -> (I,A) -> (
     if ring I =!= A then error "expected an ideal of the given ring";
@@ -343,22 +400,45 @@ inhomogeneousSystemOfParameters(Ideal,Ring) := Matrix => opts -> (I,A) -> (
     scalars := first parameterScalarSpace k;
     parameters := fractionParameters k;
     bound := opts.Bound;
-    graded := (isPolynomialRing A or isQuotientRing A) and isField coefficientRing A
-        and heft A =!= null and isHomogeneous A;
+    graded := isPositivelyGradedAffineAlgebra A;
+    -- Independent linear combinations of an equal-degree complete
+    -- intersection extend to a homogeneous generating set of height c.
+    scalarHeight := tower === null and graded and r == c and isHomogeneous f
+        and #unique degrees source f == 1 and (k === QQ or isFinitePrimeField k or instance(k,GaloisField));
+    heightOf := if scalarHeight then rank else row -> codim ideal row;
     for trial from 1 to opts.Attempts do (
         if #parameters > 0 and trial > 1 then
             scalars = join(scalars,apply(parameters,u -> u^trial));
         coefficients := if #scalars == 1 then matrix randomMutableMatrix(r,c,1.0*sparse,bound)
             else matrix(k,table(r,c,(i,j) -> if random 1.0 < sparse then 0_k
                     else sum(scalars,b -> (random(2*bound+1)-bound)*b)));
-        candidate := compress(f * (if tower === null then coefficients else checkIn promote(coefficients,A)));
-        if opts.Maximal and numcols candidate < c then continue;
-        -- Every homogeneous component passes through the vertex, so adding
-        -- one homogeneous column drops dimension by at most one. A full
-        -- height-c row therefore certifies all its prefixes in one computation.
-        if numcols candidate == c and graded and isHomogeneous candidate then (
-            if codim ideal candidate == c then return (if tower === null then candidate else tower#2 candidate);
-            if opts.Maximal then continue);
+        -- For a scalar-height certificate, defer polynomial multiplication
+        -- until a trial improves the result. Independent input generators
+        -- ensure that compression removes exactly the same zero columns.
+        candidate := compress(if scalarHeight then promote(coefficients,k)
+            else f * (if tower === null then coefficients else checkIn promote(coefficients,A)));
+        n := numcols candidate;
+        if opts.Maximal and n < c or n <= numcols best then continue;
+        if scalarHeight or (graded and isHomogeneous candidate) then (
+            h := heightOf candidate;
+            if h <= numcols best or opts.Maximal and h < c then continue;
+            -- In a positive grading, each prefix increases codimension by at
+            -- most one. After the first failure, no longer prefix can qualify.
+            length := n;
+            if h < n then (
+                lo := numcols best;
+                hi := h+1;
+                while hi-lo > 1 do (
+                    m := (hi+lo)//2;
+                    if heightOf(candidate_{0..m-1}) == m then lo=m else hi=m);
+                length = lo);
+            if length > numcols best then (
+                result := if scalarHeight then compress(f * coefficients) else candidate;
+                if length < n then result = result_{0..length-1};
+                if tower =!= null then result = tower#2 result;
+                if length == c then return result;
+                best = result);
+            continue);
         prefix := map((ring f)^1,(ring f)^0,0);
         for j from 0 to numcols candidate - 1 do (
             nextPrefix := prefix | candidate_{j};
@@ -387,7 +467,7 @@ inhomogeneousSystemOfParameters(Ideal) := Matrix => opts -> I -> inhomogeneousSy
 --=========================================================================--
 
 isCM = method()
-isCM(Ring) := Boolean => A -> isCM(A^1)
+isCM(Ring) := Boolean => A -> isCM module A
 
 -----------------------------------------------------------------------------
 
@@ -417,28 +497,33 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
     I := if isHomogeneous gens checkedH then H else restore trim ideal gens gb checkedH;
     checkedI := checkIn I;
     if not isHomogeneous gens I then error "expected a homogeneous ideal; use inhomogeneousSystemOfParameters";
+    cone := isPositivelyGradedAffineAlgebra R;
+    -- Outside the cone case, the final codimension does not certify earlier
+    -- prefixes because a section may remove an entire component away from the vertex.
+    validEarlierPrefixes := F -> all(numcols F - 1, i -> codim ideal F_{0..i} == i+1);
     empty := ideal map(R^1,R^0,0);
     J := opts.Seed;
     if J === null then J = empty else (
         if not instance(J,Ideal) or ring J =!= R then error "expected a Seed ideal in the input ring";
         if J == 0 then J = empty else if not isHomogeneous gens J or numgens J > c
-            or codim(checkIn J) != numgens J or (checkIn gens J)%checkedI != 0 then error "bad Seed ideal");
+            or codim(checkIn J) != numgens J or (checkIn gens J)%checkedI != 0
+            or not cone and not validEarlierPrefixes(checkIn gens J) then error "bad Seed ideal");
     attained := numgens J;
     if attained == c then return J;
     -- All coefficient-level variables take part in the graded degree slices.
     if isAffineRing R and not isField R and not isField coefficientRing R then (
         (S,f,g) := flattenRing(R,Result=>3);
         return g systemOfParameters(c,f I,opts,Seed=>f J));
-    positiveGrading := degreeLength R == 1 and all(degrees R,e -> first e > 0);
+    positiveGrading := degreeLength R == 1 and heft R =!= null and all(degrees R,e -> first e > 0);
     if attained == 0 and numgens I == c then (
         ds := degrees source gens I;
-        if positiveGrading and ds != sort ds then
-            return ideal sort(gens I,DegreeOrder=>Ascending,MonomialOrder=>Descending);
-        return I);
+        candidate := if positiveGrading and ds != sort ds then
+            ideal sort(gens I,DegreeOrder=>Ascending,MonomialOrder=>Descending) else I;
+        if height == c and (cone or validEarlierPrefixes(checkIn gens candidate)) then return candidate);
 
     F := sort(restore gens trim checkedI, DegreeOrder => Ascending, MonomialOrder => Descending);
     degs := degrees source F;
-    certify := positiveGrading and isField coefficientRing R;
+    certify := positiveGrading and cone;
     groups := if positiveGrading then sort unique degs else unique degs;
     byDegree := partition(i -> degs#i,toList(0..#degs-1));
     den := if opts.Density == 0 then min(1.,(1.+c)/numcols F) else 1.*opts.Density;
@@ -512,12 +597,41 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
             attempts = 20);
         if attained < limit and certify then certifyDegree(columns,d,limit));
 
+    -- Each added homogeneous generator raises codimension by at most one.
+    -- If a block achieves the largest possible increase, every prefix does
+    -- too. If it achieves no increase, none of its columns can be accepted.
+    gradedBlocks := #degs > 4 and cone;
+    scanBlock := null;
+    scanBlock = (ids,h) -> (
+        if h == attained or attained == c then return;
+        if h == attained+#ids then (
+            n := min(c-attained,#ids);
+            J = ideal (gens J | F_(take(ids,n)));
+            attained = attained+n;
+            return);
+        if #ids <= 4 then (
+            scan(ids,i -> (if attained == c or attained == h then break; accept F_{i}));
+            return);
+        m := #ids//2;
+        left := take(ids,m);
+        scanBlock(left,codim checkIn ideal (gens J | F_left));
+        if attained < c and attained < h then (
+            right := drop(ids,m);
+            scanBlock(right,codim checkIn ideal (gens J | F_right))));
     seen := {};
     for k to #groups-1 do (
         d := groups#k;
         ids := byDegree#d;
         seen = join(seen,ids);
-        scan(ids,i -> (if attained == c then break; accept F_{i}));
+        if gradedBlocks and #ids > 4 then (
+            remaining := c-attained;
+            if remaining < #ids//2 and remaining <= 4 then (
+                scan(take(ids,remaining),i -> accept F_{i});
+                if attained == c then return J;
+                ids = drop(ids,remaining));
+            h := if #groups == 1 and #ids == #seen then height else codim checkIn ideal (gens J | F_ids);
+            scanBlock(ids,h))
+        else scan(ids,i -> (if attained == c then break; accept F_{i}));
         if attained == c then return J;
         columns := F_seen;
         -- Later products of these generators stay in the same ideal.
@@ -731,8 +845,8 @@ doc ///
      positive single grading.
 
      A nonzero Seed must be given by homogeneous generators in I, with
-     codimension equal to their number. The generators of the seed are the
-     initial generators of the result. A zero-length request returns an ideal
+     each prefix having codimension equal to its length. The generators of the
+     seed are the initial generators of the result. A zero-length request returns an ideal
      presented with no generators.
 
      The initial number of random trials per degree is Attempts. A value of
@@ -865,9 +979,10 @@ document {
           "Given a list ", TT "X", ", the function ", TT "isRegularSequence", 
 	  " tells if ", TT "X", " forms a regular sequence. If ", TT "X", 
 	  " consists of homogeneous elements on a homogeneous module over a positively graded
-          affine algebra over a field, the calculation compares Hilbert numerators using the full
+          affine algebra over a field, the general calculation compares Hilbert numerators using the full
           multidegrees. Otherwise the calculation checks successive multiplication maps.
-          In both cases the final quotient must be nonzero. An empty sequence is regular
+          A nonzero polynomial acts injectively on a submodule of a free module over a polynomial domain.
+          In every case the final quotient must be nonzero. An empty sequence is regular
           on a nonzero module. With no ring or module specified, the empty list is evaluated over ",
           TO "ZZ", ".",
         EXAMPLE lines ///
@@ -1345,6 +1460,118 @@ setRandomSeed 0
 F=inhomogeneousSystemOfParameters(R,Attempts=>30,Sparseness=>0);
 assert(ring F === R and numcols F==2 and (f F)%(f H)==0)
 assert(all(numcols F,i -> codim ideal(f F_{0..i})==i+1))
+///
+
+TEST ///
+S=ZZ/101[x_1..x_9]; G=genericMatrix(S,x_1,3,3); I=minors(2,G); M=module I;
+assert(depth(ideal x_1,M)==1 and isRegularSequence({x_1},M))
+assert(regularSequenceCheck({x_1},M)==1 and regularSequenceCheck({0_S},M)==0)
+assert(regularSequenceCheck({1_S,x_1},M)==2 and not isRegularSequence({1_S},M))
+assert(not isRegularSequence({x_1},S^0) and regularSequenceCheck({x_1},S^0)==1)
+R=S/I;
+assert(depth(ideal R_0,R^{8:-3})==1)
+N=R^1 ++ (R^1/(R_0));
+assert(depth(ideal R_0,N)==0 and not isRegularSequence({R_0},N))
+L={R_0,R_1,R_2};
+assert(regularSequenceCheck(L,R^{8:-3})==regularSequenceCheck(L,R^1))
+assert(isRegularSequence(L,R^{8:-3})==isRegularSequence(L,R^1))
+///
+
+TEST ///
+R=QQ[u,v,Degrees=>{0,1}]; M=R^1/ideal(u-1,v); assert(heft R===null)
+assert(depth(ideal u,M)==infinity and depth(ideal v,M)==0)
+A=QQ[t]; S=A[t,Join=>false]; u=promote(A_0,S); v=S_0; M=S^1/(u);
+assert(depth(ideal v,M)==1 and depth(ideal u,M)==0)
+///
+
+TEST///
+S=ZZ/101[a,b,c,d,e]
+M=S^1/ideal(a^2,a*b)
+-- The deficiency module is supported on (a,b). It meets the largest
+-- components of the first section and misses those of the second and third.
+assert(depth((ideal(b,c,d))^2,M)==2)
+assert(depth((ideal(c,d,e))^2,M)==3)
+assert(depth((ideal(b-1,c,d))^2,M)==3)
+N=S^1/ideal(a^2,a*b,a*c)
+assert(depth((ideal(c,d,e))^2,N)==2)
+///
+
+TEST///
+S=ZZ/101[x_1..x_12]
+X=genericMatrix(S,x_1,3,4)
+M=S^1/minors(3,X)
+-- Rank at most two has dimension ten. Rank at most one has dimension six.
+assert(depth(minors(2,X),M)==4)
+///
+
+TEST ///
+S=QQ[a,b,c,d,e]; R=S/ideal(a^2,b^2); M=R^{1,3,-4};
+J=ideal(R_2,R_3);
+assert(depth R==3 and isCM R and depth M==3)
+assert(depth(J,M)==2 and depth(ideal R_0,M)==0)
+assert(depth(J,M/ideal R_2)==1 and depth(J,M)==2)
+///
+
+TEST ///
+-- Compare block selection with one-at-a-time codimension checks. The seed
+-- makes some first-degree generators unusable while later blocks qualify.
+R=ZZ/101[x_0..x_11]; H=ideal vars R; G=ideal(x_0^2,x_2); c=8;
+F=sort(gens trim H,DegreeOrder=>Ascending,MonomialOrder=>Descending);
+expected=G;
+for i to numcols F-1 do (
+    K:=ideal(gens expected | F_{i});
+    if codim K == numgens expected+1 then expected=K;
+    if numgens expected == c then break);
+J=systemOfParameters(c,H,Seed=>G);
+assert(gens J == gens expected and (gens J)%H == 0 and codim J == c)
+///
+
+TEST ///
+-- Recreate each random trial, then certify its prefixes directly. Reusing
+-- the same random seed compares the actual columns, including any zeros
+-- removed by compression, independently of the optimized certificate.
+checkTrial = (H,seed,sparse) -> (
+    A:=ring H; f:=gens H; c:=codim H;
+    setRandomSeed seed;
+    row:=compress(f * matrix randomMutableMatrix(numcols f,c,sparse,1));
+    n:=0;
+    for i to numcols row-1 do
+        if codim ideal row_{0..i} == i+1 then n=n+1 else break;
+    expected:=row_(take(toList(0..numcols row-1),n));
+    setRandomSeed seed;
+    result:=inhomogeneousSystemOfParameters(H,A,Attempts=>1,Sparseness=>sparse,Maximal=>false);
+    assert(result == expected);
+    setRandomSeed seed;
+    full:=inhomogeneousSystemOfParameters(H,A,Attempts=>1,Sparseness=>sparse,Maximal=>true);
+    assert(if n == c then full == expected else numcols full == 0));
+-- Equal-degree parameters in a non-equidimensional ring.
+S=ZZ/5[x,y,z]; A=S/intersect(ideal x,ideal(y,z));
+checkTrial(ideal(A_0+A_1,A_2),3,0.);
+-- A dependent early prefix followed by a later height increase.
+S=ZZ/5[x_0..x_5]; A=S/ideal(x_0*x_1);
+checkTrial(ideal vars A,5,.65);
+-- The full row can reach height three while its first two columns have
+-- height one. The graded certificate must not apply to this affine input.
+S=QQ[x,y,z];
+checkTrial(ideal((1-x)*y,(1-x)*z,x),10,.35);
+///
+
+TEST///
+S=QQ[x,y,z,w,Degrees=>{0,1,1,1}]
+h=(1-x)*y
+g=(1-x)*z
+H=ideal(h,g,x)
+heights=J->apply(numgens J,i->codim ideal(gens J)_{0..i})
+assert(isHomogeneous H and heights H=={1,1,3})
+A=systemOfParameters(3,H)
+assert(A==H and heights A=={1,2,3})
+Q=ideal(x,h,g)
+assert(systemOfParameters(3,H,Seed=>Q)===Q)
+T=H+ideal w
+assert(try (systemOfParameters(3,H,Seed=>H); false) else true)
+assert(try (systemOfParameters(4,T,Seed=>H); false) else true)
+F=systemOfParameters(4,T,Seed=>Q)
+assert((gens F)_{0..2}==gens Q and heights F=={1,2,3,4})
 ///
 
 end--
