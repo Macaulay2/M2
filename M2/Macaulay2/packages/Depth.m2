@@ -9,7 +9,7 @@ This file is in the public domain.
 newPackage(
      "Depth",
      Version => "1.1",
-     Date => "December 10, 2026",
+     Date => "December 11, 2026",
      Authors => {
 	  {Name => "Bart Snapp", 
 	      Email => "snapp.14@osu.edu",
@@ -26,8 +26,7 @@ newPackage(
 	  },
      Headline => "aids in computations related to depth",
      PackageExports => {"Complexes"},
-     Keywords => {"Commutative Algebra"},
-     DebuggingMode => false
+     Keywords => {"Commutative Algebra"}
      )
 
 --=========================================================================--
@@ -51,8 +50,8 @@ export{
 parameterVariableIdeal = R -> (
     if isField R then return ideal map(R^1,R^0,0);
     if not isAffineRing R or isField coefficientRing R then return ideal vars R;
-    (S,unused,g) := flattenRing(R,Result=>(Ring,Nothing,RingMap));
-    g ideal vars S)
+    g := last flattenRing(R,Result=>(Ring,Nothing,RingMap));
+    g ideal vars source g)
 
 -- Gröbner computations over two successive toField extensions can lose
 -- coefficient relations. Use their presentation over the preceding field.
@@ -154,11 +153,11 @@ relativeDepth = (J,M) -> (
     c := numgens S - d;
     ci := cyclicCompleteIntersection(M,c);
     if not ci and numgens J > 1 then (
-        used := join(if M.?generators then indices M.generators else {},
+        used := set join(if M.?generators then indices M.generators else {},
             if M.?relations then indices M.relations else {});
         -- Over the polynomial subring on disjoint variables, M is free:
         -- it is the tensor product of that subring with a nonzero vector space.
-        if not any(indices gens J,i -> member(i,used)) then return codim J;
+        if not any(indices gens J,i -> used#?i) then return codim J;
         if leadTerm gens J == gens J then (
             mon := monomialIdeal gens J;
             if numgens mon == 0 then return 0;
@@ -168,13 +167,13 @@ relativeDepth = (J,M) -> (
             -- An independent coordinate is regular on M. Modulo this coordinate,
             -- the other minimal monomial generators and the module matrices are
             -- defined over the remaining variables, with the same relative grade.
-            independent := select(root_*,f -> (
+            rest := select(root_*,f -> (
                 v := indices f;
-                #v == 1 and not member(first v,used)));
-            if #independent > 0 then (
-                rest := select(root_*,f -> not member(f,independent));
-                if #rest == 0 then return #independent;
-                return #independent + relativeDepth(ideal rest,M))));
+                #v != 1 or used#?(first v)));
+            independentCount := numgens root - #rest;
+            if independentCount > 0 then (
+                if #rest == 0 then return independentCount;
+                return independentCount + relativeDepth(ideal rest,M))));
     if not ci then (
         -- On a noncyclic graded module the simultaneous multiplication map
         -- has many rows. A regular sequence of the full possible length
@@ -229,7 +228,7 @@ summandDepth = (M,depthOf) -> (
 relativeModuleDepth = (J,M) -> (
     R := ring M;
     if ring J =!= R then error "expected an ideal and module over the same ring";
-    if not isCommutative R then error "'Depth' not implemented yet for noncommutative rings.";
+    if not isCommutative R then error "depth undefined for noncommutative rings";
     if M.cache.?components and not isFreeModule M then
         return summandDepth(M,N -> depth(J,N));
     tower := fieldTowerPresentation R;
@@ -338,7 +337,7 @@ depth(Module) := ZZ => (cacheValue symbol depth) (M -> (
         return depth(ideal(forward gens parameterVariableIdeal R),transportDepthModule(forward,M)));
     if M == 0 then return infinity;
     if isField R then return 0;
-    (I,f,N) := ambientDepthModule M;
+    N := last ambientDepthModule M;
     S := ring N;
     if isFreeModule N then return numgens S;
     if heft S =!= null and isHomogeneous N then return gradedVertexDepth(N,dim N);
@@ -346,41 +345,10 @@ depth(Module) := ZZ => (cacheValue symbol depth) (M -> (
 
 -----------------------------------------------------------------------------
 
-depth(Ideal,Ring) := ZZ => (I,A) -> (
-     depth(I,module A)
-     )
-
------------------------------------------------------------------------------
-
---depth(Ideal,QuotientRing) := ZZ => (I,A) -> (
---     R := ambient A;
---     if isField coefficientRing A and isPolynomialRing R and I == ideal gens A and isHomogeneous ideal A then (
---	  d := dim R;
---	  d - length res(ideal A, LengthLimit => d)) else 
---     depth(I,module A)
---     )
-
------------------------------------------------------------------------------
+depth(Ideal,Ideal) :=
+depth(Ideal,Ring) := ZZ => (I,A) -> depth(I,module A)
 
 depth(Ring) := ZZ => A -> depth module A
-
-
------------------------------------------------------------------------------
-
-depth(Ideal,Ideal) := ZZ => (I,A) -> (
-     depth(I,module A)
-     )
-
------------------------------------------------------------------------------
-
--- Deprecated Code (Branden Stone)
---depth(Ideal,PolynomialRing) := ZZ => (I,A) -> (
---     if isField coefficientRing A then codim I else depth(I,module A)
---     ) -- if we can compute dimensions over ZZ, then we can remove this if-then statement
-
------------------------------------------------------------------------------
-
-
 
 --=========================================================================--
 
@@ -411,8 +379,8 @@ regularSequenceCheck(List, Module) := ZZ => (X,M) -> (
     if tower === null then regularPrefixLength(X,M,false) else (
         f := tower#1;
         regularPrefixLength(apply(X,x -> f promote(x,R)),transportDepthModule(f,M),false)))
-regularSequenceCheck(List, Ring) := ZZ => (X,A) -> regularSequenceCheck(X,A^1)
 regularSequenceCheck(Matrix, Module) := ZZ => (X,M) -> regularSequenceCheck(flatten entries X,M)
+regularSequenceCheck(List, Ring) :=
 regularSequenceCheck(Matrix, Ring) := ZZ => (X,A) -> regularSequenceCheck(X,A^1)
 
 isRegularSequence = method()
@@ -434,7 +402,7 @@ isRegularSequence(List, Module) := Boolean => (X,M) -> (
     else regularPrefixLength(X,M,true) == #X)
 
 isRegularSequence(Matrix, Module) := Boolean => (X,M) -> isRegularSequence(flatten entries X,M)
-isRegularSequence(List, Ring) := Boolean => (X,A) -> isRegularSequence(X,A^1)
+isRegularSequence(List, Ring) :=
 isRegularSequence(Matrix, Ring) := Boolean => (X,A) -> isRegularSequence(X,A^1)
 
 isRegularSequence(List) := Boolean => X -> (
@@ -478,8 +446,8 @@ inhomogeneousSystemOfParameters(Ideal,Ring) := Matrix => opts -> (I,A) -> (
     if not instance(opts.Maximal,Boolean) then error "expected a Boolean Maximal option";
     best := map(A^1,A^0,0);
     tower := fieldTowerPresentation A;
-    checkIn := if tower === null then identity else tower#1;
-    checkedI := checkIn I;
+    toCheckRing := if tower === null then identity else tower#1;
+    checkedI := toCheckRing I;
     c := codim checkedI;
     if c == infinity or c == 0 then return best;
     if opts.Attempts == 0 or sparse == 1 or opts.Bound == 0 then (
@@ -493,6 +461,7 @@ inhomogeneousSystemOfParameters(Ideal,Ring) := Matrix => opts -> (I,A) -> (
     -- produce parameters requiring coefficients outside the prime subfield.
     scalars := first parameterScalarSpace k;
     parameters := fractionParameters k;
+    if #parameters > 0 then scalars = new MutableList from scalars;
     bound := opts.Bound;
     graded := isPositivelyGradedAffineAlgebra A;
     -- Independent linear combinations of an equal-degree complete
@@ -502,15 +471,15 @@ inhomogeneousSystemOfParameters(Ideal,Ring) := Matrix => opts -> (I,A) -> (
     heightOf := if scalarHeight then rank else row -> codim ideal row;
     for trial from 1 to opts.Attempts do (
         if #parameters > 0 and trial > 1 then
-            scalars = join(scalars,apply(parameters,u -> u^trial));
+            scan(parameters,u -> scalars##scalars = u^trial);
         coefficients := if #scalars == 1 then matrix randomMutableMatrix(r,c,1.0*sparse,bound)
             else matrix(k,table(r,c,(i,j) -> if random 1.0 < sparse then 0_k
-                    else sum(scalars,b -> (random(2*bound+1)-bound)*b)));
+                    else sum for b in scalars list (random(2*bound+1)-bound)*b));
         -- For a scalar-height certificate, defer polynomial multiplication
         -- until a trial improves the result. Independent input generators
         -- ensure that compression removes exactly the same zero columns.
         candidate := compress(if scalarHeight then promote(coefficients,k)
-            else f * (if tower === null then coefficients else checkIn promote(coefficients,A)));
+            else f * (if tower === null then coefficients else toCheckRing promote(coefficients,A)));
         n := numcols candidate;
         if opts.Maximal and n < c or n <= numcols best then continue;
         if scalarHeight or (graded and isHomogeneous candidate) then (
@@ -533,11 +502,9 @@ inhomogeneousSystemOfParameters(Ideal,Ring) := Matrix => opts -> (I,A) -> (
                 if length == c then return result;
                 best = result);
             continue);
-        prefix := map((ring f)^1,(ring f)^0,0);
-        for j from 0 to numcols candidate - 1 do (
-            nextPrefix := prefix | candidate_{j};
-            if codim ideal nextPrefix != j+1 then break;
-            prefix = nextPrefix);
+        prefixLength := 0;
+        while prefixLength < n and codim ideal candidate_{0..prefixLength} == prefixLength+1 do prefixLength = prefixLength+1;
+        prefix := candidate_{0..prefixLength-1};
         if tower =!= null then prefix = tower#2 prefix;
         if numcols prefix == c then return prefix;
         if not opts.Maximal and numcols prefix > numcols best then best = prefix);
@@ -547,7 +514,7 @@ inhomogeneousSystemOfParameters(Ideal,Ring) := Matrix => opts -> (I,A) -> (
 TEST ///  --- test 6
 A = ZZ/5051[x, y, z];
 I = ideal (x, x*y, y*z);
-setRandomSeed()
+setRandomSeed 1
 F = inhomogeneousSystemOfParameters(I,A,Bound=>100,Sparseness=>.9)
 assert(numcols F == codim I and codim ideal F == codim I and F % I == 0)
 ///
@@ -630,19 +597,20 @@ systemOfParameters = method(Options => {Density => 0, Seed => null, Attempts => 
 systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
     if c < 0 then error "expected a nonnegative parameter length";
     if not instance(opts.Attempts,ZZ) or opts.Attempts < 0 then error "expected nonnegative Attempts";
+    if not instance(opts.Verbose,Boolean) then error "expected a Boolean Verbose option";
     if not member(class opts.Density,{ZZ,QQ,RR}) or opts.Density < 0 or opts.Density > 1 then
         error "expected Density between zero and one";
     R := ring H;
     tower := fieldTowerPresentation R;
-    checkIn := if tower === null then identity else tower#1;
+    toCheckRing := if tower === null then identity else tower#1;
     restore := if tower === null then identity else tower#2;
-    checkedH := checkIn H;
+    checkedH := toCheckRing H;
     height := codim checkedH;
     if height == infinity then error "expected a proper parameter ideal";
     if c > height then error "integer is larger than the codimension of the ideal";
     -- A homogeneous ideal can be presented by inhomogeneous generators.
     I := if isHomogeneous gens checkedH then H else restore trim ideal gens gb checkedH;
-    checkedI := checkIn I;
+    checkedI := toCheckRing I;
     if not isHomogeneous gens I then error "expected a homogeneous ideal; use inhomogeneousSystemOfParameters";
     cone := isPositivelyGradedAffineAlgebra R;
     -- Outside the cone case, the final codimension does not certify earlier
@@ -667,8 +635,8 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
             if not (subsetHeights and #seedEntries == numgens J
                 and isSubset(seedEntries,set first entries gens I)) then (
                 seedEntries = set {};
-                if codim(checkIn J) != numgens J or (checkIn gens J)%checkedI != 0
-                    or not cone and not validEarlierPrefixes(checkIn gens J) then error "bad Seed ideal")));
+                if codim(toCheckRing J) != numgens J or (toCheckRing gens J)%checkedI != 0
+                    or not cone and not validEarlierPrefixes(toCheckRing gens J) then error "bad Seed ideal")));
     fixedSeed := J;
     attained := numgens J;
     if attained == c then return J;
@@ -684,7 +652,7 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
         ds := degrees source gens I;
         candidate := if positiveGrading and ds != sort ds then
             ideal sort(gens I,DegreeOrder=>Ascending,MonomialOrder=>Descending) else I;
-        if height == c and (cone or subsetHeights or validEarlierPrefixes(checkIn gens candidate)) then return candidate);
+        if height == c and (cone or subsetHeights or validEarlierPrefixes(toCheckRing gens candidate)) then return candidate);
 
     -- A full-height list of monic monomials in a polynomial ring is
     -- already its minimal monomial generating set.
@@ -715,7 +683,7 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
             K := if attained == 0 then ideal candidate else ideal (gens J | candidate);
             -- A nonzero element of a proper ideal in a polynomial domain has height one.
             if (attained == 0 and certify and tower === null and isPolynomialRing R)
-                or codim(checkIn K) == attained+1 then (J = K; attained = attained+1)));
+                or codim(toCheckRing K) == attained+1 then (J = K; attained = attained+1)));
     -- After sampling fails, test the degree-d component modulo the fixed
     -- prefix. Over a finite field, scalar multiples describe the same trial.
     certifyDegree := (columns,d,limit,providedSpan) -> (
@@ -727,8 +695,8 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
             error("parameter search exhausted in degree " | toString d | "; increase Attempts");
         while attained < limit do (
             -- The columns lift a field basis of (I+J)/J in this degree.
-            checkedColumns := if providedSpan then columns else checkIn columns;
-            checkedJ := checkIn J;
+            checkedColumns := if providedSpan then columns else toCheckRing columns;
+            checkedJ := toCheckRing J;
             b := if not providedSpan then basis(d,subquotient(checkedColumns,gens checkedJ),Limit=>maxClasses+1);
             n := if providedSpan then numcols checkedColumns else numcols b;
             if n == 0 then break;
@@ -753,7 +721,7 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
                 p := char k;
                 coeffs := if q == p then apply(q,i -> promote(i,R)) else
                     apply(q,i -> promote(sum(#scalars,j -> ((i//p^j)%p)*scalars#j),R));
-                if tower =!= null then coeffs = apply(coeffs,a -> checkIn a);
+                if tower =!= null then coeffs = apply(coeffs,a -> toCheckRing a);
                 previous := attained;
                 scan(n,pivot -> (
                     tail := n-1-pivot;
@@ -769,9 +737,10 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
         density := den;
         attempts := opts.Attempts;
         targetDegree := if not scalarOnly then R^{-d};
-        checkedColumns := if scalarOnly then columns else checkIn columns;
+        checkedColumns := if scalarOnly then columns else toCheckRing columns;
         k := if scalarOnly then coefficientRing R;
         scalars := if scalarOnly then first parameterScalarSpace k else {1_R};
+        if #parameters > 0 then scalars = new MutableList from scalars;
         trial := 0;
         while attained < limit do (
             if opts.Verbose then << "degree " << d << ", density " << density << ", attempts " << attempts << endl;
@@ -780,25 +749,25 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
                 if scalarOnly then (
                     if #parameters > 0 then (
                         trial = trial+1;
-                        scalars = join(scalars,apply(parameters,u -> u^trial)));
+                        scan(parameters,u -> scalars##scalars = u^trial));
                     -- Sampling in k rather than its degree-zero extension
                     -- inside R keeps the combinations in this finite span.
                     value := sum(numcols checkedColumns,i -> (
                         a := if random 1.0 >= density then 0_k
-                            else if char k > 0 then sum(scalars,b -> random(char k)*b)
-                            else if #scalars > 1 then sum(scalars,b -> random(QQ)*b)
+                            else if char k > 0 then (sum for b in scalars list random(char k)*b)
+                            else if #scalars > 1 then (sum for b in scalars list random(QQ)*b)
                             else if isField k then random k else promote(random ZZ,k);
-                        checkedColumns_(0,i) * checkIn(promote(a,R))));
+                        checkedColumns_(0,i) * toCheckRing(promote(a,R))));
                     accept(restore matrix {{value}}))
                 else (
                     m := random(source columns,targetDegree,Density=>density);
                     if #parameters > 0 then (
                         trial = trial+1;
-                        scalars = join(scalars,apply(parameters,u -> promote(u^trial,R)));
+                        scan(parameters,u -> scalars##scalars = promote(u^trial,R));
                         -- Preserve shifts while resampling each monomial.
                         m = map(target m,source m,applyTable(entries m,h ->
-                            sum(terms h, term -> term * sum(scalars,b -> random(char R)*b)))));
-                    accept(restore(checkedColumns * checkIn m))));
+                            sum(terms h, term -> term * (sum for b in scalars list random(char R)*b)))));
+                    accept(restore(checkedColumns * toCheckRing m))));
             if density == 1 then break;
             density = min(1.,density+.1);
             attempts = 20);
@@ -813,7 +782,7 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
                 h != 0 and isHomogeneous h and degree h == d));
             checkedColumns = checkedColumns_ids);
         if numcols checkedColumns == 0 then return;
-        limit := min(c,codim(checkIn J + ideal checkedColumns));
+        limit := min(c,codim(toCheckRing J + ideal checkedColumns));
         if attained >= limit then return;
         searchDegree(checkedColumns,d,limit,true);
         if attained < limit then accept(restore matrix {{sum first entries checkedColumns}});
@@ -836,22 +805,23 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
             return);
         m := #ids//2;
         left := take(ids,m);
-        scanBlock(left,codim checkIn ideal (gens J | F_left));
+        scanBlock(left,codim toCheckRing ideal (gens J | F_left));
         if attained < c and attained < h then (
             right := drop(ids,m);
-            scanBlock(right,codim checkIn ideal (gens J | F_right))));
-    seen := {};
+            scanBlock(right,codim toCheckRing ideal (gens J | F_right))));
+    groupedIds := null;
+    numSeen := 0;
     for k to #groups-1 do (
         d := groups#k;
         ids := byDegree#d;
-        seen = join(seen,ids);
+        numSeen = numSeen + #ids;
         if gradedBlocks and #ids > 4 then (
             remaining := c-attained;
             if remaining < #ids//2 and remaining <= 4 then (
                 scan(take(ids,remaining),i -> accept F_{i});
                 if attained == c then return J;
                 ids = drop(ids,remaining));
-            h := if #groups == 1 and #ids == #seen then height else codim checkIn ideal (gens J | F_ids);
+            h := if #ids == numcols F then height else codim toCheckRing ideal (gens J | F_ids);
             scanBlock(ids,h))
         else scan(ids,i -> (if attained == c then break; accept F_{i}));
         if attained == c then return J;
@@ -866,21 +836,23 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
         -- In a nonpositive multigrading trySpan already checks the height
         -- of the current degree group, which bounds its possible progress.
         if multigraded and not cone then (
-            trySpan(checkIn F_ids,d);
+            trySpan(toCheckRing F_ids,d);
             if attained == c then return J;
             continue);
-        columns := F_seen;
+        columns := if #groups == 1 then F else if k == 0 then F_(byDegree#d) else (
+            if groupedIds === null then groupedIds = flatten apply(groups,e -> byDegree#e);
+            F_(take(groupedIds,numSeen)));
         -- Later products of these generators stay in the same ideal.
         -- Its codimension bounds all progress possible at the current degree.
-        limit := if k == #groups-1 then c else min(c,codim(checkIn(J + ideal columns)));
+        limit := if k == #groups-1 then c else min(c,codim(toCheckRing(J + ideal columns)));
         if attained < limit then (
             if multigraded then (
                 -- Include multiples of lower-degree generators that
                 -- already reach this degree, even across a large gap.
-                checkedColumns := checkIn columns;
+                checkedColumns := toCheckRing columns;
                 bound := max(256,opts.Attempts);
-                checkedDegree := degree(checkIn F_(0,first(byDegree#d)));
-                b := basis(checkedDegree,subquotient(checkedColumns,checkIn gens J),Limit=>bound+1);
+                checkedDegree := degree(toCheckRing F_(0,first(byDegree#d)));
+                b := basis(checkedDegree,subquotient(checkedColumns,toCheckRing gens J),Limit=>bound+1);
                 if numcols b > bound then searchDegree(columns,d,limit,false)
                 else if numcols b > 0 then
                     trySpan(checkedColumns * map(source checkedColumns,source b,b),d))
@@ -900,8 +872,8 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
                 | ", locus codimensions " | toString {highHeight,lowHeight} | ")"));
         -- A multihomogeneous parameter may first occur at a degree shared
         -- by multiples of generators with different, incomparable degrees.
-        checkedF := checkIn F;
-        variables := checkIn vars R;
+        checkedF := toCheckRing F;
+        variables := toCheckRing vars R;
         spans := new MutableHashTable;
         degreeOrder := new MutableList;
         remainingProducts := max(256,opts.Attempts);
@@ -927,12 +899,12 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
             -- factors even when variables of degree zero give an infinite slice.
             pairChoices := new MutableList;
             longerChoices := new MutableList;
-            for d in toList degreeOrder do (
+            for d in degreeOrder do (
                 if #(spans#d) < 2 then continue;
                 usedOrigins := new MutableHashTable;
                 usedTerms := new MutableHashTable;
                 reps := new MutableList;
-                scan(toList spans#d,node -> (
+                scan(spans#d,node -> (
                     h := first node;
                     origin := last node;
                     if not usedOrigins#?origin and not usedTerms#?h then (
@@ -947,11 +919,11 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
                 -- Every subset of a full-height list cuts by its length.
                 -- If too few generators can even begin at the fixed seed,
                 -- reordering those generators cannot complete the list.
-                eligible := select(numcols F,i -> codim(checkIn fixedSeed + ideal checkIn F_{i}) == start+1);
+                eligible := select(numcols F,i -> codim(toCheckRing fixedSeed + ideal toCheckRing F_{i}) == start+1);
                 budget = budget - numcols F;
                 if #eligible < c-start then choices = {}
                 else (
-                    eligibleEntries := apply(eligible,i -> F_(0,i));
+                    eligibleEntries := set apply(eligible,i -> F_(0,i));
                     choices = select(choices,h -> member(h_(0,0),eligibleEntries))));
             for choice in choices do (
                 if budget == 0 then break;
@@ -977,7 +949,7 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
         while #frontier > 0 and remainingProducts > 0 do (
             next := new MutableList;
             touched := new MutableList;
-            scan(toList frontier,node -> (
+            scan(frontier,node -> (
                 if remainingProducts == 0 then break;
                 -- Nondecreasing variable indices generate each monomial once.
                 for i from node#2 to numgens R-1 do (
@@ -994,13 +966,13 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
                 if firstLayer and retryFromSeed(remainingRetries//2) then return J;
                 firstLayer = false)
             else scan(unique toList touched,d -> (
-                bucket := toList spans#d;
-                roots := unique apply(bucket,last);
+                bucket := spans#d;
+                origin := last (bucket#0);
                 -- Multiples of a single generator cannot gain more height
                 -- than that generator itself in the presence of this prefix.
-                if #roots > 1 or (rootHeight#(attained,first roots) ??=
-                    codim(checkIn J + ideal checkedF_{first roots})) > attained then (
-                    trySpan(matrix {unique apply(bucket,first)},d);
+                if any(bucket,node -> last node != origin) or (rootHeight#(attained,origin) ??=
+                    codim(toCheckRing J + ideal checkedF_{origin})) > attained then (
+                    trySpan(matrix {unique for node in bucket list first node},d);
                     if attained == c then break)));
             if attained == c then return J;
             frontier = next);
@@ -1061,12 +1033,10 @@ assert( numgens sopI  ==  codim I )
 assert( (gens sopI)%I == 0 and codim sopI == codim I )
 assert( isRegularSequence gens systemOfParameters I === true)
 
---systemOfParameters(I, Attempts => 1, Density => .01)
---systemOfParameters(I, Attempts => 10000, Density => .01)     
 ///
 
 TEST///  --- test 10
-n=5;m=2;     
+n=5;
 S = ZZ/101[vars(0..n-1)]
 
 I = ideal apply(numgens S, 
@@ -1089,8 +1059,6 @@ assert( numgens sopI  ==  codim I )
 assert( (gens sopI)%I == 0 and codim sopI == codim I )
 assert( isRegularSequence gens systemOfParameters I === true)
 
---     systemOfParameters(I, Density => .2,  Attempts => 1000, Verbose => true)
---     systemOfParameters(I, Verbose =>true)
 ///
 
 --=========================================================================--
@@ -1163,6 +1131,13 @@ doc ///
     depth
     inhomogeneousSystemOfParameters
     systemOfParameters
+   Subnodes
+    "Depth :: depth(Ideal,Ring)"
+    regularSequenceCheck
+    isRegularSequence
+    isCM
+    systemOfParameters
+    inhomogeneousSystemOfParameters
 ///
 
 ------------------------------------------------------------
@@ -1434,11 +1409,7 @@ TEST ///  --- test 12
 A = QQ[x,y,z]/ideal(x^2)
 m = ideal vars A
 assert(depth(m,A) == 2)
-depth(ideal(y),A)
--- we don't compute dimensions over ZZ, for now.
--- A = ZZ[x,y]
--- m = ideal vars A
--- depth(m,A)
+assert(depth(ideal(y),A) == 1)
 ///
 
 TEST ///  --- test 13
@@ -1473,16 +1444,11 @@ TEST///  --- test 15
 ///
 TEST///  --- test 16
      S = ZZ/101[a,b,c,d]
-     ---K = koszulComplex vars S
-     ---apply(numgens S, i-> depth coker K.dd_(i+1))
-
      I = ideal"ab,bc,cd,da"
      assert(codim I == 2)
      setRandomSeed 0
---inhomogeneousSystemOfParameters I
      F = inhomogeneousSystemOfParameters I
      assert(numcols F == 2 and codim ideal F == 2 and F % I == 0)
-     --systemOfParameters 
      assert(systemOfParameters(I, Density => .1, Attempts => 1000, Verbose => true) === ideal "ab,cd")
 ///
 TEST///  --- test 17
@@ -1490,7 +1456,6 @@ S = QQ[a..e]
 m = ideal gens S
 assert(depth (S^1/m) == 0)
 assert (depth (S/m) == 0)
-assert(depth(S^1/m) == 0)
 assert(depth( (S/m)^1) ==0)
 ///
 TEST///  --- test 18
@@ -1618,6 +1583,9 @@ assert(try (systemOfParameters(1,ideal(a^2+1)); false) else true)
 assert(try (systemOfParameters(1,ideal(a^2+1,b)); false) else true)
 assert(try (systemOfParameters(1,H,Attempts=>-1); false) else true)
 assert(try (systemOfParameters(1,H,Density=>1.1); false) else true)
+-- Validate Verbose even when the displayed generators already give a full system.
+assert(try (systemOfParameters(H,Verbose=>1); false)
+    except err do match("expected a Boolean Verbose option",toString err))
 ///
 
 TEST ///
@@ -2180,15 +2148,4 @@ H=ideal(x*(x-1),(x-1)*y,x+(x-1)*z);
 assert(isHomogeneous gens H and apply(3,i->codim ideal(gens H)_{0..i})=={1,1,3});
 assert(try (systemOfParameters(3,H,Seed=>H); false) else true)
 ///
-
-end--
-
-restart
-uninstallPackage "Depth"
-restart
-installPackage "Depth"
-check Depth
-
-viewHelp Depth
-
 
