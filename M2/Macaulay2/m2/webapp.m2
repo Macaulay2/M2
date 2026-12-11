@@ -5,20 +5,17 @@ needs "matrix1.m2"
 needs "monideal.m2"
 
 -- topLevelMode=WebApp definitions
--- tags are required to help the browser app distinguish html from text
-webAppTags = apply((17,18,19,20,28,29,30,14,21),ascii);
-    (	webAppHtmlTag,        -- indicates what follows is HTML ~ <span class='M2Html'>
-	webAppEndTag,         -- closing tag ~ </span>
-	webAppCellTag,        -- start of cell (bundled input + output) ~ <p>
-	webAppCellEndTag,     -- closing tag for cell ~ </p>
-	webAppInputTag,       -- it's text but it's input ~ <span class='M2Input'>
-	webAppInputContdTag,  -- text, continuation of input
-	webAppLiteralTag,     -- used internally to keep track of encoding
-	webAppPromptTag,      -- input/output prompt
-	webAppPositionTag     -- code position (row:col)
-	)=webAppTags;
+webAppHtmlTag = webAppWireTags#"Html";
+webAppEndTag = webAppWireTags#"End";
+webAppCellTag = webAppWireTags#"Cell";
+webAppCellEndTag = webAppWireTags#"CellEnd";
+webAppInputTag = webAppWireTags#"Input";
+webAppInputContdTag = webAppWireTags#"InputContd";
+webAppPromptTag = webAppWireTags#"Prompt";
+webAppPositionTag = webAppWireTags#"Position";
+webAppLiteralTag = ascii 30; -- private delimiter used while constructing HTML
 
-webAppTagsRegex := concatenate("[",webAppTags,"]")
+webAppTagsRegex := concatenate("[", values webAppWireTags, webAppLiteralTag, "]")
 
 -- output routines for WebApp mode
 
@@ -119,5 +116,6 @@ if topLevelMode === WebApp then (
     scan(methods hypertext, (f,T) -> (
 	    texMath T := x -> webAppLiteralTag|webAppHtmlTag|html x|webAppEndTag|webAppLiteralTag;
 	    )
-	)
+        )
     )
+addEndFunction(()-> (if topLevelMode===WebApp then << webAppCellEndTag << webAppCellEndTag;));

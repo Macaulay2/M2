@@ -12,7 +12,13 @@ use expr;
 
 -- misc
 
-export flushToken(f:TokenFile):void := (f.nexttoken=NULL; flushInput(f.posFile););
+export flushToken(f:TokenFile):void := (
+     o := f.posFile.file;
+     discarded := webAppControlsEnabled && o == stdIO && o.inindex < o.insize;
+     f.nexttoken = NULL;
+     flushInput(f.posFile);
+     if discarded then stdIO << webAppInputDiscardedTag << flush;
+     );
 export close(file:TokenFile):int := close(file.posFile);
 export fileErrorMessage(f:TokenFile):string := fileErrorMessage(f.posFile);
 export fileError(f:TokenFile):bool := fileError(f.posFile);
