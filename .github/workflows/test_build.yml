@@ -160,6 +160,7 @@ jobs:
       - name: Configure Macaulay2 using CMake
         if: matrix.build-system == 'cmake'
         run: |
+          source "$GITHUB_WORKSPACE/.github/scripts/log-step.sh"
           cmake -S../.. -B. -GNinja \
             -DCMAKE_BUILD_TYPE=Release -DBUILD_NATIVE=OFF \
             -DCMAKE_PREFIX_PATH="`brew --prefix`;`brew --prefix libffi`" \
@@ -169,16 +170,19 @@ jobs:
       - name: Build libraries using Ninja
         if: matrix.build-system == 'cmake'
         run: |
+          source "$GITHUB_WORKSPACE/.github/scripts/log-step.sh"
           cmake --build . --target build-libraries build-programs
 
       - name: Build Macaulay2 using Ninja
         if: matrix.build-system == 'cmake'
         run: |
+          source "$GITHUB_WORKSPACE/.github/scripts/log-step.sh"
           cmake --build . --target M2-core M2-emacs
 
       - name: Install packages using Ninja
         if: matrix.build-system == 'cmake' && env.SEED_CACHE_ONLY != 'true'
         run: |
+          source "$GITHUB_WORKSPACE/.github/scripts/log-step.sh"
           cmake --build . --target install-packages
           if [[ "${{ runner.os }}" == "Linux" ]]; then
               sudo apt-get install -y -q --no-install-recommends dpkg-dev
@@ -193,6 +197,7 @@ jobs:
       - name: Configure Macaulay2 using Autotools
         if: matrix.build-system == 'autotools'
         run: |
+          source "$GITHUB_WORKSPACE/.github/scripts/log-step.sh"
           ../../autogen.sh
           export F77=gfortran-14
           export FC=gfortran-14
@@ -201,16 +206,19 @@ jobs:
       - name: Build libraries using Make
         if: matrix.build-system == 'autotools'
         run: |
+          source "$GITHUB_WORKSPACE/.github/scripts/log-step.sh"
           make -j$(nproc 2>/dev/null || sysctl -n hw.logicalcpu) -C libraries
 
       - name: Build Macaulay2 using Make
         if: matrix.build-system == 'autotools'
         run: |
+          source "$GITHUB_WORKSPACE/.github/scripts/log-step.sh"
           make -j$(nproc 2>/dev/null || sysctl -n hw.logicalcpu) PACKAGES=
 
       - name: Install packages using Make
         if: matrix.build-system == 'autotools' && env.SEED_CACHE_ONLY != 'true'
         run: |
+          source "$GITHUB_WORKSPACE/.github/scripts/log-step.sh"
           make -j$(nproc 2>/dev/null || sysctl -n hw.logicalcpu) -Otarget
 
 # ----------------------
@@ -221,6 +229,7 @@ jobs:
         if: matrix.build-system == 'cmake' && runner.os == 'macOS' && env.SEED_CACHE_ONLY != 'true'
         run: |
           set -xe
+          source "$GITHUB_WORKSPACE/.github/scripts/log-step.sh"
           ./M2 -q --check 1
           ./M2 -q --check 2
           ./M2 -q --check 3
@@ -234,12 +243,14 @@ jobs:
       - name: Run Tests using Autotools
         if: matrix.build-system == 'autotools' && runner.os == 'Linux' && matrix.compiler == 'default' && env.SEED_CACHE_ONLY != 'true'
         run: |
+          source "$GITHUB_WORKSPACE/.github/scripts/log-step.sh"
           make -j$(nproc 2>/dev/null || sysctl -n hw.logicalcpu) -Otarget check -o check-in-libraries
           make -C Macaulay2/html-check-links check
 
       - name: Validate HTML documentation
         if: matrix.build-system == 'autotools' && runner.os == 'Linux' && env.SEED_CACHE_ONLY != 'true'
         run: |
+          source "$GITHUB_WORKSPACE/.github/scripts/log-step.sh"
           pipx install html5validator
           if test ${{ github.event_name }} = pull_request
           then
@@ -268,6 +279,8 @@ jobs:
         with:
            name: ${{ matrix.build-system }}-${{ matrix.os }}-${{ matrix.compiler }}-logs
            path: |
+             # Combined output of the build steps
+             ${{ runner.temp }}/build.log
              # Autotools
              M2/BUILD/build/config.log
              M2/BUILD/build/check-configure/tmp/config.log
