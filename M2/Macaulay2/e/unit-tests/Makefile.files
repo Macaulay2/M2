@@ -11,24 +11,36 @@ UNITTEST_CCFILES := \
     NCGroebnerTest \
     PointArray \
     ARingZZTest \
+    ARingZZGmpTest \
     ARingQQFlintTest \
     ARingQQGmpTest \
     ARingRRTest \
     ARingCCTest \
+    ARingCCiTest \
     ARingRRRTest \
     ARingRRiTest \
     ARingCCCTest \
     ARingZZpTest \
+    ARingGFTest \
     RingZZTest \
     RingZZpTest \
     RingQQTest \
     RingTowerTest \
-    DMatZZpTest \
+    DMatTest \
+    SMatTest \
     SMatZZpTest \
     ResTest \
     SubsetTest \
     PolyRingTest \
     NewF4Test \
+    ExponentVectorTest \
+    ExponentListTest \
+    EngineMonomialTest \
+    MonomialTableTest \
+    MonomialIdealTest \
+    MonomialCollectionsTest \
+    MonomialSortTest \
+    MonomialOrderingTest \
     MonoidTest \
     MatrixIOTest \
     WeylAlgebraTest \
@@ -37,12 +49,10 @@ UNITTEST_CCFILES := \
     RingCCCTest \
     OverflowTest \
     BRP-test \
-    RingCCCTest \
+    BasicPolyListParserTest \
     LatticePointsTest
 
-#    ARingGFTest \
-
-UNITTEST_TARGET := testMain
+UNITTEST_TARGET := M2-unit-tests
 
 GTEST_DIR := $(BUILTLIBPATH)/include/gtest
 
