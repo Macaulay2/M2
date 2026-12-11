@@ -652,8 +652,7 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
     -- does too when all sections pass through their component vertices.
     -- Monomials in a monomial presentation also have a positive ordinary
     -- grading, independently of the supplied degrees.
-    fullHeight := numgens I == height;
-    subsetHeights := fullHeight and tower === null and (cone or (
+    subsetHeights := c > 0 and numgens I == height and tower === null and (cone or (
         isAffineRing R and isField coefficientRing R and (
             isPolynomialRing R or isQuotientRing R and isPolynomialRing ambient R
             and leadTerm gens ideal R == gens ideal R) and leadTerm gens I == gens I));
@@ -687,7 +686,13 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
             ideal sort(gens I,DegreeOrder=>Ascending,MonomialOrder=>Descending) else I;
         if height == c and (cone or subsetHeights or validEarlierPrefixes(checkIn gens candidate)) then return candidate);
 
-    F := sort(restore gens trim checkedI, DegreeOrder => Ascending, MonomialOrder => Descending);
+    -- A full-height list of monic monomials in a polynomial ring is
+    -- already its minimal monomial generating set.
+    monicMonomials := subsetHeights and attained > 0 and #seedEntries == attained
+        and isPolynomialRing R and leadTerm gens I == gens I
+        and all(first entries gens I,h -> leadCoefficient h == 1);
+    F := sort(if monicMonomials then gens I else restore gens trim checkedI,
+        DegreeOrder=>Ascending,MonomialOrder=>Descending);
     multigraded := degreeLength R > 1;
     if multigraded and not isHomogeneous F then
         F = sort(gens I,DegreeOrder=>Ascending,MonomialOrder=>Descending);
@@ -2158,6 +2163,29 @@ N=A^1/ideal p;
 assert(depth(ideal p,N)==0 and depth(ideal q,N)==1)
 ///
 
+
+TEST ///
+-- The seed order is fixed, even when the degree scan reorders the other generators.
+S=QQ[a,b,c,d,Degrees=>{{1,0},{0,1},{1,0},{0,1}},MonomialOrder=>Lex];
+H=ideal(a,b,c);
+J=systemOfParameters(3,H,Seed=>ideal a,Attempts=>0);
+assert(first entries gens J=={a,c,b});
+-- With a signed grading each subset of this full-height monomial list has full height.
+S=QQ[a,b,c,d,Degrees=>{{1,0},{-1,0},{0,0},{0,1}},MonomialOrder=>Lex];
+H=ideal(a,b,c); G=ideal(b,a);
+J=systemOfParameters(3,H,Seed=>G,Attempts=>0);
+assert(first entries gens J=={b,a,c});
+assert(systemOfParameters(2,H,Seed=>G)===G);
+-- An equivalent trimmed generator cannot replace a prescribed entry.
+H=ideal(2*a,b,c);
+J=systemOfParameters(3,H,Seed=>ideal(2*a),Attempts=>0);
+assert(J_0==2*a and numgens J==3 and all(3,i->codim ideal(gens J)_{0..i}==i+1));
+-- These homogeneous equations vanish at the origin but the second prefix loses height.
+S=QQ[x,y,z,Degrees=>{{0,0},{1,0},{0,0}},MonomialOrder=>Lex];
+H=ideal(x*(x-1),(x-1)*y,x+(x-1)*z);
+assert(isHomogeneous gens H and apply(3,i->codim ideal(gens H)_{0..i})=={1,1,3});
+assert(try (systemOfParameters(3,H,Seed=>H); false) else true)
+///
 
 end--
 
