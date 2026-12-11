@@ -565,6 +565,59 @@ isCM(Module) := Boolean => (M) -> (
 --=========================================================================--
 --=========================================================================--
 
+-- Sufficient obstruction for a fixed seed in a small, bigraded monomial input.
+-- A projected weight below the split vanishes on V(negative variables, low
+-- generators). Weights at or above the split vanish on V(positive variables,
+-- high generators). Each locus also contains the seed among its equations.
+-- All remaining equations vanish at the origin of every coordinate component.
+parameterWeightCertificate = (c,I,J) -> (
+    R := ring I;
+    seedLength := numgens J;
+    -- These work limits only restrict when a certificate is attempted.
+    if degreeLength R != 2 or seedLength >= c or numgens R > 16 or numgens I > 32
+        or not (isPolynomialRing R or isQuotientRing R) or not isAffineRing R
+        or not isField coefficientRing R or degreeLength coefficientRing R != 0 then return null;
+    if isQuotientRing R and (
+        not isPolynomialRing ambient R or numgens ideal R > 64
+        or leadTerm gens ideal R != gens ideal R) then return null;
+    if leadTerm gens I != gens I or leadTerm gens J != gens J then return null;
+    F := gens I;
+    -- Skip zero columns, which have no polynomial degree.
+    ids := select(numcols F,i -> F_(0,i) != 0_R);
+    if #ids < 2 then return null;
+    F = F_ids;
+    generatorDegrees := apply(first entries F,degree);
+    variableDegrees := degrees R;
+    if #unique generatorDegrees < 2 then return null;
+    perpendicular := e -> (
+        (x,y) := toSequence e;
+        d := gcd(x,y);
+        if y < 0 or (y == 0 and x > 0) then d = -d;
+        {y//d,-x//d});
+    directions := take(unique join({{1,0},{0,1}},
+        apply(select(unique variableDegrees,e -> e != {0,0}),perpendicular)),8);
+    V := vars R;
+    budget := 24;
+    for L in directions do (
+        weight := e -> L#0*e#0+L#1*e#1;
+        vw := apply(variableDegrees,weight);
+        gw := apply(generatorDegrees,weight);
+        levels := sort unique gw;
+        -- At the extremes one locus contains all of I, whose height is >= c.
+        if #levels > 1 then (
+            highBase := gens J | V_(positions(vw,w -> w < 0));
+            lowBase := gens J | V_(positions(vw,w -> w > 0));
+            for split in drop(levels,1) do (
+                if budget == 0 then return null;
+                budget = budget-1;
+                highHeight := codim ideal(highBase | F_(positions(gw,w -> w < split)));
+                if highHeight < c then (
+                    lowHeight := codim ideal(lowBase | F_(positions(gw,w -> w >= split)));
+                    -- Cutting the two loci to codimension c requires at least
+                    -- c-highHeight and c-lowHeight entries of opposite classes.
+                    if highHeight+lowHeight < c+seedLength then return {L,split,highHeight,lowHeight}))));
+    null)
+
 systemOfParameters = method(Options => {Density => 0, Seed => null, Attempts => 100, Verbose => false})
 systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
     if c < 0 then error "expected a nonnegative parameter length";
@@ -594,6 +647,7 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
         if J == 0 then J = empty else if not isHomogeneous gens J or numgens J > c
             or codim(checkIn J) != numgens J or (checkIn gens J)%checkedI != 0
             or not cone and not validEarlierPrefixes(checkIn gens J) then error "bad Seed ideal");
+    fixedSeed := J;
     attained := numgens J;
     if attained == c then return J;
     -- All coefficient-level variables take part in the graded degree slices.
@@ -788,17 +842,87 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
                     searchDegree(columns,{e},limit,false));
                 if attained == c then return J)));
     if multigraded then (
+        obstruction := if tower === null then parameterWeightCertificate(c,I,fixedSeed);
+        if obstruction =!= null then (
+            (direction,split,highHeight,lowHeight) := toSequence obstruction;
+            error("no multihomogeneous parameter system of the requested length extends the supplied seed"
+                | " (projected weight " | toString direction | ", split " | toString split
+                | ", locus codimensions " | toString {highHeight,lowHeight} | ")"));
         -- A multihomogeneous parameter may first occur at a degree shared
         -- by multiples of generators with different, incomparable degrees.
         checkedF := checkIn F;
         variables := checkIn vars R;
         spans := new MutableHashTable;
+        degreeOrder := new MutableList;
         remainingProducts := max(256,opts.Attempts);
         frontier := apply(numcols F,i -> (checkedF_(0,i),i,0));
         addTerm := (d,h,origin) -> (
-            bucket := spans#d ??= new MutableList;
+            bucket := spans#d ??= (degreeOrder##degreeOrder = d; new MutableList);
             bucket##bucket = (h,origin));
         scan(frontier,node -> addTerm(degs#(node#1),node#0,node#1));
+        -- An internally chosen prefix need not extend. Keep the supplied seed
+        -- and use a different input generator to start another greedy search.
+        -- The homogeneous combinations reuse the degree slices already found.
+        start := numgens fixedSeed;
+        remainingRetries := remainingProducts;
+        retryFromSeed := reserve -> (
+            if attained == start or remainingRetries <= reserve then return false;
+            stalled := J;
+            stalledLength := attained;
+            firstChoice := J_start;
+            choices := apply(select(numcols F,i -> F_(0,i) != firstChoice),i -> F_{i});
+            if attained > start+1 then choices = append(choices,matrix {{firstChoice}});
+            -- In each degree, take the earliest distinct multiple from each
+            -- originating generator. The breadth-first order favors fewer
+            -- factors even when variables of degree zero give an infinite slice.
+            pairChoices := new MutableList;
+            longerChoices := new MutableList;
+            for d in toList degreeOrder do (
+                if #(spans#d) < 2 then continue;
+                usedOrigins := new MutableHashTable;
+                usedTerms := new MutableHashTable;
+                reps := new MutableList;
+                scan(toList spans#d,node -> (
+                    h := first node;
+                    origin := last node;
+                    if not usedOrigins#?origin and not usedTerms#?h then (
+                        reps##reps = h;
+                        usedOrigins#origin = true;
+                        usedTerms#h = true)));
+                if #reps > 1 then pairChoices##pairChoices = restore matrix {{reps#0 + reps#1}};
+                if #reps > 2 then longerChoices##longerChoices = restore matrix {{sum toList reps}});
+            combinations := select(join(toList pairChoices,toList longerChoices),h -> h != 0);
+            budget := remainingRetries-reserve;
+            if #combinations == 0 and cone and numcols F <= budget then (
+                -- Every subset of a full-height list cuts by its length.
+                -- If too few generators can even begin at the fixed seed,
+                -- reordering those generators cannot complete the list.
+                eligible := select(numcols F,i -> codim(checkIn fixedSeed + ideal checkIn F_{i}) == start+1);
+                budget = budget - numcols F;
+                if #eligible < c-start then choices = {}
+                else (
+                    eligibleEntries := apply(eligible,i -> F_(0,i));
+                    choices = select(choices,h -> member(h_(0,0),eligibleEntries))));
+            for choice in choices do (
+                if budget == 0 then break;
+                J = fixedSeed; attained = start;
+                budget = budget-1; accept choice;
+                if attained == start then continue;
+                for h in combinations do (
+                    if budget == 0 or attained == c then break;
+                    budget = budget-1; accept h);
+                for i to numcols F-1 do (
+                    if budget == 0 or attained == c then break;
+                    budget = budget-1; accept F_{i});
+                if attained == c then return true);
+            remainingRetries = reserve+budget;
+            J = stalled; attained = stalledLength;
+            false);
+        -- An obstruction for a generated prefix only invalidates that branch.
+        -- Try another start as soon as the first products are available.
+        deadPrefix := tower === null and attained > start and
+            parameterWeightCertificate(c,I,J) =!= null;
+        firstLayer := true;
         rootHeight := new MutableHashTable;
         while #frontier > 0 and remainingProducts > 0 do (
             next := new MutableList;
@@ -815,8 +939,11 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
                         d := degree original;
                         next##next = (h,node#1,i);
                         addTerm(d,h,node#1);
-                        touched##touched = d))));
-            scan(unique toList touched,d -> (
+                        if not deadPrefix then touched##touched = d))));
+            if deadPrefix then (
+                if firstLayer and retryFromSeed(remainingRetries//2) then return J;
+                firstLayer = false)
+            else scan(unique toList touched,d -> (
                 bucket := toList spans#d;
                 roots := unique apply(bucket,last);
                 -- Multiples of a single generator cannot gain more height
@@ -827,6 +954,7 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
                     if attained == c then break)));
             if attained == c then return J;
             frontier = next);
+        if retryFromSeed(0) then return J;
         error "no multihomogeneous system of the requested length found within the search budget; increase Attempts");
     error "no homogeneous system of the requested length found in the searched degrees")
 
@@ -1030,7 +1158,13 @@ doc ///
      samples combinations within one group. This bounded search also works
      when the grading admits no positive heft and a full component could be
      infinite. The method tries up to the larger of 256 and Attempts such
-     products. Raising Attempts beyond 256 extends the search.
+     products. If a chosen prefix stalls, the method can return to the supplied
+     seed and try alternative generators together with combinations in the
+     degrees already explored. It tries pairs of distinct generators' earliest
+     multiples before combinations using more generators, in the order in which
+     the search encountered their degrees. This phase makes at most the larger
+     of 256 and Attempts additional candidate checks. Raising Attempts beyond
+     256 extends both budgets.
 
      When the input generators already form the requested system and no seed
      is supplied, the method uses those generators, ordered by degree in a
@@ -1081,9 +1215,12 @@ doc ///
     These checks do not compare alternative choices of earlier parameters.
     Multigradings have no preferred total order, and different homogeneous
     prefixes can have different extensions. The multigraded search certifies
-    its returned prefixes, with no assertion of degree minimality. Its failure
-    message records exhaustion of the search budget. Some rings genuinely
-    lack multihomogeneous parameters of the requested length. In the ring
+    its returned prefixes, with no assertion of degree minimality. For bigraded
+    monomial inputs over a field, the method can prove that the supplied seed
+    has no extension. It reports the weight projection, the split between
+    the two weight classes, and the codimensions of the corresponding loci.
+    When this test is inconclusive, search exhaustion remains possible.
+    Some rings lack multihomogeneous parameters of the requested length. In the ring
     k[x,y]/(xy) with degrees (1,0) and (0,1), every nonconstant nonzero
     homogeneous form is a multiple of x or y and is a zero divisor.
     Over a finite field even the required singly graded degree may be
@@ -1952,6 +2089,59 @@ M=coker(A*presentation(U ++ S^1/ideal fs));
 N=coker(A*presentation(U ++ S^1/ideal vars S));
 assert(dim M-dim(M/J)==3 and dim N-dim(N/J)==3)
 assert(depth(J,M)==3 and depth(J,N)==0)
+///
+
+TEST ///
+-- Recover systems whose first greedy choice has no homogeneous extension.
+scan({QQ,ZZ/3}, k -> (
+    S:=k[a,b,c,d,Degrees=>{{1,0},{0,1},{1,0},{0,1}},MonomialOrder=>Lex];
+    R:=S/ideal(S_0*S_1,S_0*S_2); H:=ideal(R_0,R_1,R_2);
+    J:=systemOfParameters(2,H,Attempts=>0,Density=>1);
+    assert(numgens J==2 and codim J==2 and codim ideal J_0==1 and isHomogeneous gens J and (gens J)%H==0);
+    S=k[a,b,c,d,Degrees=>{{1,0},{-1,0},{0,0},{0,1}},MonomialOrder=>Lex];
+    H=ideal(S_0*S_1,S_0*S_2,S_1*S_2); J=systemOfParameters(2,H,Attempts=>0,Density=>1);
+    assert(numgens J==2 and codim J==2 and codim ideal J_0==1 and isHomogeneous gens J and (gens J)%H==0);
+    -- A quadratic generator and a two-term combination of ordinary degree at
+    -- most three suffice despite the infinitely many equal-degree multiples.
+    assert all(flatten entries gens J,h -> size h <= 2 and all(exponents h,v -> sum v <= 3))))
+///
+
+TEST ///
+-- Retain the supplied parameter while replacing two internally chosen entries.
+scan({QQ,ZZ/3}, k -> (
+    D:={{1,0,0,0,0},{0,1,0,0,0},{1,0,0,0,0},{0,0,1,0,0},{0,0,0,1,0},{0,0,1,0,0},{0,0,0,0,1}};
+    S:=k[a,b,c,x,y,z,w,Degrees=>D,MonomialOrder=>Lex];
+    R:=S/ideal(S_0*S_1,S_0*S_2,S_3*S_4,S_3*S_5);
+    H:=ideal vars R; seed:=ideal R_6;
+    J:=systemOfParameters(5,H,Seed=>seed,Attempts=>0,Density=>1);
+    assert(numgens J==5 and J_0==seed_0 and isHomogeneous gens J and (gens J)%H==0);
+    assert all(5,i->codim ideal(gens J)_{0..i}==i+1)))
+///
+
+TEST ///
+-- Distinguish an obstruction to this seed from exhaustion in a reachable degree.
+S=QQ[a,b,c,d,Degrees=>{{1,0},{-1,0},{0,0},{0,1}},MonomialOrder=>Lex];
+H=ideal(a*b,a*c,b*c); G=ideal(a*b);
+t=capture "systemOfParameters(2,H,Seed=>G,Density=>1,Attempts=>0)";
+assert(t#0 and match("no multihomogeneous parameter system.*projected weight",t#1));
+S=QQ[x,y,w,Degrees=>{{101,0},{103,0},{0,1}}]; R=S/ideal(x*y);
+H=ideal vars R; G=ideal R_2; h=R_0^103+R_1^101;
+assert(isHomogeneous h and h%H==0 and codim G==1 and codim(G+ideal h)==2);
+t=capture "systemOfParameters(2,H,Seed=>G,Density=>1,Attempts=>0)";
+assert(t#0 and match("within the search budget",t#1))
+///
+
+TEST ///
+-- With both loci of codimension one, two slots suffice and three do not.
+D=join(toList(3:{1,1}),{{-1,1},{1,1}},toList(3:{-1,1}));
+S=QQ[x_0..x_7,Degrees=>D];
+R=S/(ideal(gens S)_{0..3} * ideal(gens S)_{4..7});
+H=ideal vars R;
+t=capture "systemOfParameters(3,H,Attempts=>0,Density=>1)";
+assert(t#0 and match("locus codimensions [{]1, 1[}]",t#1));
+J=systemOfParameters(2,H,Attempts=>0,Density=>1);
+assert(numgens J==2 and isHomogeneous gens J and (gens J)%H==0
+    and codim ideal J_0==1 and codim J==2)
 ///
 
 end--
