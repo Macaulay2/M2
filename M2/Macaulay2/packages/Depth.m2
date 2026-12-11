@@ -8,8 +8,8 @@ This file is in the public domain.
 *- 
 newPackage(
      "Depth",
-     Version => "1.0", 
-     Date => "September 2010, rev May 2016",
+     Version => "1.1",
+     Date => "December 10, 2026",
      Authors => {
 	  {Name => "Bart Snapp", 
 	      Email => "snapp.14@osu.edu",
@@ -47,57 +47,80 @@ export{
         
 --=========================================================================--
 
--- Deprecated Code (Branden Stone)
--- All this does is check where the ext modules don't vanish.
---depth(Ideal,Module) := ZZ => (I,M) -> (
---     AI := (ring I)^1/I;
---     for i from 0 to dim ring M do(
---	  if Ext^i(AI,M) != 0 then return i); 
---     infinity
---     )
+-- Take all affine variables, including those in a coefficient tower.
+parameterVariableIdeal = R -> (
+    if isField R then return ideal map(R^1,R^0,0);
+    if not isAffineRing R or isField coefficientRing R then return ideal vars R;
+    (S,unused,g) := flattenRing(R,Result=>(Ring,Nothing,RingMap));
+    g ideal vars S)
+
+-- Gröbner computations over two successive toField extensions can lose
+-- coefficient relations. Use their presentation over the preceding field.
+fieldTowerPresentation = (cacheValue symbol fieldTowerPresentation) (R -> (
+    if not (isPolynomialRing R or isQuotientRing R) or isField R then return null;
+    if not any(R.baseRings,k -> k.?toField) then return null;
+    fields := select(R.baseRings,isField);
+    if #fields < 3 or not (last fields).?toField or not (fields#(#fields-2)).?toField then return null;
+    groundFields := select(fields,k -> not k.?toField);
+    if #groundFields == 0 then return null;
+    flattenRing(R,CoefficientRing=>last groundFields,Result=>3)))
+
+-- Transport the subquotient itself; a presentation of an image would first
+-- compute its syzygies over the original coefficient tower.
+transportDepthModule = (f,M) -> subquotient(f ambient M,
+    if M.?generators then f M.generators, if M.?relations then f M.relations)
+
+-- Work over a polynomial ring over a field. The map is essential when
+-- variables in different levels of a coefficient tower have the same name.
+ambientDepthModule = M -> (
+    R := ring M;
+    (I, f) := flattenRing(R, Result => (Ideal, RingMap));
+    S := ring I;
+    if not isField coefficientRing S then error "expected an affine algebra over a field";
+    if S === R then return (I, f, M);
+    if I == 0 and isFreeModule M then return (I, f, f M);
+    m := f presentation M;
+    (I, f, coker(m | (gens I ** target m))))
+
+-- A positive grading puts the vertex in the support of every nonzero
+-- graded module and makes a minimal graded resolution minimal there.
+gradedVertexDepth = (M,d) -> (
+    if d == 0 then 0 else numgens ring M - length res prune M)
+
+relativeDepth = (J,M) -> (
+    S := ring M;
+    if J == S then return infinity;
+    if isFreeModule M then return codim J;
+    -- Forget a nonpositive grading before calling Hom or Ext: a degree-zero
+    -- polynomial can otherwise be mistaken for a scalar in graded computations.
+    if heft S === null then (
+        T := newRing(S, Degrees => toList(numgens S:1), Heft => {1});
+        g := map(T,S,vars T);
+        return relativeDepth(ideal(g gens J),g ** M));
+    atVertex := isHomogeneous M and isHomogeneous J;
+    -- grade is infinite precisely when V(J) misses the support of M.
+    if not atVertex and M/J == 0 then return infinity;
+    d := dim M;
+    if d == 0 then return 0;
+    if atVertex and dim J == 0 then return gradedVertexDepth(M,d);
+    Q := S^1/J;
+    for i from 0 to d-1 do if Ext^i(Q,M) != 0 then return i;
+    d)
 
 depth(Ideal,Module) := ZZ => (J,M) -> (
-      
-     R := ring J;
-     
-     if not isCommutative R then error "'Depth' not implemented yet for noncommutative rings.";
-     if R =!= ring M then error "expected modules over the same ring";    
-     if J == ring J then return infinity;
+    R := ring M;
+    if ring J =!= R then error "expected an ideal and module over the same ring";
+    if not isCommutative R then error "'Depth' not implemented yet for noncommutative rings.";
+    tower := fieldTowerPresentation R;
+    if tower =!= null then (
+        forward := tower#1;
+        return depth(ideal(forward gens J),transportDepthModule(forward,M)));
+    if M == 0 or J == R then return infinity;
+    if isField R then return 0;
+    if isFreeModule M and isPolynomialRing R and isField coefficientRing R then return codim J;
+    (I,f,N) := ambientDepthModule M;
+    relativeDepth(if ring I === R then J else I + ideal(f gens J), N))
 
-     -- Checks dimension of M
-     if dim M === 0 then  return 0;
-     -- Checks if M is a rank one free module over polynomial ring
-     if (R^1 === M and isPolynomialRing R and isField coefficientRing R) then return codim J;
-     -- Checks if J is maximal ideal
---     if (ideal vars R) === J then return depth M;
-     -- Checks if J is primary to maximal ideal
-     if dim J === 0 then return depth M; 
---     if dim(J + ann M) === 0 then return 0; 
-
-
-     S := (flattenRing R)_0;
-     pS := presentation S;
-     S0 := ring pS;
-     
-     m := presentation M;    
-     MM := coker( (presentation S ** sub(target m, S0)) |sub(m,S0));
-
-     JJ := ideal(sub(gens J,S0)|pS);
-    
-     AJ := S0^1/JJ;
-     d := dim MM;
-
-     complete resolution(AJ,LengthLimit=>d);
-
-     s := scan(0..(d-1), i -> ( 
---	    print i;
-	    if Ext^i(AJ,MM) != 0 then break i;    
-	    )
-	);
-    
-     if s =!= null then return s else return d
-     )
- 
 TEST/// --- test 0
 A = QQ[x_1..x_3]/ideal(x_1^2, x_1*x_2)
 assert( depth A === 1 )
@@ -169,23 +192,19 @@ time depth(ideal vars S, S^1)
 -----------------------------------------------------------------------------
 
 depth(Module) := ZZ => M -> (
-    --depth of a module with respect to the max ideal, via finite proj dim
-    --gives error if the ultimate coefficient ring of R = ring M is not a field.
     R := ring M;
-    if isHomogeneous M === false then print "-- Warning: This module is not homogeneous, computation may be incorrect.";
-    if not isCommutative R then error"depth undefined for noncommutative rings";
-    
-    S := (flattenRing R)_0;
-    
-    if not isField coefficientRing S then error"input must be a module over an affine ring";
-    
-    S0 := ring presentation S;
-    m := sub(presentation M, S0);
-    COK := prune coker(sub(m,S0) | (presentation S ** target m));
-    
-    numgens S0 - length res COK    
---    depth(ideal gens ring M,M) -- old method
-     )
+    if not isCommutative R then error "depth undefined for noncommutative rings";
+    tower := fieldTowerPresentation R;
+    if tower =!= null then (
+        forward := tower#1;
+        return depth(ideal(forward gens parameterVariableIdeal R),transportDepthModule(forward,M)));
+    if M == 0 then return infinity;
+    if isField R then return 0;
+    (I,f,N) := ambientDepthModule M;
+    S := ring N;
+    if isFreeModule N then return numgens S;
+    if heft S =!= null and isHomogeneous N then return gradedVertexDepth(N,dim N);
+    relativeDepth(ideal vars S,N))
 
 -----------------------------------------------------------------------------
 
@@ -227,207 +246,304 @@ depth(Ideal,Ideal) := ZZ => (I,A) -> (
 
 --=========================================================================--
 
+-- A final surjective multiplication makes the full sequence improper.
+-- Counting injective steps alone does not require building the last cokernel.
+regularPrefixLength = (X,M,requireProper) -> (
+    for i from 0 to #X-1 do (
+        f := X_i * id_M;
+        if not isInjective f then return i;
+        if i+1 < #X then M = coker f
+        else if requireProper and isSurjective f then return i);
+    #X)
+
 regularSequenceCheck = method()
 regularSequenceCheck(List, Module) := ZZ => (X,M) -> (
-     X = splice X;
-     for i from 0 to #X-1 do (
-     	  f := X_i * id_M;
-     	  if not isInjective f
-     	  then return i else M = coker f);
-     #X)
-
------------------------------------------------------------------------------
-
------------------------------------------------------------------------------
-
-regularSequenceCheck(List, Ring) := ZZ => (X,A) -> (
-     regularSequenceCheck(X,A^1)
-     )
-
------------------------------------------------------------------------------
-
-regularSequenceCheck(Matrix, Module) := ZZ => (X,M) -> (
-     regularSequenceCheck(flatten entries X,M)
-     )
-
------------------------------------------------------------------------------
-
-regularSequenceCheck(Matrix, Ring) := ZZ => (X,A) -> (
-     regularSequenceCheck(flatten entries X,A)
-     )
-
---=========================================================================--
+    X = splice X;
+    R := ring M;
+    tower := fieldTowerPresentation R;
+    if tower === null then regularPrefixLength(X,M,false) else (
+        f := tower#1;
+        regularPrefixLength(apply(X,x -> f promote(x,R)),transportDepthModule(f,M),false)))
+regularSequenceCheck(List, Ring) := ZZ => (X,A) -> regularSequenceCheck(X,A^1)
+regularSequenceCheck(Matrix, Module) := ZZ => (X,M) -> regularSequenceCheck(flatten entries X,M)
+regularSequenceCheck(Matrix, Ring) := ZZ => (X,A) -> regularSequenceCheck(X,A^1)
 
 isRegularSequence = method()
 isRegularSequence(List, Module) := Boolean => (X,M) -> (
-     if isHomogeneous matrix{X} and isHomogeneous M then (
-	  g := reduceHilbert hilbertSeries M;
-     	  f := reduceHilbert hilbertSeries (M/ideal X);
-	  if numerator f == 0 then return false;
-	  R := degreesRing ring M;
-     	  T := R_0;
-     	  numerator f * value denominator g == (value denominator f) * product(X,i-> (1-T^(first degree i))) * numerator g
-	  ) 
-     else 
-     regularSequenceCheck(X,M) == #splice(X) and ideal(X)*M != M
-     )
-
--- this routine actually consists of 2 tests. In the homogeneous case,
--- we use an exercise from Eisenbud's book "Commutative algebra with a
--- view toward Algebraic Geometry." See p. 555. Otherwise the routine
--- is rather naive.
-
------------------------------------------------------------------------------
-
---isRegularSequence(Sequence, Module) := Boolean => (X,M) -> isRegularSequence(toList X,M)
-
------------------------------------------------------------------------------
+    R := ring M;
+    X = apply(splice X, x -> promote(x,R));
+    tower := fieldTowerPresentation R;
+    if tower =!= null then (
+        f := tower#1;
+        return isRegularSequence(apply(X,x -> f x),transportDepthModule(f,M)));
+    if #X == 0 then return M != 0;
+    if any(X, x -> x == 0) then return false;
+    if (instance(R,PolynomialRing) or instance(R,QuotientRing)) and
+        isCommutative R and degreeLength R > 0 and isField coefficientRing R and
+        heft R =!= null and isHomogeneous M and all(X,isHomogeneous) then (
+        -- Both modules have the same ambient Hilbert denominator.
+        D := degreesRing R;
+        h := poincare (M/ideal X);
+        h != 0 and h == product(X, x -> 1-D_(degree x)) * poincare M)
+    else regularPrefixLength(X,M,true) == #X)
 
 isRegularSequence(Matrix, Module) := Boolean => (X,M) -> isRegularSequence(flatten entries X,M)
-
------------------------------------------------------------------------------
-
 isRegularSequence(List, Ring) := Boolean => (X,A) -> isRegularSequence(X,A^1)
-
------------------------------------------------------------------------------
-
---isRegularSequence(Sequence, Ring) := Boolean => (X,A) -> isRegularSequence(toList X,A^1)
-
------------------------------------------------------------------------------
-
 isRegularSequence(Matrix, Ring) := Boolean => (X,A) -> isRegularSequence(X,A^1)
 
------------------------------------------------------------------------------
-
-isRegularSequence(List) := Boolean => X -> isRegularSequence(X,ring(X_0))
-
------------------------------------------------------------------------------
-
+isRegularSequence(List) := Boolean => X -> (
+    X = splice X;
+    isRegularSequence(X, ring matrix{X}))
 isRegularSequence(Matrix) := Boolean => X -> isRegularSequence(X,ring X)
 
 --=========================================================================--
 
+-- The coordinate list is a prime-field basis for finite fields, including
+-- algebraic towers declared with toField. The second value is their order.
+parameterScalarSpace = k -> (
+    if isFinitePrimeField k then return ({1_k},char k);
+    if instance(k,GaloisField) then return (apply(k.degree,j -> k_0^j),k.order);
+    if instance(k,FractionField) then return (prepend(1_k,gens k),null);
+    if isField k and (isPolynomialRing k or isQuotientRing k) then (
+        b := flatten entries basis k;
+        fields := select(k.baseRings,isField);
+        if #fields == 0 then return (b,null);
+        (scalars,q) := parameterScalarSpace last fields;
+        return (flatten apply(b,x -> apply(scalars,y -> x*promote(y,k))),
+            if q =!= null then q^(#b)));
+    ({1_k},null))
+
+-- Successive powers leave any fixed finite prime-field span of coefficients.
+fractionParameters = k -> if instance(k,FractionField) and char k > 0 then gens k else {}
+
 inhomogeneousSystemOfParameters = method(Options => {Sparseness => .5, Bound => 1, Attempts => 100, Maximal => true})
 inhomogeneousSystemOfParameters(Ideal,Ring) := Matrix => opts -> (I,A) -> (
-     k := coefficientRing A;
-     f := gens I;
-     r := numColumns f;
-     c := codim I;
-     if c == infinity then return map(A^1,A^0,0);
-     PHI := 0;
-     longestSeq := 0;
-     for i from 0 to opts.Attempts do (
-	  phi := matrix randomMutableMatrix(r,c,opts.Sparseness,opts.Bound);
-	  rcs := regularSequenceCheck(compress(f*phi),A);
-	  if rcs == c then return f*phi; 
-	  if not opts.Maximal then if rcs > longestSeq then (
-	       PHI = phi;
-	       longestSeq = rcs;
-	       );
-	  );
-     if PHI == 0 then << "--warning: no maximal regular sequence found" <<endl;
-     compress(f*PHI)
-     )
-
+    if ring I =!= A then error "expected an ideal of the given ring";
+    if not isCommutative A then error "expected a commutative ring";
+    if not instance(opts.Attempts,ZZ) or opts.Attempts < 0 then error "expected nonnegative Attempts";
+    if not instance(opts.Bound,ZZ) or opts.Bound < 0 then error "expected a nonnegative coefficient Bound";
+    sparse := opts.Sparseness;
+    if not member(class sparse,{ZZ,QQ,RR}) or sparse < 0 or sparse > 1 then error "expected Sparseness between 0 and 1";
+    if not instance(opts.Maximal,Boolean) then error "expected a Boolean Maximal option";
+    best := map(A^1,A^0,0);
+    tower := fieldTowerPresentation A;
+    checkIn := if tower === null then identity else tower#1;
+    checkedI := checkIn I;
+    c := codim checkedI;
+    if c == infinity or c == 0 then return best;
+    if opts.Attempts == 0 or sparse == 1 or opts.Bound == 0 then (
+        printerr "--warning: no system of parameters found";
+        return best);
+    f := gens checkedI;
+    r := numcols f;
+    k := if A === ZZ then ZZ else coefficientRing A;
+    if not isField k and isAffineRing A then k = coefficientRing first flattenRing A;
+    -- Bound the coordinates in a field basis. Integer samples alone cannot
+    -- produce parameters requiring coefficients outside the prime subfield.
+    scalars := first parameterScalarSpace k;
+    parameters := fractionParameters k;
+    bound := opts.Bound;
+    graded := (isPolynomialRing A or isQuotientRing A) and isField coefficientRing A
+        and heft A =!= null and isHomogeneous A;
+    for trial from 1 to opts.Attempts do (
+        if #parameters > 0 and trial > 1 then
+            scalars = join(scalars,apply(parameters,u -> u^trial));
+        coefficients := if #scalars == 1 then matrix randomMutableMatrix(r,c,1.0*sparse,bound)
+            else matrix(k,table(r,c,(i,j) -> if random 1.0 < sparse then 0_k
+                    else sum(scalars,b -> (random(2*bound+1)-bound)*b)));
+        candidate := compress(f * (if tower === null then coefficients else checkIn promote(coefficients,A)));
+        if opts.Maximal and numcols candidate < c then continue;
+        -- Every homogeneous component passes through the vertex, so adding
+        -- one homogeneous column drops dimension by at most one. A full
+        -- height-c row therefore certifies all its prefixes in one computation.
+        if numcols candidate == c and graded and isHomogeneous candidate then (
+            if codim ideal candidate == c then return (if tower === null then candidate else tower#2 candidate);
+            if opts.Maximal then continue);
+        prefix := map((ring f)^1,(ring f)^0,0);
+        for j from 0 to numcols candidate - 1 do (
+            nextPrefix := prefix | candidate_{j};
+            if codim ideal nextPrefix != j+1 then break;
+            prefix = nextPrefix);
+        if tower =!= null then prefix = tower#2 prefix;
+        if numcols prefix == c then return prefix;
+        if not opts.Maximal and numcols prefix > numcols best then best = prefix);
+    if numcols best == 0 then printerr "--warning: no system of parameters found";
+    best)
 
 TEST ///  --- test 6
 A = ZZ/5051[x, y, z];
 I = ideal (x, x*y, y*z);
--- the success of this test depends on the random number generator:
 setRandomSeed()
-assert(inhomogeneousSystemOfParameters(I,A,Bound=>100,Sparseness=>.9) - matrix {{90*y*z-2*x, -71*y*z+38*x}}==0)
+F = inhomogeneousSystemOfParameters(I,A,Bound=>100,Sparseness=>.9)
+assert(numcols F == codim I and codim ideal F == codim I and F % I == 0)
 ///
 
 -----------------------------------------------------------------------------
 
-inhomogeneousSystemOfParameters(Ring) := Matrix => opts -> A -> inhomogeneousSystemOfParameters(ideal gens A,A)
-inhomogeneousSystemOfParameters(Ideal) := Matrix => opts -> I -> inhomogeneousSystemOfParameters(I,ring I)
+inhomogeneousSystemOfParameters(Ring) := Matrix => opts -> A -> inhomogeneousSystemOfParameters(parameterVariableIdeal A,A,opts)
+inhomogeneousSystemOfParameters(Ideal) := Matrix => opts -> I -> inhomogeneousSystemOfParameters(I,ring I,opts)
 
 	       
 --=========================================================================--
 
 isCM = method()
-isCM(Ring) := Boolean => (A) -> (
-     dim(A) == depth(A) -- note we should *not* switch to modules - see depth(Ideal,QuotientRing)
-     )
+isCM(Ring) := Boolean => A -> isCM(A^1)
 
 -----------------------------------------------------------------------------
 
 isCM(Module) := Boolean => (M) -> (
-     dim(M) == depth(M)
-     )
+    tower := fieldTowerPresentation ring M;
+    d := if tower === null then dim M else dim transportDepthModule(tower#1,M);
+    d == depth M)
 
 --=========================================================================--
 --=========================================================================--
 
 systemOfParameters = method(Options => {Density => 0, Seed => null, Attempts => 100, Verbose => false})
-systemOfParameters(ZZ,Ideal) := opts -> (c,H) ->(
-    	
-	cd := codim H;
-	if c > cd  then error "integer is larger than the codimension of the ideal";
-	
-	if numgens H == c then return H;
-	    --takes care of H = 0 and H principal;    
-	
-	I := trim ideal gens gb H;
-	if (n := numgens I)<c then error"Ideal has too small codimension.";
-	if not isHomogeneous I then error("ideal not homogeneous; 
-	      use "inhomogeneousSystemOfParameters" instead");
-		
-	den := opts.Density;
-	att := opts.Attempts;
-	sgens := sort (gens trim I, DegreeOrder => Ascending, MonomialOrder => Descending);
-    	J := opts.Seed;
-	if den == 0 then den = ((1+c)/(numcols sgens));
-	if opts.Verbose == true then (
-	    <<"Attempts: "<<att<<" Density: "<< den<<" Seed: "<<J<<endl);
-	if J === null then J = ideal 0_(ring I) ;
-	if J != 0 and (codim J < numgens J or (gens J)%I != 0) then error"bad Seed ideal";
-	
-	K := J;
-	c' := 0;
-	c'' := 0;
+systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
+    if c < 0 then error "expected a nonnegative parameter length";
+    if not instance(opts.Attempts,ZZ) or opts.Attempts < 0 then error "expected nonnegative Attempts";
+    if not member(class opts.Density,{ZZ,QQ,RR}) or opts.Density < 0 or opts.Density > 1 then
+        error "expected Density between zero and one";
+    R := ring H;
+    tower := fieldTowerPresentation R;
+    checkIn := if tower === null then identity else tower#1;
+    restore := if tower === null then identity else tower#2;
+    checkedH := checkIn H;
+    height := codim checkedH;
+    if height == infinity then error "expected a proper parameter ideal";
+    if c > height then error "integer is larger than the codimension of the ideal";
+    -- A homogeneous ideal can be presented by inhomogeneous generators.
+    I := if isHomogeneous gens checkedH then H else restore trim ideal gens gb checkedH;
+    checkedI := checkIn I;
+    if not isHomogeneous gens I then error "expected a homogeneous ideal; use inhomogeneousSystemOfParameters";
+    empty := ideal map(R^1,R^0,0);
+    J := opts.Seed;
+    if J === null then J = empty else (
+        if not instance(J,Ideal) or ring J =!= R then error "expected a Seed ideal in the input ring";
+        if J == 0 then J = empty else if not isHomogeneous gens J or numgens J > c
+            or codim(checkIn J) != numgens J or (checkIn gens J)%checkedI != 0 then error "bad Seed ideal");
+    attained := numgens J;
+    if attained == c then return J;
+    -- All coefficient-level variables take part in the graded degree slices.
+    if isAffineRing R and not isField R and not isField coefficientRing R then (
+        (S,f,g) := flattenRing(R,Result=>3);
+        return g systemOfParameters(c,f I,opts,Seed=>f J));
+    positiveGrading := degreeLength R == 1 and all(degrees R,e -> first e > 0);
+    if attained == 0 and numgens I == c then (
+        ds := degrees source gens I;
+        if positiveGrading and ds != sort ds then
+            return ideal sort(gens I,DegreeOrder=>Ascending,MonomialOrder=>Descending);
+        return I);
 
-	scan(n, i->(
-	    c'' = codim(K = J + ideal(sgens_{i}));
-	    if c''>c' then (
-	        J = ideal compress gens K;
-		c' = c'');
-	    if c' == c then break;
-	    ));
-    	if c' == c then return J;
-			
-	scan(att, j->(
-		rgens := sgens * random(source sgens, source sgens, Density => 1.0*den);
-		scan(n,i->(
-	    		c'' = codim(K = J + ideal(rgens_{i}));
-	    		if c''>c' then(
-	        	    J = ideal compress gens K;
-			    c' = c'';
-			    if c' == c then break)));
-		    if opts.Verbose == true then print j;
-    		    if c'==c then break));
-    	if c' == c then 
-	return J else if den == 1 then
-	    error "no system of parameters found; try increasing Density or Attempts options" else
-	    systemOfParameters(I, 
-		Density => min(1.0,den+.1), Attempts =>20, Seed =>J, Verbose => opts.Verbose)
-	)
+    F := sort(restore gens trim checkedI, DegreeOrder => Ascending, MonomialOrder => Descending);
+    degs := degrees source F;
+    certify := positiveGrading and isField coefficientRing R;
+    groups := if positiveGrading then sort unique degs else unique degs;
+    byDegree := partition(i -> degs#i,toList(0..#degs-1));
+    den := if opts.Density == 0 then min(1.,(1.+c)/numcols F) else 1.*opts.Density;
+    accept := candidate -> (
+        if candidate != 0 then (
+            K := ideal (gens J | candidate);
+            if codim(checkIn K) == attained+1 then (J = K; attained = attained+1)));
+    -- After sampling fails, test the degree-d component modulo the fixed
+    -- prefix. Over a finite field, scalar multiples describe the same trial.
+    certifyDegree := (columns,d,limit) -> (
+        k := coefficientRing R;
+        (scalars,q) := parameterScalarSpace k;
+        maxClasses := max(256,opts.Attempts);
+        if q === null and all(degrees R,e -> e == {1}) then
+            error("parameter search exhausted in degree " | toString d | "; increase Attempts");
+        while attained < limit do (
+            -- The columns lift a field basis of (I+J)/J in this degree.
+            checkedColumns := checkIn columns;
+            checkedJ := checkIn J;
+            b := basis(d,subquotient(checkedColumns,gens checkedJ),Limit=>maxClasses+1);
+            n := numcols b;
+            if n == 0 then break;
+            if n > maxClasses then error("degree certification limit reached at " | toString d | "; increase Attempts");
+            slice := checkedColumns * map(source checkedColumns,source b,b);
+            if codim(checkedJ + ideal slice) == attained then break;
+            if q === null then error("parameter search exhausted in degree " | toString d | "; increase Attempts");
+            classes := 0;
+            for j to n-1 do (
+                classes = q*classes+1;
+                if classes > maxClasses then error("degree certification limit reached at " | toString d | "; increase Attempts"));
+            if n == 1 then accept(restore(slice_{0})) else (
+                -- Enumerate the projective points by the first nonzero entry,
+                -- normalized to one, followed by arbitrary field elements.
+                p := char k;
+                coeffs := if q == p then apply(q,i -> promote(i,R)) else
+                    apply(q,i -> promote(sum(#scalars,j -> ((i//p^j)%p)*scalars#j),R));
+                if tower =!= null then coeffs = apply(coeffs,a -> checkIn a);
+                previous := attained;
+                scan(n,pivot -> (
+                    tail := n-1-pivot;
+                    for a to q^tail-1 do (
+                        f := slice_(0,pivot) + sum(tail,j -> coeffs#((a//q^j)%q)*slice_(0,pivot+j+1));
+                        accept(restore matrix {{f}});
+                        if attained != previous then break);
+                    if attained != previous then break));
+                if attained == previous then break)));
 
+    parameters := if isAffineRing R then fractionParameters coefficientRing R else {};
+    searchDegree := (columns,d,limit) -> (
+        density := den;
+        attempts := opts.Attempts;
+        targetDegree := R^{-d};
+        checkedColumns := checkIn columns;
+        scalars := {1_R};
+        trial := 0;
+        while attained < limit do (
+            if opts.Verbose then << "degree " << d << ", density " << density << ", attempts " << attempts << endl;
+            for j to attempts-1 do (
+                if attained == limit then break;
+                m := random(source columns,targetDegree,Density=>density);
+                if #parameters > 0 then (
+                    trial = trial+1;
+                    scalars = join(scalars,apply(parameters,u -> promote(u^trial,R)));
+                    -- Preserve the homogeneous shifts when resampling coefficients.
+                    -- Use the growing field span on each sampled monomial.
+                    m = map(target m,source m,applyTable(entries m,h ->
+                        sum(terms h, term -> term * sum(scalars,b -> random(char R)*b)))));
+                accept(restore(checkedColumns * checkIn m)));
+            if density == 1 then break;
+            density = min(1.,density+.1);
+            attempts = 20);
+        if attained < limit and certify then certifyDegree(columns,d,limit));
 
-systemOfParameters Ideal := opts -> I -> 
-                             systemOfParameters(codim I, I,
-			     Density => opts.Density, 
-			     Attempts => opts.Attempts,
-			     Verbose => opts.Verbose,
-			     Seed => opts.Seed)
+    seen := {};
+    for k to #groups-1 do (
+        d := groups#k;
+        ids := byDegree#d;
+        seen = join(seen,ids);
+        scan(ids,i -> (if attained == c then break; accept F_{i}));
+        if attained == c then return J;
+        columns := F_seen;
+        -- Later products of these generators stay in the same ideal.
+        -- Its codimension bounds all progress possible at the current degree.
+        limit := if k == #groups-1 then c else min(c,codim(checkIn(J + ideal columns)));
+        if attained < limit then (
+            searchDegree(columns,d,limit);
+            if attained == c then return J;
+            if k < #groups-1 and positiveGrading then (
+                for e from first d+1 to first(groups#(k+1))-1 do (
+                    if attained == limit then break;
+                    searchDegree(columns,{e},limit));
+                if attained == c then return J)));
+    error "no homogeneous system of the requested length found in the searched degrees")
 
-systemOfParameters Ring := opts -> R ->
-                             systemOfParameters(dim R, ideal vars R,
-			     Density => opts.Density, 
-			     Attempts => opts.Attempts,
-			     Verbose => opts.Verbose,
-			     Seed => opts.Seed)
+systemOfParameters Ideal := opts -> I -> (
+    tower := fieldTowerPresentation ring I;
+    c := codim(if tower === null then I else tower#1 I);
+    if c == infinity then error "expected a proper parameter ideal";
+    systemOfParameters(c,I,opts))
+
+systemOfParameters Ring := opts -> R -> (
+    tower := fieldTowerPresentation R;
+    d := dim(if tower === null then R else tower#0);
+    H := if d == 0 then ideal map(R^1,R^0,0) else parameterVariableIdeal R;
+    systemOfParameters(d,H,opts))
 
 
 TEST///  --- test 7
@@ -437,9 +553,10 @@ S = ZZ/101[x_0..x_(n-1)]
 I = ideal apply (subsets(n,m), s -> product apply(s, i-> x_i))
 R = S/I
 setRandomSeed 0
-assert(systemOfParameters(ideal vars R, Density =>.1)== ideal(37*x_0  - 10*x_1  + 16*x_2  - 10*x_3  - 47*x_4))
+J = systemOfParameters(ideal vars R, Density =>.1)
+assert(numgens J == 1 and codim J == 1 and (gens J)%(ideal vars R) == 0)
 setRandomSeed 0
-assert(systemOfParameters(R, Density =>.1)== ideal(37*x_0  - 10*x_1  + 16*x_2  - 10*x_3  - 47*x_4))
+assert(systemOfParameters(R, Density =>.1) == J)
 ///
 
 TEST///  --- test 8
@@ -466,7 +583,7 @@ assert( isRegularSequence gens systemOfParameters I === true)
 I = ideal"ab,ac,bc"
 sopI = systemOfParameters(codim I, I)
 assert( numgens sopI  ==  codim I )
-assert( radical sopI == I )
+assert( (gens sopI)%I == 0 and codim sopI == codim I )
 assert( isRegularSequence gens systemOfParameters I === true)
 
 --systemOfParameters(I, Attempts => 1, Density => .01)
@@ -481,7 +598,7 @@ I = ideal apply(numgens S,
     j-> product flatten( (for k to j-1 list S_k)| (for k from j+1 to numgens S-1 list S_k)))
 sopI = systemOfParameters(I, Density => .2,  Attempts => 1000)
 assert( numgens sopI  ==  codim I )
-assert( radical sopI == I )
+assert( (gens sopI)%I == 0 and codim sopI == codim I )
 assert( isRegularSequence gens systemOfParameters I === true)
 ///
 
@@ -494,7 +611,7 @@ subs = subsets(L,m)
 I = ideal(apply(subs, p -> product(p, i-> S_i)))
 sopI = systemOfParameters(I, Density => .2,  Attempts => 1000)
 assert( numgens sopI  ==  codim I )
-assert( radical sopI == I )
+assert( (gens sopI)%I == 0 and codim sopI == codim I )
 assert( isRegularSequence gens systemOfParameters I === true)
 
 --     systemOfParameters(I, Density => .2,  Attempts => 1000, Verbose => true)
@@ -524,17 +641,16 @@ doc ///
      of arithmetic version of codimension. In many local or graded cases one is interested
      in the depth of the maximal ideal on the module, and then we speak just of the 
      depth of the module (or, when the module is the ring itself, the depth of the ring.)
-     Over a regular ring, depth is most efficiently computed using the Auslander-Buchsbaum
-     formula depth M = dim R - pdim M, where pdim is the projective dimension. In general,
+     For a nonzero homogeneous module over a positively graded polynomial ring
+     over a field, the Auslander-Buchsbaum formula gives depth M = dim R - pdim M
+     at the graded maximal ideal, where pdim is the projective dimension. In general,
      depth(I,M) = min {i | Ext^i(R/I,M) != 0}. Both these methods are incorporated.
      
-     Depth can be computed from regular sequences, which are systems of parameters.
-     The other routines in this package try probabilistically to find relatively
-     sparse systems of parameters; the maximum length of
-     such a system is equal to the codimension of the ideal, so
-     (inhomogeneousSystemOfParameters,Ideal) and (systemOfParameters, Ideal), without
-     further arguments, look for regular sequences of length codim I.  
-     
+     The parameter routines seek elements of an ideal I whose successive prefixes
+     have codimension equal to their length. By default the target length is codim I.
+     In a Cohen-Macaulay local ring a system of parameters is a regular sequence.
+     For other rings, use isRegularSequence to check regularity separately.
+
      To find such sequences, one can simply take an appropriate number of
      random linear combinations of the generators of the ideal, and
      this is what's done by inhomogeneousSystemOfParameters. Since being a 
@@ -560,10 +676,6 @@ doc ///
      setRandomSeed 0
      systemOfParameters(I, Density => .1, Attempts => 1000, Verbose => true)
      inhomogeneousSystemOfParameters I     
-   Caveat
-    The systemOfParameters code could be improved by working one degree at a time,
-    using a knowledge of the codim of the ideal generated by elements of degrees <=d 
-    for each d.
    SeeAlso
     depth
     inhomogeneousSystemOfParameters
@@ -585,14 +697,15 @@ doc ///
     [systemOfParameters,Verbose]        
     [systemOfParameters,Seed]            
    Headline
-    finds a relatively sparse homogeneous system of parameters of minimal degree in an ideal
+    finds homogeneous parameters in increasing degree
    Usage
     J = systemOfParameters I
     J = systemOfParameters (i,I)
    Inputs
     I:Ideal
-     generated by homogeneous elements
+     a proper homogeneous ideal
     i:ZZ
+     nonnegative and at most the codimension of I
     Verbose => Boolean
     Attempts => ZZ
     Density => RR
@@ -604,18 +717,32 @@ doc ///
      generated by a homogeneous system of parameters of length i contained in I
    Description
     Text
-     First sorts the generators of trim ideal gens gb I by ascending degree, ascending monomial
-     order. Looks first for as much of a system of parameters among the generators as possible,
-     then tries up to Attempts sparse random combinations of given Density.
-     The default value of Density is (1+codim I)/(numgens trim I).
-     
-     If the option Seed is not
-     null then it should be an ideal of ring I generated by a part of a sop in
-     I, and it is used as the beginning of the system of parameters constructed.
-     
-     If no sop is found after Attempts tries, and the Density is < 1 then the Density
-     is increased by .1, and 20 more attempts are made. If the Density is already == 1,
-     then the program stops with an error.
+     The method tries each group of homogeneous generators in increasing degree,
+     followed by random homogeneous combinations of the available generators
+     in that degree. The codimension of their ideal together with the seed
+     bounds the number of parameters that can be found so far. This bound
+     lets the method skip degrees that cannot increase the length. In a positive
+     singly graded ring it also tries intermediate degrees if that bound has
+     not been attained. In a multigrading it searches generator multidegrees.
+     The search stops at the largest generator degree.
+
+     When the input generators already form the requested system and no seed
+     is supplied, the method uses those generators, ordered by degree in a
+     positive single grading.
+
+     A nonzero Seed must be given by homogeneous generators in I, with
+     codimension equal to their number. The generators of the seed are the
+     initial generators of the result. A zero-length request returns an ideal
+     presented with no generators.
+
+     The initial number of random trials per degree is Attempts. A value of
+     zero for Density chooses the smaller of one and (1+i) divided by the
+     number of trimmed generators. When the initial trials are exhausted,
+     Density increases by .1 up to one, with 20 new trials at each density.
+     Over a fraction field of positive characteristic, trial j in a degree
+     uses coefficients sampled from the span of powers up to j of the field
+     generators. A trial constructs one homogeneous form. Every generator appended to
+     the result is checked to increase the codimension by one.
     Example
      S = ZZ/101[a,b,c,d]
      I = ideal"ab,bc,cd,da"
@@ -625,13 +752,20 @@ doc ///
      systemOfParameters I
      systemOfParameters(I, Density => .1, Attempts => 1000, Verbose => true)
    Caveat
-    Could be rewritten to take into account the codimensions of the sub ideals generated
-    by the elements of degree up to d for each d. 
-    
-    The routine tries to find generators among linear combinations, with field coefficients,
-    of generators of I; but over very small fields there may not be any! For example
-    there is no linear form that is a parameter in the 1-dimensional
-    ring 
+    In a positively singly graded algebra over a field, each appended parameter
+    has the least possible degree for extending the generators already chosen.
+    When sampling fails, the method tests the actual degree component modulo
+    that prefix. Over a finite field, it checks up to the larger of 256
+    and Attempts projective classes of forms. The same bound limits the number
+    of basis elements used for degree certification. If certification exceeds
+    the bound, or sampling over
+    an infinite field misses an available parameter, the method raises an error
+    before using a higher degree. Increasing Attempts allows more random
+    candidates and raises the certification limit once Attempts exceeds 256.
+    These checks do not compare alternative choices of earlier parameters.
+    Multigradings have no preferred total order. The search uses generator
+    multidegrees and makes no degree-minimality guarantee there. For example,
+    there is no linear parameter in
     R = ZZ/2[x,y]/intersect(ideal"x", ideal"x+y", ideal"y")
    SeeAlso
     regularSequenceCheck
@@ -661,18 +795,21 @@ doc///
 	     or Module or Ideal
      Outputs
 	  d:ZZ
-	    the I-depth of a ring, module, or ideal
+	    the I-depth of a ring, module, or ideal, or infinity if all Ext groups vanish
      Description
         Text
-          The function depth(I,M) computes the I-depth of a ring, module, or ideal. In the most general 
-	  setting, it does this by computing Ext^i(A^1/I,M) for an A-Module M, and noting where it does not vanish. 
-	  If the ring in question is a polynomial ring over a field, then it merely computes the 
-	  codimension of I. 	
+          The function depth(I,M) returns the least i for which Ext^i(A^1/I,M)
+          is nonzero, where M is a module over A. It returns infinity if all
+          these Ext groups vanish.
+	  For a nonzero free module over a polynomial ring over a field, this equals the
+	  codimension of I. The one-argument method computes depth at the ideal of all
+	  variables in the flattened affine presentation over the coefficient field. A nonzero
+	  positively graded module can be treated by the Auslander-Buchsbaum formula there.
         Example
 	  A = QQ[x_1..x_3]/ideal(x_1^2, x_1*x_2)
 	  depth A
     	Text
-	  If I contains a unit, then depth(I,A) outputs infinity.
+	  If I acts surjectively on M, then depth(I,M) outputs infinity. This includes the zero module and the unit ideal.
 	Example
 	  depth(ideal(1_A),A)
       	Text
@@ -727,12 +864,12 @@ document {
      Outputs => {Boolean},
           "Given a list ", TT "X", ", the function ", TT "isRegularSequence", 
 	  " tells if ", TT "X", " forms a regular sequence. If ", TT "X", 
-	  " consists of homogeneous elements, it does this by comparing 
-	  the Hilbert series of ", TT "A", "
-	  and the Hilbert series of ", TT "A/XA", ". Otherwise it checks 
-	  the injectivity of the maps defined by multiplication
-	  by the elements of ", TT "X", " and also checks if ", TT "XA
-	  = A", ".",
+	  " consists of homogeneous elements on a homogeneous module over a positively graded
+          affine algebra over a field, the calculation compares Hilbert numerators using the full
+          multidegrees. Otherwise the calculation checks successive multiplication maps.
+          In both cases the final quotient must be nonzero. An empty sequence is regular
+          on a nonzero module. With no ring or module specified, the empty list is evaluated over ",
+          TO "ZZ", ".",
         EXAMPLE lines ///
 	A = ZZ/2[x, y, z];
 	X1 = {x, y*(x-1), z*(x-1)};
@@ -767,22 +904,30 @@ document {
 	  "I" => Ideal,
 	  "A" => Ring,
 	  Attempts => ZZ => "number of attempts made to generate an inhomogeneous system of parameters",
-	  Bound => ZZ => "bound on the value of the random coefficients",
-	  Sparseness => RR => "between 0 and 1 giving the frequency of the coefficients being equal to zero",
+	  Bound => ZZ => "bound on the absolute values of the sampled integer coordinates of coefficients",
+	  Sparseness => RR => "probability from 0 to 1 of setting a coefficient to zero before sampling",
 	  Maximal => Boolean => "whether to insist on searching for a maximal inhomogeneous system of parameters"
 	  },
      Outputs => {Matrix},
-     "Given a ring and an ideal, ", TT "inhomogeneousSystemOfParameters", " attempts
-     to generate an inhomogeneous system of parameters contained in ", TT "I", ". The
-     algorithm is based on one found in Chapter 5.5 of W. Vasconcelos'
-     book: ", EM "Computational Methods in Commutative Algebra and
-     Algebraic Geometry", ".",
+     "The columns are random combinations of the generators of ", TT "I", ".
+     Each returned prefix generates an ideal of codimension equal to its length.
+     The target is the codimension of the input ideal, including in rings that are
+     not Cohen-Macaulay. The search makes at most ", TT "Attempts", " trials.
+     With ", TT "Maximal => true", " an unsuccessful search returns an empty row.
+     With ", TT "Maximal => false", " it returns the longest verified prefix found.
+     For a zero-codimensional or unit ideal the result is an empty row.
+     The ring-only form uses the variables at every level of an affine coefficient tower.
+     For the random-combination strategy see Chapter 5.5 of W. Vasconcelos' ",
+     EM "Computational Methods in Commutative Algebra and Algebraic Geometry", ".",
      EXAMPLE lines ///
      A = ZZ/5051[x, y, z];
      I = ideal (x, x*y, y*z);
      X = inhomogeneousSystemOfParameters(I,A)
      isRegularSequence(X,A)
      ///,
+     "Over a fraction field of positive characteristic, trial j samples integer
+     coordinates bounded by ", TT "Bound", " for the constant and the powers up
+     to j of the fraction-field generators.",
      "Here are examples with optional inputs:",
      EXAMPLE lines ///
      A = ZZ/5051[x, y, z];
@@ -816,10 +961,9 @@ document {
 	  "A" => {"a ", TO "Ring", " or ", TO "Module"}
 	  },
      Outputs => {TO "Boolean"},
-     Caveat => {"Typically when one thinks of a Cohen-Macaulay ring or
-module, one is in the local case. Since the local case is not yet
-implemented into Macaulay 2, we compute over the ideal generated by by ", TO (gens, Ring), "."}, 
-"This command merely checks if the depth of ", TT "A", " equals the Krull dimension of ", TT"A",".",
+     Caveat => {"This tests whether the depth at the ideal of all variables in the flattened affine presentation
+equals the Krull dimension. For positively graded rings and modules this gives the usual graded Cohen-Macaulay test.
+For arbitrary affine inputs the test is specific to the vertex. The zero module has infinite depth and gives false."},
         EXAMPLE lines ///
 	A = ZZ/2[x,y,z];
 	isCM(A)
@@ -865,11 +1009,17 @@ TEST///  --- test 15
      b = ideal(X*Y - Y*X);
      B = A/b;
      setRandomSeed 0
-     assert(numcols inhomogeneousSystemOfParameters(B,Attempts=>1,Maximal=>false) == 6)
+     F = inhomogeneousSystemOfParameters(B,Attempts=>1,Maximal=>false)
+     setRandomSeed 0
+     assert(F == inhomogeneousSystemOfParameters(ideal vars B,B,Attempts=>1,Maximal=>false))
+     assert(codim ideal F == numcols F)
+     assert(numcols inhomogeneousSystemOfParameters(B,Attempts=>100) == dim B)
      assert(depth B == dim B)
      A = ZZ/5051[x, y, z];
      I = ideal (x, x*y, y*z);
-     assert (0==inhomogeneousSystemOfParameters(I,A,Attempts=>1,Bound=>100,Sparseness=>.9)- matrix {{88*y*z, -34*x}})
+     F = inhomogeneousSystemOfParameters(I,A,Attempts=>1,Bound=>100,Sparseness=>.9)
+     assert(numcols F == 0 or (numcols F == codim I and codim ideal F == codim I))
+     assert(F % I == 0)
 ///
 TEST///  --- test 16
      S = ZZ/101[a,b,c,d]
@@ -880,7 +1030,8 @@ TEST///  --- test 16
      assert(codim I == 2)
      setRandomSeed 0
 --inhomogeneousSystemOfParameters I
-     assert(inhomogeneousSystemOfParameters I === matrix {{b*c+c*d,b*c+a*d}})
+     F = inhomogeneousSystemOfParameters I
+     assert(numcols F == 2 and codim ideal F == 2 and F % I == 0)
      --systemOfParameters 
      assert(systemOfParameters(I, Density => .1, Attempts => 1000, Verbose => true) === ideal "ab,cd")
 ///
@@ -888,7 +1039,6 @@ TEST///  --- test 17
 S = QQ[a..e]
 m = ideal gens S
 assert(depth (S^1/m) == 0)
-depth QuotientRing := A -> depth (A^1)
 assert (depth (S/m) == 0)
 assert(depth(S^1/m) == 0)
 assert(depth( (S/m)^1) ==0)
@@ -897,13 +1047,304 @@ TEST///  --- test 18
 setRandomSeed 0
 R = ZZ/101[a,b]/ideal(a*b)
 I = ideal(a,b)
-assert(systemOfParameters I == ideal"24a - 36b")
+J = systemOfParameters I
+assert(numgens J == 1 and codim J == 1 and (gens J)%I == 0)
 ///
 TEST///  --- test 19
 S = QQ[a..f,x,y]
 I = ideal "ax-by,cx-dy,ex-fy"
 assert (codim I == 2)
 assert(systemOfParameters(I, Seed => ideal "ex-fy") === ideal "ex-fy,ax-by")
+///
+
+TEST///
+R = QQ[x,y,z]
+m = ideal vars R
+n = ideal(x-1,y,z)
+k = R^1/m
+M = R^1 ++ k
+assert(depth(m,M) == 0 and depth(n,M) == 3)
+assert(depth(n,k) === infinity)
+assert(depth(ideal(x-1),R^1/ideal x) === infinity)
+assert(depth(R^1/n) === infinity)
+assert(depth(R^0) === infinity and depth(m,R^0) === infinity)
+assert(depth(ideal x,coker id_(R^1)) === infinity)
+assert(not isCM R^0)
+assert(depth(ideal(x,y),R^{2,-1}) == 2)
+assert(depth(R^1/m^4) == 0)
+///
+
+TEST///
+scan({QQ,ZZ/101,GF(4)}, k -> (
+    assert(depth k == 0 and isCM k);
+    assert(depth(k^3) == 0 and depth(ideal(0_k),k^3) == 0);
+    assert(depth(k^0) === infinity and depth(ideal(1_k),k^3) === infinity)))
+///
+
+TEST///
+B = QQ[t]
+R = B[t]
+p = promote(B_0,R)
+q = R_0
+U = R^1/ideal p
+V = R^1/ideal(p,q)
+assert(p != q and depth U == 1 and isCM U)
+assert(depth V == 0 and isCM V)
+assert(depth(ideal q,U) == 1)
+assert(depth(R^{{1,0},{0,-2}}) == 2 and depth(ideal q,R^{{1,0},{0,-2}}) == 1)
+///
+
+TEST///
+S = QQ[a,b,Degrees=>{0,1}]
+M = S^1/ideal(a-1)
+assert(depth(ideal(a-1),M) == 0 and depth(ideal(0_S),M) == 0)
+A = S/intersect(ideal a,ideal(a-1,b))
+assert(isHomogeneous A and depth A == 1 and isCM A)
+assert(depth(ideal vars A,A) == 1)
+///
+
+TEST ///
+R=QQ[x,y,Degrees=>{{1,0},{0,1}}];
+assert isRegularSequence({y},R)
+assert isRegularSequence matrix{{x,y}}
+assert not isRegularSequence({y,y},R)
+R=QQ[y,w,z,Degrees=>{{1,-1},{1,-1},{0,1}},Heft=>{2,1}];
+M=((R^1/ideal(y-w))**(R^{{0,-1}})) ++ (R^1/ideal(y,z));
+assert(regularSequenceCheck({y},M)==0 and not isRegularSequence({y},M))
+///
+
+TEST ///
+R=ZZ[x];
+M=R^1 ++ (R^1/ideal(2_R,x));
+assert(regularSequenceCheck({x},M)==0 and not isRegularSequence({x},M))
+assert isRegularSequence({2_R},R)
+R=QQ[a,b,Degrees=>{1,-1},MonomialOrder=>Lex];
+assert isRegularSequence({a,b},R)
+S=QQ[s,t]; A=S/ideal(s*(s-1),(s-1)*t);
+assert not isRegularSequence({t},A)
+use S;
+M=S^1/ideal(s-1,t);
+assert(regularSequenceCheck({s},M)==1 and not isRegularSequence({s},M))
+///
+
+TEST ///
+S=QQ[a,b];
+assert isRegularSequence({a..b},S)
+assert isRegularSequence {a..b}
+assert isRegularSequence({},S)
+assert isRegularSequence {}
+assert isRegularSequence map(S^1,S^0,0)
+assert not isRegularSequence({},S^0)
+assert not isRegularSequence({a},S^0)
+assert not isRegularSequence({1,a},S)
+assert not isRegularSequence({0,a},S)
+assert not isRegularSequence {1,a}
+assert not isRegularSequence {0,a}
+assert(regularSequenceCheck({1,a},S)==2)
+assert(regularSequenceCheck({},S)==0)
+///
+
+TEST ///
+R = QQ[x,y,z]/ideal(x*y)
+I = ideal vars R
+J = systemOfParameters(I,Seed=>ideal z)
+assert(codim J == 2 and numgens J == 2 and J_0 == z and (gens J)%I == 0)
+assert(systemOfParameters(1,I,Seed=>ideal z) === ideal z)
+assert(numgens systemOfParameters(0,I) == 0)
+assert(numgens systemOfParameters GF(4) == 0)
+assert(try (systemOfParameters(-1,I); false) else true)
+assert(try (systemOfParameters(1,ideal(1_R)); false) else true)
+assert(try (systemOfParameters(ideal(1_R)); false) else true)
+assert(try (systemOfParameters(1,I,Seed=>J); false) else true)
+assert(try (systemOfParameters(2,I,Seed=>ideal x); false) else true)
+S = QQ[a,b]
+H = ideal vars S
+J = systemOfParameters(2,H,Seed=>ideal(a^2))
+assert(J_0 == a^2 and numgens J == 2 and codim J == 2)
+assert(try (systemOfParameters(1,ideal(a),Seed=>ideal b); false) else true)
+assert(try (systemOfParameters(1,H,Seed=>1); false) else true)
+assert(try (systemOfParameters(1,H,Seed=>ideal z); false) else true)
+assert(try (systemOfParameters(1,ideal(a^2+1)); false) else true)
+assert(try (systemOfParameters(1,ideal(a^2+1,b)); false) else true)
+assert(try (systemOfParameters(1,H,Attempts=>-1); false) else true)
+assert(try (systemOfParameters(1,H,Density=>1.1); false) else true)
+///
+
+TEST ///
+R = QQ[a,b,c,d]/ideal(a*b,c*d)
+I = ideal vars R
+setRandomSeed 0
+J = systemOfParameters(1,I,Density=>.3,Attempts=>1)
+assert(numgens J == 1 and codim J == 1 and (gens J)%I == 0)
+R = QQ[x,y,z]/ideal(x*y,z^3-x^3-y^3)
+I = ideal(x,y,z^2)
+setRandomSeed 0
+J = systemOfParameters I
+assert(numgens J == 1 and degree J_0 == {1} and (gens J)%I == 0 and dim(R/J) == 0)
+-- The degree-one ideal has positive codimension; do not return z^2 when
+-- no random trials were allowed at degree one.
+assert(try (systemOfParameters(I,Density=>1,Attempts=>0); false) else true)
+///
+
+TEST ///
+K = GF(2^2,Variable=>b)
+R = K[u,v]/ideal(u*v*(u+v))
+setRandomSeed 0
+J = systemOfParameters R
+assert(numgens J == 1 and codim J == 1 and degree J_0 == {1})
+-- Over the prime field the three projective linear forms all vanish on a
+-- component. A quadratic parameter lies between the two generator degrees.
+R = ZZ/2[x,y,z]/ideal(x*y*(x+y))
+I = ideal(x,y,z^3)
+setRandomSeed 0
+J = systemOfParameters(1,I,Density=>1,Attempts=>100)
+assert(numgens J == 1 and codim J == 1 and degree J_0 == {2} and (gens J)%I == 0)
+///
+
+TEST ///
+-- No random trials: enumerate the projective linear forms over the small
+-- field before accepting the available quadratic. A large finite slice
+-- triggers an error instead of quietly increasing the parameter degree.
+R = ZZ/5[x,y,z]/ideal(x*y,z^3-x^3-y^3)
+I = ideal(x,y,z^2)
+J = systemOfParameters(I,Density=>1,Attempts=>0)
+assert(numgens J == 1 and degree J_0 == {1} and codim J == 1 and (gens J)%I == 0)
+S = QQ[a,b]
+J = systemOfParameters(ideal(b^2,a))
+assert(degrees source gens J == {{1},{2}})
+K = GF(4,Variable=>v0)
+R = K[u,v]/ideal(u*v*(u+v))
+J = systemOfParameters(R,Density=>1,Attempts=>0)
+assert(numgens J == 1 and degree J_0 == {1} and codim J == 1)
+R = ZZ/1009[x,y,z]/ideal(x*y,z^3-x^3-y^3)
+assert(try (systemOfParameters(ideal(x,y,z^2),Density=>1,Attempts=>0); false) else true)
+-- The degree-three generating ideal has positive codimension, but its actual
+-- degree-three and degree-four components lie in individual minimal primes,
+-- and the degree-five component is zero. The first parameter degree is six.
+R = QQ[x,y,z,Degrees=>{2,3,7}]/ideal(x*y)
+I = ideal vars R
+setRandomSeed 0
+J = systemOfParameters(1,I,Density=>1,Attempts=>5)
+assert(degree J_0 == {6} and codim J == 1 and (gens J)%I == 0)
+assert(try (systemOfParameters(1,I,Density=>1,Attempts=>0); false) else true)
+///
+
+TEST ///
+S=QQ[x,y]; H=ideal vars S; emptyRow=map(S^1,S^0,0);
+assert(inhomogeneousSystemOfParameters(S,Attempts=>0)==emptyRow)
+assert(inhomogeneousSystemOfParameters(H,Sparseness=>1)==emptyRow)
+assert(inhomogeneousSystemOfParameters(H,S,Bound=>0)==emptyRow)
+setRandomSeed 3
+F=inhomogeneousSystemOfParameters(H,S,Attempts=>1,Sparseness=>0,Maximal=>false)
+assert(numcols F==1 and codim ideal F==1 and F%H==0)
+setRandomSeed 3
+assert(F==inhomogeneousSystemOfParameters(S,Attempts=>1,Sparseness=>0,Maximal=>false))
+setRandomSeed 3
+assert(F==inhomogeneousSystemOfParameters(H,Attempts=>1,Sparseness=>0,Maximal=>false))
+setRandomSeed 3
+assert(inhomogeneousSystemOfParameters(H,S,Attempts=>1,Sparseness=>0)==emptyRow)
+assert(inhomogeneousSystemOfParameters(ideal(1_S),S)==emptyRow)
+assert(inhomogeneousSystemOfParameters(ideal(0_S),S)==emptyRow)
+///
+
+TEST ///
+R=QQ[x,y,z]/ideal(x^2,x*y);
+setRandomSeed 0
+F=inhomogeneousSystemOfParameters R;
+assert(depth R==1 and numcols F==2 and codim ideal F==2)
+assert(codim ideal F_{0}==1)
+K=GF(2^2,Variable=>a);
+R=K[u,v]/ideal(u*v*(u+v));
+setRandomSeed 0
+F=inhomogeneousSystemOfParameters(R,Attempts=>20);
+assert(numcols F==1 and codim ideal F==1 and isRegularSequence(F,R))
+///
+
+TEST ///
+S=QQ[x,y]; H=ideal vars S;
+assert(try (inhomogeneousSystemOfParameters(H,Attempts=>-1); false) else true)
+assert(try (inhomogeneousSystemOfParameters(H,Bound=>-1); false) else true)
+assert(try (inhomogeneousSystemOfParameters(H,Sparseness=>2); false) else true)
+assert(try (inhomogeneousSystemOfParameters(H,Maximal=>0); false) else true)
+assert(try (inhomogeneousSystemOfParameters(H,QQ[t]); false) else true)
+///
+
+TEST ///
+B=QQ[t]; R=B[t]; inner=promote(B_0,R); outer=R_0;
+setRandomSeed 0
+F=inhomogeneousSystemOfParameters R;
+assert(numcols F==2 and codim ideal F==2 and F%ideal(inner,outer)==0)
+J=systemOfParameters R;
+assert(numgens J==2 and J==ideal(inner,outer))
+///
+
+TEST ///
+K=toField(ZZ/2[t]/ideal(t^2+t+1));
+R=K[u,v]/ideal(u*v*(u+v));
+J=systemOfParameters(R,Density=>1,Attempts=>0);
+assert(numgens J==1 and codim J==1 and degree J_0=={1})
+setRandomSeed 3
+F=inhomogeneousSystemOfParameters R;
+assert(numcols F==1 and codim ideal F==1)
+///
+
+TEST ///
+B=QQ[z]; S=B[x,y,Join=>false]; p=promote(B_0,S);
+R=S/ideal(x*y,p^3-x^3-y^3); p=promote(B_0,R);
+H=ideal(x,y,p^2);
+setRandomSeed 0
+J=systemOfParameters H;
+assert(ring J === R and numgens J==1 and degree J_0=={1} and codim J==1 and (gens J)%H==0)
+assert(try (systemOfParameters(H,Density=>1,Attempts=>0); false) else true)
+///
+
+TEST ///
+-- Every linear form with coordinates in span_F2{1,t} vanishes on a
+-- component of this curve. A parameter exists, for example x+t^2*y.
+k=frac(ZZ/2[t]); S=k[x,y]; a=promote(k_0,S);
+p=product{x,y,x+y,x+a*y,x+(1+a)*y,a*x+y,a*x+(1+a)*y,(1+a)*x+y,(1+a)*x+a*y};
+R=S/ideal p; H=ideal vars R;
+assert(codim ideal(R_0+promote(k_0^2,R)*R_1)==1)
+setRandomSeed 0;
+J=systemOfParameters(H,Density=>1,Attempts=>12);
+assert(numgens J==1 and codim J==1 and degree J_0=={1} and (gens J)%H==0)
+setRandomSeed 0;
+F=inhomogeneousSystemOfParameters(H,Attempts=>12,Bound=>1,Sparseness=>0);
+assert(numcols F==1 and codim ideal F==1 and F%H==0)
+assert(try (systemOfParameters(H,Density=>1,Attempts=>0); false) else true)
+assert(numcols inhomogeneousSystemOfParameters(H,Attempts=>0)==0)
+///
+
+TEST///
+k=ZZ/2
+K=toField(k[t]/ideal(t^2+t+1))
+C=K[s]
+L=toField(C/ideal(s^2+s+promote(K_0,C)))
+T=L[x,y]
+a=promote(K_0,T)
+R=T/ideal(x*y*(x+y)*(x+a*y)*(x+(1+a)*y))
+w=R_0+promote(L_0,R)*R_1
+H=ideal w
+N=R^1/H
+assert(depth R==1 and isCM R and depth(H,R)==1)
+assert(isRegularSequence({w},R) and regularSequenceCheck({w,w},R)==1)
+assert(not isRegularSequence({R_1},R))
+assert(depth N==0 and isCM N and not isCM(R^1 ++ N))
+assert(depth(H,R^{3,-2})==1 and depth(H,ideal R_1)==1)
+///
+
+TEST ///
+k=ZZ/2; B=k[t]; K=toField(B/ideal(t^2+t+1)); C=K[s];
+L=toField(C/ideal(s^2+s+promote(K_0,C)));
+T=L[u,v,z]; a=promote(K_0,T);
+R=T/ideal(u*v*(u+v)*(u+a*v)*(u+(1_T+a)*v)); H=ideal vars R;
+(S,f)=flattenRing(R,CoefficientRing=>k,Result=>(Ring,RingMap));
+J=systemOfParameters(H,Seed=>ideal R_2,Density=>1,Attempts=>0);
+assert(ring J === R and J_0==R_2 and numgens J==2 and codim(f J)==2 and (f gens J)%(f H)==0)
+setRandomSeed 0
+F=inhomogeneousSystemOfParameters(R,Attempts=>30,Sparseness=>0);
+assert(ring F === R and numcols F==2 and (f F)%(f H)==0)
+assert(all(numcols F,i -> codim ideal(f F_{0..i})==i+1))
 ///
 
 end--
