@@ -1535,3 +1535,20 @@ ranks = apply(max(F.Degrees / first) + 1, d -> #select(F.Degrees, e -> first e =
 assert(ranks == {1, 1, 1, 1, 1, 1})
 assert(isMinimalSemifreeResolution F)
 ///
+
+-- The target generators become equal in the graph quotient.
+TEST ///
+R = QQ[x, Degrees => {2}]
+S = QQ[t,z]/ideal(z-t)
+f = map(S,R,{z^2})
+N = pushForward(f,matrix{{z}})
+assert(entries(N^2) == {{x,0_R},{0_R,x}})
+///
+
+TEST ///
+R = ZZ/101[a,b,c,d]/ideal(a^2,b^2,c^2,d^2,a*c,a*d,b*c,b*d)
+S = ZZ/101[a,b]/ideal(a^2,b^2)
+f = map(S,R,{a,b,0,0})
+tf = torMap(f,GenDegreeLimit=>3)
+assert(take(gens source tf,2) / tf == take(gens target tf,2))
+///

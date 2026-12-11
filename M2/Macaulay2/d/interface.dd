@@ -2182,6 +2182,19 @@ export rawMatrixEntries(e:Expr):Expr := (
     );
 setupfun("rawMatrixEntries",rawMatrixEntries);
 
+export rawMatrixColumnLabels(e:Expr):Expr := (
+     when e is s:Sequence do if length(s) != 2 then WrongNumArgs(2) else
+     when s.0 is M:RawMatrixCell do
+     if !isSequenceOfSmallIntegers(s.1) then WrongArg(2,"a sequence of small integers")
+     else (
+	  labels := Ccode(RawArrayIntOrNull, "IM2_Matrix_column_labels(",
+	       M.p, ",", getSequenceOfSmallIntegers(s.1), ")");
+	  when labels is x:RawArrayInt do toExpr(x) else nullE
+	  )
+     else WrongArgMatrix(1)
+     else WrongNumArgs(2));
+setupfun("rawMatrixColumnLabels",rawMatrixColumnLabels);
+
 export rawSortColumns(e:Expr):Expr := (
      when e is s:Sequence do
      if length(s) != 3 then WrongNumArgs(3) else
@@ -2524,20 +2537,25 @@ export rawMonomials(e:Expr):Expr := (
 setupfun("rawMonomials",rawMonomials);
 
 export rawCoefficients(e:Expr):Expr := (
-     when e is s:Sequence do if length(s) != 3 then WrongNumArgs(3) else
+     when e is s:Sequence do if length(s) != 3 && length(s) != 4 then WrongArg("3 or 4 arguments") else
      if isSequenceOfSmallIntegers(s.0) then
      when s.1 is monoms:RawMatrixCell do 
-     when s.2 is M:RawMatrixCell do toExpr(
-	  Ccode(RawMatrixOrNull, 
+     when s.2 is M:RawMatrixCell do (
+	  checkMonomials := false;
+	  if length(s) == 4 then (
+	       when s.3 is b:Boolean do checkMonomials = b == True else return WrongArgBoolean(4);
+	       );
+	  toExpr(Ccode(RawMatrixOrNull,
 	       "rawCoefficients(",
 	       getSequenceOfSmallIntegers(s.0), ",",
 	       monoms.p, ",",
-	       M.p,
-	       ")" ))
+	       M.p, ",",
+	       checkMonomials,
+	       ")" )))
      else WrongArgMatrix(3)
      else WrongArg(2,"a raw matrix of monomials")
      else WrongArg(1,"a sequence of small integers")
-     else WrongNumArgs(3));
+     else WrongArg("3 or 4 arguments"));
 setupfun("rawCoefficients",rawCoefficients);
 
 export rawSubmatrix(e:Expr):Expr := (
