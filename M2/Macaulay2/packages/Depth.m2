@@ -98,6 +98,42 @@ gradedVertexDepth = (M,d) -> (
     n := numgens ring M;
     if d == 0 or cyclicCompleteIntersection(M,n-d) then d else n - length res prune M)
 
+-- At a support prime q, local projective dimension is the last nonzero
+-- localized Ext^j(M,S). Scan those supports from the top of the resolution.
+-- Stop extending when the observed ranks outgrow a budget based on the direct Ext inputs.
+dualDepthBounds = (J,N,F,c,e,upper) -> (
+    S := ring N;
+    n := numgens S;
+    h := n-e;
+    stopRank := numgens J * numgens N * upper;
+    p := c+2;
+    -- Extend the already started resolution until it ends or costs cease
+    -- to favor the dual side. A minimal graded resolution has no gaps.
+    while numgens F_p != 0 do (
+        if numgens F_p > stopRank then return (1,upper);
+        p = p+1;
+        F = res(N,LengthLimit=>p));
+    p = p-1;
+    j := p;
+    while j > c and max(1,h-j) < upper do (
+        if numgens F_(j-1) > stopRank then return (max(1,h-j),upper);
+        -- The deficiency module depends on N and j alone, and can be
+        -- reused when testing a different ideal on the same module.
+        E := N.cache#(symbol dualDepthBounds,j) ??= (
+            b := transpose F.dd_j;
+            if j == p then coker b else homology(transpose F.dd_(j+1),b));
+        if E != 0 then (
+            ej := dim(E/J);
+            if ej >= 0 then upper = min(upper,n-ej-j));
+        j = j-1);
+    (upper,upper))
+
+-- For positively graded data these modules have the same Hilbert denominator.
+regularHilbertQuotient = (X,M,N) -> (
+    D := degreesRing ring M;
+    h := poincare N;
+    h != 0 and h == product(X,x -> 1-D_(degree x)) * poincare M)
+
 relativeDepth = (J,M) -> (
     S := ring M;
     if J == S then return infinity;
@@ -117,33 +153,85 @@ relativeDepth = (J,M) -> (
     if atVertex and dim J == 0 then return gradedVertexDepth(M,d);
     c := numgens S - d;
     ci := cyclicCompleteIntersection(M,c);
-    Q := if not ci then comodule J;
+    if not ci and numgens J > 1 then (
+        used := join(if M.?generators then indices M.generators else {},
+            if M.?relations then indices M.relations else {});
+        -- Over the polynomial subring on disjoint variables, M is free:
+        -- it is the tensor product of that subring with a nonzero vector space.
+        if not any(indices gens J,i -> member(i,used)) then return codim J;
+        if leadTerm gens J == gens J then (
+            mon := monomialIdeal gens J;
+            if numgens mon == 0 then return 0;
+            -- Grade depends only on the radical. Squarefree monomials generate it.
+            root := monomialIdeal apply(mon_*,f -> product support f);
+            if root =!= mon or numgens root < numgens J then J = ideal root;
+            -- An independent coordinate is regular on M. Modulo this coordinate,
+            -- the other minimal monomial generators and the module matrices are
+            -- defined over the remaining variables, with the same relative grade.
+            independent := select(root_*,f -> (
+                v := indices f;
+                #v == 1 and not member(first v,used)));
+            if #independent > 0 then (
+                rest := select(root_*,f -> not member(f,independent));
+                if #rest == 0 then return #independent;
+                return #independent + relativeDepth(ideal rest,M))));
     if not ci then (
-        if Hom(Q,M) != 0 then return 0;
+        -- On a noncyclic graded module the simultaneous multiplication map
+        -- has many rows. A regular sequence of the full possible length
+        -- can be certified from the Hilbert numerators before taking its kernel.
+        r := numgens J;
+        if atVertex and numgens M > 1 and r >= 3 and r <= d then (
+            fiber = M/J;
+            fiberCodimension := d - dim fiber;
+            if fiberCodimension == 0 then return 0;
+            if fiberCodimension == r and regularHilbertQuotient(J_*,M,fiber) then return r);
+        if not isInjective(transpose gens J ** id_M) then return 0;
         if numgens J == 1 then return 1);
-    e := dim(if atVertex then M/J else fiber);
+    e := dim(if fiber === null then M/J else fiber);
     if ci then return d-e;
     -- At a minimum-height prime of Supp(M/J), local dimension is at most d-e.
     upper := min(d-e,numgens J);
     if upper <= 1 then return upper;
     -- For a many-generator ideal it can cost less to resolve M than S/J.
     -- In a minimal graded resolution, a zero free module ends the complex.
+    lower := 1;
     if isHomogeneous M and numgens J > c+1 then (
-        F := res(prune M,LengthLimit=>c+2);
+        N := prune M;
+        F := res(N,LengthLimit=>c+2);
         if numgens F_(c+2) == 0 then (
             if numgens F_(c+1) == 0 then return d-e;
             -- Local projective dimension is c or c+1. The top Ext module E
             -- detects the latter. Grade drops by one precisely when E meets
             -- a component of Supp(M/J) of dimension e at its generic point.
             E := coker transpose F.dd_(c+1);
-            return if dim(E/J) == e then d-e-1 else d-e));
-    for i from 1 to upper-1 do if Ext^i(Q,M) != 0 then return i;
+            return if dim(E/J) == e then d-e-1 else d-e);
+        if upper > 2 then (lower,upper) = dualDepthBounds(J,N,F,c,e,upper));
+    -- Hom(F_i,M) is the dual of the free module F_i tensored with M.
+    -- Only exactness here matters, so avoid constructing Yoneda maps for Ext.
+    if lower == upper then return upper;
+    Q := comodule J;
+    for i from lower to upper-1 do (
+        F := freeResolution(Q,LengthLimit=>i+1);
+        b := dd^F;
+        incoming := transpose b_i ** id_M;
+        outgoing := transpose b_(i+1) ** id_M;
+        if homology(outgoing,incoming) != 0 then return i);
     upper)
+
+-- Ext commutes with finite direct sums. Use the summands retained by Core.
+summandDepth = (M,depthOf) -> (
+    d := infinity;
+    for N in components M do (
+        d = min(d,depthOf N);
+        if d == 0 then break);
+    d)
 
 relativeModuleDepth = (J,M) -> (
     R := ring M;
     if ring J =!= R then error "expected an ideal and module over the same ring";
     if not isCommutative R then error "'Depth' not implemented yet for noncommutative rings.";
+    if M.cache.?components and not isFreeModule M then
+        return summandDepth(M,N -> depth(J,N));
     tower := fieldTowerPresentation R;
     if tower =!= null then (
         forward := tower#1;
@@ -235,6 +323,7 @@ assert(depth(minors(2,Y),M) == 5)
 depth(Module) := ZZ => (cacheValue symbol depth) (M -> (
     R := ring M;
     if not isCommutative R then error "depth undefined for noncommutative rings";
+    if M.cache.?components and not isFreeModule M then return summandDepth(M,depth);
     tower := fieldTowerPresentation R;
     if tower =!= null then (
         forward := tower#1;
@@ -332,11 +421,8 @@ isRegularSequence(List, Module) := Boolean => (X,M) -> (
     if isFreeModule M and numgens M > 1 then M = R^1;
     if (instance(R,PolynomialRing) or instance(R,QuotientRing)) and
         isCommutative R and degreeLength R > 0 and isField coefficientRing R and
-        heft R =!= null and isHomogeneous M and all(X,isHomogeneous) then (
-        -- Both modules have the same ambient Hilbert denominator.
-        D := degreesRing R;
-        h := poincare (M/ideal X);
-        h != 0 and h == product(X, x -> 1-D_(degree x)) * poincare M)
+        heft R =!= null and isHomogeneous M and all(X,isHomogeneous) then
+        regularHilbertQuotient(X,M,M/ideal X)
     else regularPrefixLength(X,M,true) == #X)
 
 isRegularSequence(Matrix, Module) := Boolean => (X,M) -> isRegularSequence(flatten entries X,M)
@@ -513,7 +599,10 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
     -- All coefficient-level variables take part in the graded degree slices.
     if isAffineRing R and not isField R and not isField coefficientRing R then (
         (S,f,g) := flattenRing(R,Result=>3);
-        return g systemOfParameters(c,f I,opts,Seed=>f J));
+        result := g systemOfParameters(c,f I,opts,Seed=>f J);
+        if degreeLength R > 1 and not all(flatten entries gens result,isHomogeneous) then
+            error "the flattened presentation did not preserve the input multigrading";
+        return result);
     positiveGrading := degreeLength R == 1 and heft R =!= null and all(degrees R,e -> first e > 0);
     if attained == 0 and numgens I == c then (
         ds := degrees source gens I;
@@ -522,39 +611,51 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
         if height == c and (cone or validEarlierPrefixes(checkIn gens candidate)) then return candidate);
 
     F := sort(restore gens trim checkedI, DegreeOrder => Ascending, MonomialOrder => Descending);
+    multigraded := degreeLength R > 1;
+    if multigraded and not isHomogeneous F then
+        F = sort(gens I,DegreeOrder=>Ascending,MonomialOrder=>Descending);
     degs := degrees source F;
     certify := positiveGrading and cone;
     groups := if positiveGrading then sort unique degs else unique degs;
     byDegree := partition(i -> degs#i,toList(0..#degs-1));
     den := if opts.Density == 0 then min(1.,(1.+c)/numcols F) else 1.*opts.Density;
     accept := candidate -> (
-        if candidate != 0 then (
+        if candidate != 0 and (not multigraded or isHomogeneous candidate_(0,0)) then (
+            if multigraded and not isHomogeneous candidate then candidate = matrix {{candidate_(0,0)}};
             K := ideal (gens J | candidate);
             if codim(checkIn K) == attained+1 then (J = K; attained = attained+1)));
     -- After sampling fails, test the degree-d component modulo the fixed
     -- prefix. Over a finite field, scalar multiples describe the same trial.
-    certifyDegree := (columns,d,limit) -> (
+    certifyDegree := (columns,d,limit,providedSpan) -> (
         k := coefficientRing R;
         (scalars,q) := parameterScalarSpace k;
         maxClasses := max(256,opts.Attempts);
-        if q === null and all(degrees R,e -> e == {1}) then
+        if providedSpan and q === null then return;
+        if not providedSpan and q === null and all(degrees R,e -> e == {1}) then
             error("parameter search exhausted in degree " | toString d | "; increase Attempts");
         while attained < limit do (
             -- The columns lift a field basis of (I+J)/J in this degree.
-            checkedColumns := checkIn columns;
+            checkedColumns := if providedSpan then columns else checkIn columns;
             checkedJ := checkIn J;
-            b := basis(d,subquotient(checkedColumns,gens checkedJ),Limit=>maxClasses+1);
-            n := numcols b;
+            b := if not providedSpan then basis(d,subquotient(checkedColumns,gens checkedJ),Limit=>maxClasses+1);
+            n := if providedSpan then numcols checkedColumns else numcols b;
             if n == 0 then break;
-            if n > maxClasses then error("degree certification limit reached at " | toString d | "; increase Attempts");
-            slice := checkedColumns * map(source checkedColumns,source b,b);
+            if n > maxClasses then (
+                if providedSpan then return;
+                error("degree certification limit reached at " | toString d | "; increase Attempts"));
+            slice := if providedSpan then checkedColumns else checkedColumns * map(source checkedColumns,source b,b);
             if codim(checkedJ + ideal slice) == attained then break;
             if q === null then error("parameter search exhausted in degree " | toString d | "; increase Attempts");
             classes := 0;
             for j to n-1 do (
                 classes = q*classes+1;
-                if classes > maxClasses then error("degree certification limit reached at " | toString d | "; increase Attempts"));
-            if n == 1 then accept(restore(slice_{0})) else (
+                if classes > maxClasses then (
+                    if providedSpan then return;
+                    error("degree certification limit reached at " | toString d | "; increase Attempts")));
+            if n == 1 then (
+                oldLength := attained;
+                accept(restore(slice_{0}));
+                if attained == oldLength then break) else (
                 -- Enumerate the projective points by the first nonzero entry,
                 -- normalized to one, followed by arbitrary field elements.
                 p := char k;
@@ -572,31 +673,60 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
                 if attained == previous then break)));
 
     parameters := if isAffineRing R then fractionParameters coefficientRing R else {};
-    searchDegree := (columns,d,limit) -> (
+    searchDegree := (columns,d,limit,scalarOnly) -> (
         density := den;
         attempts := opts.Attempts;
-        targetDegree := R^{-d};
-        checkedColumns := checkIn columns;
-        scalars := {1_R};
+        targetDegree := if not scalarOnly then R^{-d};
+        checkedColumns := if scalarOnly then columns else checkIn columns;
+        k := if scalarOnly then coefficientRing R;
+        scalars := if scalarOnly then first parameterScalarSpace k else {1_R};
         trial := 0;
         while attained < limit do (
             if opts.Verbose then << "degree " << d << ", density " << density << ", attempts " << attempts << endl;
             for j to attempts-1 do (
                 if attained == limit then break;
-                m := random(source columns,targetDegree,Density=>density);
-                if #parameters > 0 then (
-                    trial = trial+1;
-                    scalars = join(scalars,apply(parameters,u -> promote(u^trial,R)));
-                    -- Preserve the homogeneous shifts when resampling coefficients.
-                    -- Use the growing field span on each sampled monomial.
-                    m = map(target m,source m,applyTable(entries m,h ->
-                        sum(terms h, term -> term * sum(scalars,b -> random(char R)*b)))));
-                accept(restore(checkedColumns * checkIn m)));
+                if scalarOnly then (
+                    if #parameters > 0 then (
+                        trial = trial+1;
+                        scalars = join(scalars,apply(parameters,u -> u^trial)));
+                    -- Sampling in k rather than its degree-zero extension
+                    -- inside R keeps the combinations in this finite span.
+                    value := sum(numcols checkedColumns,i -> (
+                        a := if random 1.0 >= density then 0_k
+                            else if char k > 0 then sum(scalars,b -> random(char k)*b)
+                            else if #scalars > 1 then sum(scalars,b -> random(QQ)*b)
+                            else if isField k then random k else promote(random ZZ,k);
+                        checkedColumns_(0,i) * checkIn(promote(a,R))));
+                    accept(restore matrix {{value}}))
+                else (
+                    m := random(source columns,targetDegree,Density=>density);
+                    if #parameters > 0 then (
+                        trial = trial+1;
+                        scalars = join(scalars,apply(parameters,u -> promote(u^trial,R)));
+                        -- Preserve shifts while resampling each monomial.
+                        m = map(target m,source m,applyTable(entries m,h ->
+                            sum(terms h, term -> term * sum(scalars,b -> random(char R)*b)))));
+                    accept(restore(checkedColumns * checkIn m))));
             if density == 1 then break;
             density = min(1.,density+.1);
             attempts = 20);
-        if attained < limit and certify then certifyDegree(columns,d,limit));
+        if attained < limit and certify then certifyDegree(columns,d,limit,false));
 
+    -- Sample a finite span in one actual multidegree. This needs no heft
+    -- vector, even when the full homogeneous component is infinite.
+    trySpan := (checkedColumns,d) -> (
+        if tower =!= null then (
+            ids := select(numcols checkedColumns,i -> (
+                h := restore checkedColumns_(0,i);
+                h != 0 and isHomogeneous h and degree h == d));
+            checkedColumns = checkedColumns_ids);
+        if numcols checkedColumns == 0 then return;
+        limit := min(c,codim(checkIn J + ideal checkedColumns));
+        if attained >= limit then return;
+        searchDegree(checkedColumns,d,limit,true);
+        if attained < limit then accept(restore matrix {{sum first entries checkedColumns}});
+        if attained < limit and isField coefficientRing R then
+            certifyDegree(checkedColumns,d,limit,true));
     -- Each added homogeneous generator raises codimension by at most one.
     -- If a block achieves the largest possible increase, every prefix does
     -- too. If it achieves no increase, none of its columns can be accepted.
@@ -638,13 +768,66 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
         -- Its codimension bounds all progress possible at the current degree.
         limit := if k == #groups-1 then c else min(c,codim(checkIn(J + ideal columns)));
         if attained < limit then (
-            searchDegree(columns,d,limit);
+            if multigraded then (
+                if cone then (
+                    -- Include multiples of lower-degree generators that
+                    -- already reach this degree, even across a large gap.
+                    checkedColumns := checkIn columns;
+                    bound := max(256,opts.Attempts);
+                    checkedDegree := degree(checkIn F_(0,first(byDegree#d)));
+                    b := basis(checkedDegree,subquotient(checkedColumns,checkIn gens J),Limit=>bound+1);
+                    if numcols b > bound then searchDegree(columns,d,limit,false)
+                    else if numcols b > 0 then
+                        trySpan(checkedColumns * map(source checkedColumns,source b,b),d))
+                else trySpan(checkIn F_(byDegree#d),d))
+            else searchDegree(columns,d,limit,false);
             if attained == c then return J;
             if k < #groups-1 and positiveGrading then (
                 for e from first d+1 to first(groups#(k+1))-1 do (
                     if attained == limit then break;
-                    searchDegree(columns,{e},limit));
+                    searchDegree(columns,{e},limit,false));
                 if attained == c then return J)));
+    if multigraded then (
+        -- A multihomogeneous parameter may first occur at a degree shared
+        -- by multiples of generators with different, incomparable degrees.
+        checkedF := checkIn F;
+        variables := checkIn vars R;
+        spans := new MutableHashTable;
+        remainingProducts := max(256,opts.Attempts);
+        frontier := apply(numcols F,i -> (checkedF_(0,i),i,0));
+        addTerm := (d,h,origin) -> (
+            bucket := spans#d ??= new MutableList;
+            bucket##bucket = (h,origin));
+        scan(frontier,node -> addTerm(degs#(node#1),node#0,node#1));
+        rootHeight := new MutableHashTable;
+        while #frontier > 0 and remainingProducts > 0 do (
+            next := new MutableList;
+            touched := new MutableList;
+            scan(toList frontier,node -> (
+                if remainingProducts == 0 then break;
+                -- Nondecreasing variable indices generate each monomial once.
+                for i from node#2 to numgens R-1 do (
+                    if remainingProducts == 0 then break;
+                    remainingProducts = remainingProducts-1;
+                    h := node#0 * variables_(0,i);
+                    original := restore h;
+                    if h != 0 and isHomogeneous original then (
+                        d := degree original;
+                        next##next = (h,node#1,i);
+                        addTerm(d,h,node#1);
+                        touched##touched = d))));
+            scan(unique toList touched,d -> (
+                bucket := toList spans#d;
+                roots := unique apply(bucket,last);
+                -- Multiples of a single generator cannot gain more height
+                -- than that generator itself in the presence of this prefix.
+                if #roots > 1 or (rootHeight#(attained,first roots) ??=
+                    codim(checkIn J + ideal checkedF_{first roots})) > attained then (
+                    trySpan(matrix {unique apply(bucket,first)},d);
+                    if attained == c then break)));
+            if attained == c then return J;
+            frontier = next);
+        error "no multihomogeneous system of the requested length found within the search budget; increase Attempts");
     error "no homogeneous system of the requested length found in the searched degrees")
 
 systemOfParameters Ideal := opts -> I -> (
@@ -837,8 +1020,17 @@ doc ///
      bounds the number of parameters that can be found so far. This bound
      lets the method skip degrees that cannot increase the length. In a positive
      singly graded ring it also tries intermediate degrees if that bound has
-     not been attained. In a multigrading it searches generator multidegrees.
-     The search stops at the largest generator degree.
+     not been attained, up to the largest generator degree.
+
+     In a multigrading it first searches generator multidegrees. When a
+     positive heft exists, multiples of lower-degree generators can contribute
+     to each of these components. If more parameters are needed, the method
+     explores products of ideal generators with ring variables in increasing
+     number of factors. It groups these forms by their actual multidegree and
+     samples combinations within one group. This bounded search also works
+     when the grading admits no positive heft and a full component could be
+     infinite. The method tries up to the larger of 256 and Attempts such
+     products. Raising Attempts beyond 256 extends the search.
 
      When the input generators already form the requested system and no seed
      is supplied, the method uses those generators, ordered by degree in a
@@ -865,6 +1057,16 @@ doc ///
      inhomogeneousSystemOfParameters I
      systemOfParameters I
      systemOfParameters(I, Density => .1, Attempts => 1000, Verbose => true)
+    Text
+     Here x and y have incomparable degrees. A parameter in their ideal
+     occurs at degree (1,1), where xu and yv can be combined.
+    Example
+     S = QQ[x,y,u,v,Degrees=>{{1,0},{0,1},{0,1},{1,0}}]
+     A = S/ideal(x*y)
+     I = ideal(A_0,A_1)
+     setRandomSeed 0
+     J = systemOfParameters I
+     (degrees source gens J, codim J)
    Caveat
     In a positively singly graded algebra over a field, each appended parameter
     has the least possible degree for extending the generators already chosen.
@@ -877,9 +1079,15 @@ doc ///
     before using a higher degree. Increasing Attempts allows more random
     candidates and raises the certification limit once Attempts exceeds 256.
     These checks do not compare alternative choices of earlier parameters.
-    Multigradings have no preferred total order. The search uses generator
-    multidegrees and makes no degree-minimality guarantee there. For example,
-    there is no linear parameter in
+    Multigradings have no preferred total order, and different homogeneous
+    prefixes can have different extensions. The multigraded search certifies
+    its returned prefixes, with no assertion of degree minimality. Its failure
+    message records exhaustion of the search budget. Some rings genuinely
+    lack multihomogeneous parameters of the requested length. In the ring
+    k[x,y]/(xy) with degrees (1,0) and (0,1), every nonconstant nonzero
+    homogeneous form is a multiple of x or y and is a zero divisor.
+    Over a finite field even the required singly graded degree may be
+    unavailable. For example, there is no linear parameter in
     R = ZZ/2[x,y]/intersect(ideal"x", ideal"x+y", ideal"y")
    SeeAlso
     regularSequenceCheck
@@ -919,6 +1127,13 @@ doc///
 	  codimension of I. The one-argument method computes depth at the ideal of all
 	  variables in the flattened affine presentation over the coefficient field. A nonzero
 	  positively graded module can be treated by the Auslander-Buchsbaum formula there.
+          For a multigraded module, depth is still an integer. With a positive heft,
+          the resolution retains all degree coordinates. Pass the desired ideal
+          explicitly to compute depth at an irrelevant ideal different from the vertex.
+          Without a positive heft, relative depth uses the underlying affine presentation.
+          For non-Cohen-Macaulay modules over a polynomial ring, the implementation
+          can test the supports of the dual Ext modules against the ideal. It tests
+          exactness one degree at a time when that support calculation is too large.
         Example
 	  A = QQ[x_1..x_3]/ideal(x_1^2, x_1*x_2)
 	  depth A
@@ -1572,6 +1787,171 @@ assert(try (systemOfParameters(3,H,Seed=>H); false) else true)
 assert(try (systemOfParameters(4,T,Seed=>H); false) else true)
 F=systemOfParameters(4,T,Seed=>Q)
 assert((gens F)_{0..2}==gens Q and heights F=={1,2,3,4})
+///
+
+TEST ///
+S=ZZ/101[x_1..x_10];
+A=ideal(x_1,x_2,x_3,x_4); B=ideal(x_5,x_6,x_7,x_8);
+M=S^1/intersect(A,B); H=ideal(x_1,x_2,x_5,x_6,x_9,x_10);
+-- The two extra variables are regular. In the remaining four-generated
+-- ideal a sum from the two components is regular, and depth at the vertex is one.
+assert(depth(H^2,M)==3 and depth(H^3,M)==3)
+-- The same coordinate ideal is fixed under this change of variables, which
+-- introduces x_9 and x_10 into the module relations.
+A=ideal(x_1+x_9,x_2+x_10,x_3,x_4); B=ideal(x_5+x_9,x_6+x_10,x_7,x_8);
+assert(depth(H^2,S^1/intersect(A,B))==3)
+N=S^1/(ideal(x_1)*ideal(x_1,x_2,x_3,x_4));
+assert(depth(ideal(x_6^2+x_7,x_8*x_9+1),N)==2)
+assert(depth(ideal(x_2^2,x_6^3,x_7^2),N)==2)
+-- Leading terms of a general ideal must not stand in for its radical.
+T=QQ[a,b,c]; L=T^1/ideal(a^2,a*b);
+assert(depth(ideal(a+c,b),L)==1 and depth(ideal(a,b),L)==0)
+///
+
+
+TEST ///
+-- Mix the target basis to hide the direct sum in the presentation. The
+-- codimension-three summand supplies the middle Ext support at the first
+-- ideal. An affine translate misses that support.
+S=ZZ/101[x_0..x_12,Degrees=>apply(13,i->if even i then {1,0} else {0,1})];
+A=apply(13,i->if i<11 then S_i+S_(i+2) else S_i);
+P=presentation directSum{S^1/ideal(A#0),S^1/ideal take(drop(A,1),3),S^1/ideal take(drop(A,4),6)};
+M=coker(matrix{{1_S,1,1},{0,1,1},{1,1,0}}*P);
+J=ideal(A#1,A#2,A#3,A#10,A#11);
+H=ideal(A#1-1,A#2,A#3,A#10,A#11);
+assert(isHomogeneous M and depth(J^2,M)==2 and depth(H^2,M)==5)
+///
+
+TEST ///
+-- The affine presentation forces the direct cohomology calculation.
+S=QQ[x_0..x_9,Degrees=>apply(10,i->apply(3,j->if i%3==j then 1 else 0))];
+a=x_0-1; M=S^1/ideal(a^2,a*x_1,a*x_2,a*x_3);
+J=ideal(x_3+x_6,x_4+x_7,x_5+x_8);
+assert(not isHomogeneous M and depth(J^2,M)==3)
+assert(depth(J,M ++ S^0)==3 and depth(J,M ++ S^1/J)==0)
+S=QQ[u,v,w,Degrees=>{{1,0},{-1,0},{0,1}},MonomialOrder=>Lex];
+N=(S^{{2,-3}})/ideal(u*v-1,w);
+assert(heft S===null and depth N===infinity and depth(ideal(u-1,w),N)==1)
+///
+
+TEST ///
+-- In the Cox bigrading, the irrelevant ideal and the vertex have different
+-- grades on this shifted module with an embedded component.
+S=ZZ/101[z_0..z_11,Degrees=>join(toList(6:{1,0}),toList(6:{0,1}))];
+X=ideal(z_0..z_5); Y=ideal(z_6..z_11);
+M=S^{{-2,3}}/(z_0*ideal(z_0,z_1,z_2,z_6,z_7,z_8));
+assert(depth(X*Y,M)==3 and depth M==6)
+///
+
+TEST ///
+-- Neither x nor y cuts dimension in these incomparable degrees. Their
+-- nonzero homogeneous multiples xu and yv can be added in degree (1,1).
+S=QQ[x,y,u,v,w,Degrees=>{{1,0},{0,1},{0,1},{1,0},{0,2}}];
+R=S/ideal(x*y); H=ideal(R_0,R_1,R_4); G=ideal R_4;
+setRandomSeed 0; J=systemOfParameters(2,H,Seed=>G);
+assert(numgens J==2 and J_0==R_4 and degree J_1=={1,1});
+assert((gens J)%H==0 and all(flatten entries gens J,isHomogeneous));
+assert(codim ideal J_0==1 and codim J==2);
+assert(numgens systemOfParameters(0,H)==0);
+assert(try (systemOfParameters(1,ideal(1_R)); false) else true);
+-- A grading obtained by forgetting a coordinate would erroneously admit
+-- x+y as a parameter. The actual multigrading rules out both that seed
+-- and every nonzero homogeneous element of positive degree on these axes.
+S=QQ[x,y,Degrees=>{{1,0},{0,1}}]; A=S/ideal(x*y); H=ideal vars A;
+assert(try (systemOfParameters(1,H,Seed=>ideal(A_0+A_1)); false) else true);
+assert(try (systemOfParameters(H,Density=>1.,Attempts=>0); false) else true)
+///
+
+TEST ///
+-- A common multiple can occur strictly beyond every generator degree.
+S=QQ[x,y,z,Degrees=>{{2,0},{3,0},{0,1}}]; R=S/ideal(x*y,z^2);
+H=ideal vars R; J=systemOfParameters(H,Density=>1.,Attempts=>0);
+assert(numgens J==1 and degree J_0=={6,0} and isHomogeneous J_0 and codim J==1 and (gens J)%H==0);
+-- Conversely a parameter may use a very high power at a generator degree
+-- already in the input. Explore this full finite component first.
+S=QQ[x,y,z,Degrees=>{{1,0},{300,0},{0,1}}]; R=S/ideal(x*y,z^2);
+H=ideal(R_0,R_1); J=systemOfParameters(H,Density=>1.,Attempts=>0);
+assert(degree J_0=={300,0} and isHomogeneous J_0 and codim J==1 and (gens J)%H==0)
+///
+
+TEST ///
+-- Over F4 a linear parameter exists only outside the prime subfield.
+K=GF(4,Variable=>b); S=K[x,y,z,Degrees=>{{1,0},{1,0},{0,1}}];
+R=S/ideal(x*y*(x+y),z^2); H=ideal(R_0,R_1);
+J=systemOfParameters(H,Density=>1.,Attempts=>0);
+assert(degree J_0=={1,0} and codim J==1 and (gens J)%H==0 and isHomogeneous J_0);
+-- Over F2 all three linear forms vanish on a component, but a degree-(2,0)
+-- form cuts dimension. No random trial is needed in these small spans.
+S=ZZ/2[x,y,z,Degrees=>{{1,0},{1,0},{0,1}}]; R=S/ideal(x*y*(x+y),z^2); H=ideal(R_0,R_1);
+J=systemOfParameters(H,Density=>1.,Attempts=>0);
+assert(degree J_0=={2,0} and codim J==1 and (gens J)%H==0 and isHomogeneous J_0)
+///
+
+TEST ///
+-- Opposite weights give infinite degree slices. Multiplying a bounded
+-- set of actual ring elements still finds a multihomogeneous parameter.
+S=QQ[x,y,u,v,Degrees=>{{1,0},{-1,0},{-1,0},{0,1}},MonomialOrder=>Lex];
+R=S/ideal(x*y); assert(heft R===null); H=ideal(R_0,R_1);
+J=systemOfParameters(H,Density=>1.,Attempts=>0);
+assert(numgens J==1 and isHomogeneous J_0 and codim J==1 and (gens J)%H==0)
+///
+
+TEST ///
+-- The degree-zero idempotent removes a whole component and raises height by
+-- two. Its homogeneous multiples can instead raise height one at a time.
+S=ZZ/5[a,b,c,Degrees=>{{0,0},{1,0},{0,1}}];
+R=S/intersect(ideal a,ideal(a-1,b,c)); H=ideal(R_0-1);
+assert(codim H==2 and numgens H==1);
+J=systemOfParameters(H,Density=>1.,Attempts=>0);
+assert(numgens J==2 and (gens J)%H==0 and all(flatten entries gens J,isHomogeneous));
+assert(codim ideal J_0==1 and codim J==2)
+///
+
+TEST ///
+-- A free variable of degree zero makes the components infinite. With
+-- positive Attempts, the trial still uses literal coefficient-field scalars.
+scan({QQ,GF(4,Variable=>b)},k -> (
+    S:=k[a,x,y,z,Degrees=>{{0,0},{1,0},{1,0},{0,1}}];
+    P:=if char k==2 then x*y*(x+y) else x*y;
+    R:=S/ideal(P,z^2); H:=ideal(R_1,R_2); assert(heft R===null);
+    setRandomSeed 0; J:=systemOfParameters H;
+    assert(numgens J==1 and degree J_0=={1,0} and isHomogeneous J_0 and codim J==1);
+    assert(sub(J_0,{R_0=>0_R}) == J_0 and (gens J)%H==0)));
+-- The inner coefficient ring and outer polynomial ring have different
+-- grading ranks. Returned forms are checked in the original ring.
+B=QQ[t]; S=B[x,y,u,v,Degrees=>{{1,0},{0,1},{0,1},{1,0}}]; R=S/ideal(x*y);
+H=ideal(R_0,R_1); setRandomSeed 0; J=systemOfParameters H;
+assert(degreeLength R==3 and ring J===R and degree J_0==degree(R_0*R_2));
+assert(isHomogeneous J_0 and (gens J)%H==0 and codim J==1)
+///
+
+TEST ///
+-- Sample scalars in the outer declared field even though its transported
+-- presentation encodes the extension generators as degree-zero variables.
+k=ZZ/2; B=k[t]; K=toField(B/ideal(t^2+t+1));
+C=K[s]; L=toField(C/ideal(s^2+s+promote(K_0,C)));
+scan({{0,0},{0,1}},ad -> (
+    T:=L[vars(0..3),Degrees=>{ad,{1,0},{1,0},{0,1}}]; aa:=promote(K_0,T);
+    x:=T_1; y:=T_2; p:=x*y*(x+y)*(x+aa*y)*(x+(1+aa)*y); R:=T/ideal(p,T_3^2);
+    H:=ideal(R_1,R_2); (SF,ff):=flattenRing(R,CoefficientRing=>k,Result=>(Ring,RingMap));
+    scan({0,100},n -> (
+        setRandomSeed 0;
+        J:=systemOfParameters(H,Density=>1.,Attempts=>n);
+        assert(ring J===R and numgens J==1 and degree J_0==degree R_1 and isHomogeneous J_0);
+        assert(codim ff J==1 and (ff gens J)%(ff H)==0);
+        assert(sub(ff(J_0),{ff(R_0)=>0_SF}) == ff(J_0))))));
+///
+
+TEST ///
+-- Both fibers drop by three dimensions. An embedded summand at the
+-- vertex prevents regularity in the second presentation.
+setRandomSeed 0;
+S=ZZ/101[x_1..x_8]; fs=apply(4,i->random(2,S)); U=S^1/ideal fs#0;
+J=ideal(x_6,x_7,x_8); A=matrix{{1_S,1},{1,0}};
+M=coker(A*presentation(U ++ S^1/ideal fs));
+N=coker(A*presentation(U ++ S^1/ideal vars S));
+assert(dim M-dim(M/J)==3 and dim N-dim(N/J)==3)
+assert(depth(J,M)==3 and depth(J,N)==0)
 ///
 
 end--
