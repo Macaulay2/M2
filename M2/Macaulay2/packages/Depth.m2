@@ -677,7 +677,9 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
         if candidate != 0 and (not multigraded or isHomogeneous candidate_(0,0)) then (
             if multigraded and not isHomogeneous candidate then candidate = matrix {{candidate_(0,0)}};
             K := ideal (gens J | candidate);
-            if codim(checkIn K) == attained+1 then (J = K; attained = attained+1)));
+            -- A nonzero element of a proper ideal in a polynomial domain has height one.
+            if (attained == 0 and certify and tower === null and isPolynomialRing R)
+                or codim(checkIn K) == attained+1 then (J = K; attained = attained+1)));
     -- After sampling fails, test the degree-d component modulo the fixed
     -- prefix. Over a finite field, scalar multiples describe the same trial.
     certifyDegree := (columns,d,limit,providedSpan) -> (
@@ -817,6 +819,14 @@ systemOfParameters(ZZ,Ideal) := opts -> (c,H) -> (
             scanBlock(ids,h))
         else scan(ids,i -> (if attained == c then break; accept F_{i}));
         if attained == c then return J;
+        -- Single generators have already been tried. With fewer than one
+        -- selected column on average, try a pair before making sparse draws.
+        if k == 0 and certify and attained+1 == c and opts.Attempts > 0 and #ids >= 2 and den*#ids < 1 then (
+            used := set first entries gens J;
+            pair := select(2,ids,i -> not member(F_(0,i),used));
+            if #pair == 2 then (
+                accept(F_{pair#0} + F_{pair#1});
+                if attained == c then return J));
         columns := F_seen;
         -- Later products of these generators stay in the same ideal.
         -- Its codimension bounds all progress possible at the current degree.
@@ -1574,6 +1584,15 @@ assert(try (systemOfParameters(1,ideal(a^2+1)); false) else true)
 assert(try (systemOfParameters(1,ideal(a^2+1,b)); false) else true)
 assert(try (systemOfParameters(1,H,Attempts=>-1); false) else true)
 assert(try (systemOfParameters(1,H,Density=>1.1); false) else true)
+///
+
+TEST ///
+S=ZZ/101[a,b,c,d]; H=ideal(a*b,b*c,c*d^2,a*d);
+setRandomSeed 0; probe=random 1000000; setRandomSeed 0;
+J=systemOfParameters(H,Density=>.1,Attempts=>1000);
+assert(random 1000000==probe);
+assert(degrees source gens J=={{2},{2}} and (gens J)%H==0);
+assert(codim ideal J_0==1 and codim J==2);
 ///
 
 TEST ///
