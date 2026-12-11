@@ -317,7 +317,7 @@ deRhamInterval(RingElement, List, ZZ) := options -> (f,B,p) -> (
      StoA := map(A,S, apply(toList(0..n-1), i -> e_(i+1)));
 
      -- step 6: sub all matrices into A
-     -- scale U matrix approproately
+     -- scale U matrix appropriately
 
      EA := StoA(E);
      fTorsA := StoA(fTors);
