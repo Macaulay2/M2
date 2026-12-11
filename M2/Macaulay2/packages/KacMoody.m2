@@ -10683,8 +10683,10 @@ finiteCharacter (RootDatum,List) := (D,lambda) -> finiteCharacter(D,kmWeight(D,l
 finiteCharacter (CartanDatum,List) := (D,lambda) -> finiteCharacter(rootDatum D,lambda)
 finiteCharacter (Matrix,List) := (A,lambda) -> finiteCharacter(rootDatum A,lambda)
 
-decomposeCharacter = method()
-decomposeCharacter FormalCharacter := C -> (
+decomposeCharacter = method(Options => {WeightFormat => "Dynkin"})
+decomposeCharacter FormalCharacter := opts -> C -> (
+    if opts.WeightFormat =!= "Dynkin" then
+        error "decomposeCharacter: FormalCharacter returns intrinsic weight keys; WeightFormat must be Dynkin";
     if not isExactCharacter C then
         error "decomposeCharacter: exact finite support is required";
     D := characterDatum C;
