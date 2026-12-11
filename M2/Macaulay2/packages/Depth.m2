@@ -1146,7 +1146,7 @@ doc ///
      apply(numgens S, i-> depth coker K.dd_(i+1))
     Text
      and here is one computing systems of parameters. The "@TT "Density"@" (a number between
-     0 and 1) is a measure of the sparseness sought, and "@TT "Attempts"@" bounds
+     $0$ and $1$) is a measure of the sparseness sought, and "@TT "Attempts"@" bounds
      the number of probabilistic attempts.
     Example
      I = ideal"ab,bc,cd2,da"
@@ -1243,12 +1243,12 @@ doc///
 	     or Module or Ideal
      Outputs
 	  d:ZZ
-	    the $I$-depth of a ring, module, or ideal, or infinity if all Ext groups vanish
+	    the $I$-depth of a ring, module, or ideal, or $\infty$ if all $\operatorname{Ext}$ groups vanish
      Description
         Text
           The function @TT "depth(I,M)"@ returns the least $i$ for which $\operatorname{Ext}_A^i(A^1/I,M)$
-          is nonzero, where $M$ is a module over $A$. It returns infinity if all
-          these Ext groups vanish.
+          is nonzero, where $M$ is a module over $A$. It returns $\infty$ if all
+          these $\operatorname{Ext}$ groups vanish.
 	  For a nonzero free module over a polynomial ring over a field, this equals the
 	  codimension of $I$. The one-argument method computes depth at the ideal of all
 	  variables in the flattened affine presentation over the coefficient field. A nonzero
@@ -1258,7 +1258,7 @@ doc///
           explicitly to compute depth at an irrelevant ideal different from the vertex.
           Without a positive heft, relative depth uses the underlying affine presentation.
           For non-Cohen–Macaulay modules over a polynomial ring, the implementation
-          can test the supports of the dual Ext modules against the ideal. It tests
+          can test the supports of the dual $\operatorname{Ext}$ modules against the ideal. It tests
           exactness one degree at a time when that support calculation is too large.
         Example
 	  A = QQ[x_1..x_3]/ideal(x_1^2, x_1*x_2)
@@ -1289,7 +1289,7 @@ document {
      Outputs => {ZZ},
      Caveat => {TT "regularSequenceCheck", " merely checks the injectivity of the maps in question. 
 	  It does not check to see if ", TEX "$XA = A$", "."},
-     	  "Given a list ", TT "X", ", the function ", TT "regularSequenceCheck",
+          "Given a list ", TEX "$X$", ", the function ", TT "regularSequenceCheck",
 	  " gives an integer indicating how many initial elements of a ", TT "List", " form a regular sequence.",
      EXAMPLE lines ///
      A = ZZ[x_1..x_4]/(x_4^2)	  
@@ -1317,15 +1317,15 @@ document {
 	  "A" => {"a ", TO "Ring", " or ", TO "Module"}
 	  },
      Outputs => {Boolean},
-          "Given a list ", TT "X", ", the function ", TT "isRegularSequence", 
-	  " tells if ", TT "X", " forms a regular sequence. If ", TT "X", 
+          "Given a list ", TEX "$X$", ", the function ", TT "isRegularSequence",
+	  " tells if ", TEX "$X$", " forms a regular sequence. If ", TEX "$X$",
 	  " consists of homogeneous elements on a homogeneous module over a positively graded
           affine algebra over a field, the general calculation compares Hilbert numerators using the full
           multidegrees. Otherwise the calculation checks successive multiplication maps.
           A nonzero polynomial acts injectively on a submodule of a free module over a polynomial domain.
           In every case the final quotient must be nonzero. An empty sequence is regular
           on a nonzero module. With no ring or module specified, the empty list is evaluated over ",
-          TO "ZZ", ".",
+          TO2 {ZZ, ///$\mathbb{Z}$///}, ".",
         EXAMPLE lines ///
 	A = ZZ/2[x, y, z];
 	X1 = {x, y*(x-1), z*(x-1)};
@@ -1361,11 +1361,11 @@ document {
 	  "A" => Ring,
 	  Attempts => ZZ => "number of attempts made to generate an inhomogeneous system of parameters",
 	  Bound => ZZ => "bound on the absolute values of the sampled integer coordinates of coefficients",
-	  Sparseness => RR => "probability from 0 to 1 of setting a coefficient to zero before sampling",
+	  Sparseness => RR => {"probability from ", TEX "$0$", " to ", TEX "$1$", " of setting a coefficient to zero before sampling"},
 	  Maximal => Boolean => "whether to insist on searching for a maximal inhomogeneous system of parameters"
 	  },
      Outputs => {Matrix},
-     "The columns are random combinations of the generators of ", TT "I", ".
+     "The columns are random combinations of the generators of ", TEX "$I$", ".
      Each returned prefix generates an ideal of codimension equal to its length.
      The target is the codimension of the input ideal, including in rings that are
      not Cohen–Macaulay. The search makes at most ", TT "Attempts", " trials.
