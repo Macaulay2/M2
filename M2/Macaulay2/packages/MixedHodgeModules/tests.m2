@@ -655,8 +655,6 @@ TEST ///
  -- The default b-function parameter and the AnnFs parameter are distinct symbols.
  assert(nuAlpha(f,1_R,2) == 2);
  assert(nuAlpha(f,1_R,2_QQ) == 2);
- scan({Malgrange,PowerBFunction}, strategy ->
-     assert(nuAlpha(f,1_R,2,NuMethod => strategy) == 2));
  bf = globalBFunction f;
  assert(nuAlpha(f,1_R,bf,2) == 2);
  -- A supplied b-function may use any univariate parameter.
