@@ -9,8 +9,8 @@
 
 newPackage(
     "SpecialFanoFourfolds",
-    Version => "2.8.1",
-    Date => "November 22, 2026",
+    Version => "2.8.2",
+    Date => "December 12, 2026",
     Authors => {{Name => "Giovanni Staglianò", Email => "giovanni.stagliano@unict.it" }},
     Headline => "Hodge-special fourfolds",
     Keywords => {"Algebraic Geometry"},
@@ -34,7 +34,7 @@ newPackage(
 	}
 )
 
-if MultiprojectiveVarieties.Options.Version < "2.7.2" then error "the package MultiprojectiveVarieties is outdated (required version 2.7.2 or newer); see updatePackage";
+if MultiprojectiveVarieties.Options.Version < "2.7.3" then error "the package MultiprojectiveVarieties is outdated (required version 2.7.3 or newer); see updatePackage";
 
 export{
     "HodgeSpecialFourfold",
@@ -45,6 +45,13 @@ export{
     "gushelMukaiFourfold",
     "DoublySpecialCubicFourfold",
     "IntersectionOfThreeQuadricsInP7",
+    "VerraFourfold",
+    "verraFourfold",
+    "doubleCover",
+    "coveringInvolution",
+    "branchDivisor",
+    "quadricFibrations",
+    "discoverVerraFourfolds",
     "CongruenceOfCurves",
     "detectCongruence",
     "ambientFivefold",
@@ -55,6 +62,7 @@ export{
     "FanoMapType",
     "parameterCount",
     "normalSheaf",
+    "normalSheafVanishingAlong",
     "unirationalParametrization",
     "toGrass",
     "isAdmissible",
@@ -94,6 +102,8 @@ load "./SpecialFanoFourfolds/CubicFourfolds.m2";
 load "./SpecialFanoFourfolds/GushelMukai.m2";
 
 load "./SpecialFanoFourfolds/IntersectionOfThreeQuadrics.m2";
+
+load "./SpecialFanoFourfolds/VerraFourfolds.m2";
 
 load "./SpecialFanoFourfolds/DSCF.m2";
 
