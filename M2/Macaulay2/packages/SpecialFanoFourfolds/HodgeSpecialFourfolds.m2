@@ -9,6 +9,8 @@ globalAssignment HodgeSpecialFourfold;
 
 HodgeSpecialFourfold.synonym = "Hodge-special fourfold";
 
+inputCheckMessage = "option InputCheck expects an integer i >= -1; the larger i is, the more checks are done on the input, and the more expensive they are:"|newline|"-1: no check;"|newline|"0: only basic checks, such as that the surface is contained in the fourfold;"|newline|"1 (default): in addition, the smoothness of the fourfold;"|newline|"2 or more: further checks, mainly on the singularities and on the irreducibility of the surface";
+
 specialFourfold = method(TypicalValue => HodgeSpecialFourfold, Options => {NumNodes => null, InputCheck => 1, Verbose => false});
 
 specialFourfold (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety,EmbeddedProjectiveVariety) := o -> (S,X,V) -> (
@@ -16,8 +18,16 @@ specialFourfold (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety,EmbeddedPro
     if dim X != 4 then error "expected a fourfold";
     if not (dim V == 5 and isSubset(X,V)) then error "expected a fivefold containing the fourfold";
     if dim S != 2 then error "expected a surface";
+    if dim ambient X == 9 and degrees X == {({2},10)} and codim V == 4 and degrees V == {({2},9)} and degree V == 6 then return verraFourfold(S,X,V,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+    if dim ambient X == 5 and degrees X == {({3},1)} and codim V == 0 then return cubicFourfold(S,X,NumNodes=>o.NumNodes,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     i := o.InputCheck;
-    if not(instance(i,ZZ) and i >= -1) then error("option InputCheck expects a nonnegative integer:"|newline|"0: no check is done about the smoothness of the fourfold and of the surface"|newline|"1: just the smoothness of the fourfold is checked"|newline|"2: both the smoothness of the fourfold and the smoothness of the surface are checked");
+    if not(instance(i,ZZ) and i >= -1) then error inputCheckMessage;
+    if dim ambient X == 8 and degrees X == {({2},6)} and codim V == 3 and degrees V == {({2},5)} and degree V == 5 then (
+        if i >= 0 and not isSmooth V then error "the ambient fivefold is not smooth";
+        GM := gushelMukaiFourfold(S,X,InputCheck=>i,Verbose=>o.Verbose);
+        X.cache#"AmbientFivefold" = V;
+        return GM;
+    );
     if i >= 0 then (
         if not isSubset(S,X) then error "the given surface is not contained in the fourfold";
         if not isSmooth V then error "the ambient fivefold is not smooth";
@@ -34,9 +44,7 @@ specialFourfold (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety,EmbeddedPro
     Fourfold := new HodgeSpecialFourfold from X;
     if Fourfold#?"SurfaceContainedInTheFourfold" then Fourfold#"SurfaceContainedInTheFourfold" = prepend(S,Fourfold#"SurfaceContainedInTheFourfold") else Fourfold#"SurfaceContainedInTheFourfold" = {S};
     X.cache#"AmbientFivefold" = V;
-    if dim ambient X == 5 and degrees X == {({3},1)} and codim V == 0 then Fourfold = new CubicFourfold from Fourfold;
     if dim ambient X == 7 and degrees X == {({2},3)} and codim V == 2 and degrees V == {({2},2)} then Fourfold = new IntersectionOfThreeQuadricsInP7 from Fourfold;
-    if dim ambient X == 8 and degrees X == {({2},6)} and codim V == 3 and degrees V == {({2},5)} and degree V == 5 then Fourfold = new GushelMukaiFourfold from Fourfold;
     Fourfold
 );
 
@@ -45,12 +53,15 @@ specialFourfold (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety) := o -> (S
     if dim S != 2 then error "expected a surface";
     if dim X == 4 and dim ambient X == 5 and degrees X == {({3},1)} and degree X == 3 then return cubicFourfold(S,X,NumNodes=>o.NumNodes,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim X == 4 and dim ambient X == 8 and degrees X == {({2},6)} and degree X == 10 then return gushelMukaiFourfold(S,X,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+    if dim X == 4 and dim ambient X == 9 and degrees X == {({2},10)} and degree X == 12 and dim varietyDefinedBylinearSyzygies X == 5 then return verraFourfold(S,X,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim X == 5 and (degrees X == {({2},2)} or degrees X == {({3},1)}) then return specialFourfold(S,X * random(2,S),X,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+    if dim X == 5 and dim ambient X == 9 and degrees X == {({2},9)} and degree X == 6 then return verraFourfold(S,X * random(2,S),X,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim X != 4 then error "expected a fourfold";
     if dim ambient X == 7 and degrees X == {({2},3)} and degree X == 8 then return specialFourfold(S,X,if X.cache#?"AmbientFivefold" then X.cache#"AmbientFivefold" else random({{2},{2}},X),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim ambient X == 6 and degrees X == {({2},1),({3},1)} and degree X == 6 then return specialFourfold(S,X,if X.cache#?"AmbientFivefold" then X.cache#"AmbientFivefold" else random(3,X),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim ambient X == 5 and degrees X == {({4},1)} and degree X == 4 then return specialFourfold(S,X,ambient X,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
-    if o.InputCheck >= 0 then if not isSubset(S,X) then error "the given surface is not contained in fourfold";
+    if not(instance(o.InputCheck,ZZ) and o.InputCheck >= -1) then error inputCheckMessage;
+    if o.InputCheck >= 0 then if not isSubset(S,X) then error "the given surface is not contained in the fourfold";
     if o.InputCheck >= 1 then if not isSmooth X then error "expected a smooth fourfold";
     Fourfold := new HodgeSpecialFourfold from X;
     if Fourfold#?"SurfaceContainedInTheFourfold" then Fourfold#"SurfaceContainedInTheFourfold" = prepend(S,Fourfold#"SurfaceContainedInTheFourfold") else Fourfold#"SurfaceContainedInTheFourfold" = {S};
@@ -72,13 +83,27 @@ specialFourfold EmbeddedProjectiveVariety := o -> S -> (
     if dim ambient S == 5 then return cubicFourfold(S,NumNodes=>o.NumNodes,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim ambient S == 6 then return specialFourfold(S,random({{2},{3}},S),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim ambient S == 7 then return specialFourfold(S,random({{2},{2},{2}},S),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+    if dim ambient S == 9 and member(dim ambientVariety S,{4,5}) then return verraFourfold(S,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim ambient S == 8 or dim ambientVariety S == 5 or dim ambientVariety S == 6 then return gushelMukaiFourfold(S,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     error "no valid input provided";
+);
+
+specialFourfold MultiprojectiveVariety := o -> S -> (
+    if shape S === {2,2} then return verraFourfold(S,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+    error "expected a surface in a projective space or in PP^2 x PP^2";
 );
 
 specialFourfold Ideal := o -> idS -> specialFourfold(makeSubvariety idS,NumNodes=>o.NumNodes,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
 
 specialFourfold (String,Ring) := o -> (str,K) -> (
+    if substring(0,6,str) === "Verra-" then (
+        i := value substring(6,str);
+        if instance(i,ZZ) then return exampleVerraFourfold(i,K,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+    );
+    if substring(0,5,str) === "DSCF-" then (
+        j := value substring(5,str);
+        if instance(j,ZZ) then return exampleDSCFourfoldC8(j,K,Verbose=>o.Verbose);
+    );
     try return gushelMukaiFourfold(str,K,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     try return cubicFourfold(str,K,NumNodes=>o.NumNodes,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     local X; local S;
@@ -93,10 +118,6 @@ specialFourfold (String,Ring) := o -> (str,K) -> (
         X = specialFourfold((rationalMap point G) G,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
         assert(recognize X === "internal-projection-K3-genus-8");
         return X;
-    );
-    if substring(0,5,str) === "DSCF-" then (
-        i := value substring(5,str);
-        if instance(i,ZZ) then return exampleDSCFourfoldC8(i,K,Verbose=>o.Verbose);
     );
     error ///input string not recognized; permitted strings are:
 *** Cubic fourfolds ***
@@ -129,7 +150,9 @@ specialFourfold (String,Ring) := o -> (str,K) -> (
 "plane in PP^7",
 "internal projection of K3 surface of genus 8"
 *** Doubly special cubic fourfolds ***
-"DSCF-1","DSCF-2",...,"DSCF-40"///;
+"DSCF-1","DSCF-2",...,"DSCF-40"
+*** Verra fourfolds ***
+"Verra-1","Verra-2",...,"Verra-51"///;
 );
 
 specialFourfold String := o -> str -> specialFourfold(str,if PP.ring === null then ZZ/65521 else PP.ring,NumNodes=>o.NumNodes,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
@@ -266,24 +289,44 @@ imageOfAssociatedMap HodgeSpecialFourfold := X -> (
 );
 
 degreeHypersurface = method();
-
 degreeHypersurface HodgeSpecialFourfold := X -> (
     if instance(X,CubicFourfold) then return 3;
-    if instance(X,GushelMukaiFourfold) or instance(X,IntersectionOfThreeQuadricsInP7) then return 2;
+    if instance(X,GushelMukaiFourfold) or instance(X,IntersectionOfThreeQuadricsInP7) or instance(X,VerraFourfold) then return 2;
     I := flatten degrees trim sub(ideal X,ring ambientFivefold X);
     if #I != 1 then error "degree is not defined";
     first I
 );
 
 recognize = method();
-
 recognize HodgeSpecialFourfold := X -> (
     if instance(X,DoublySpecialCubicFourfold) then return recognizeDSCF X;
     if X.cache#?(surface X,"label") then return X.cache#(surface X,"label");
     if instance(X,CubicFourfold) then return X.cache#(surface X,"label") = recognizeCubicFourfold X;
     if instance(X,GushelMukaiFourfold) then return X.cache#(surface X,"label") = recognizeGMFourfold X;
     if instance(X,IntersectionOfThreeQuadricsInP7) then return X.cache#(surface X,"label") = recognize3QuadricsP7 X;
+    if instance(X,VerraFourfold) then return X.cache#(surface X,"label") = recognizeVerraFourfold X;
     "NotRecognized"
+);
+
+fourfoldID = method();
+fourfoldID HodgeSpecialFourfold := X -> (
+    r := recognize X;
+    local v;
+    if instance(X,DoublySpecialCubicFourfold) then (
+        if substring(0,8,r) === "DSCF-V1-" then (
+            v = value substring(8,recognize X);
+            if instance(v,ZZ) then return v;
+        );
+        return;
+    );
+    if instance(X,VerraFourfold) then (
+        if substring(0,9,r) === "VERRA-V1-" then (
+            v = value substring(9,recognize X);
+            if instance(v,ZZ) then return v;
+        );
+        return;
+    );
+    if instance(r,ZZ) then return r;
 );
 
 HodgeSpecialFourfold ? HodgeSpecialFourfold := (X,Y) -> (
@@ -309,6 +352,10 @@ HodgeSpecialFourfold ? HodgeSpecialFourfold := (X,Y) -> (
     if (surface X).cache#?"linear system on PP^2" and (surface Y).cache#?"linear system on PP^2" then (
         if (surface X).cache#"linear system on PP^2" < (surface Y).cache#"linear system on PP^2" then return symbol <;
         if (surface X).cache#"linear system on PP^2" > (surface Y).cache#"linear system on PP^2" then return symbol >;
+    );
+    if (surface X).cache#?"PlaneRepresentation" and (surface Y).cache#?"PlaneRepresentation" then (
+        if (surface X).cache#"PlaneRepresentation" < (surface Y).cache#"PlaneRepresentation" then return symbol <;
+        if (surface X).cache#"PlaneRepresentation" > (surface Y).cache#"PlaneRepresentation" then return symbol >;
     );
     if ring ambient X === ring ambient Y and ideal X == ideal Y and surface X == surface Y then return symbol ==;
     incomparable
@@ -446,6 +493,23 @@ normalSheaf (MultiprojectiveVariety,MultiprojectiveVariety) := normalSheaf (Embe
     N
 );
 
+normalSheafVanishingAlong = method(TypicalValue => CoherentSheaf);
+normalSheafVanishingAlong (MultiprojectiveVariety,MultiprojectiveVariety,MultiprojectiveVariety) := normalSheafVanishingAlong (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety,EmbeddedProjectiveVariety) := (X,Y,Z) -> (
+    -- sheaf Hom(I_{Y/Z}, I_{X/Y}): sections of N_{Y/Z} vanishing along X
+    -- (first-order deformations of Y inside Z that leave X fixed)
+    if Y.cache#?("normalSheafVanishingAlong",X,Z) then return Y.cache#("normalSheafVanishingAlong",X,Z);
+    if not (isSubset(X,Y) and isSubset(Y,Z)) then error "expected a triple of nested varieties";
+    Z0 := ambientVariety Y;
+    I := idealOfSubvariety makeSubvariety(Y,Z);
+    R := (ring I)/I;
+    J := sub(ideal X,R);
+    N := sheaf Hom((module I) ** R,module J);
+    makeSubvariety(Y,Z0);
+    if N.variety.ring =!= R then error "internal error encountered";
+    N.variety.cache#"embedded projective variety" = Y;
+    Y.cache#("normalSheafVanishingAlong",X,Z) = new CoherentSheafOnEmbeddedProjectiveVariety from N
+);
+
 rankHH = method();
 rankHH (ZZ,CoherentSheafOnEmbeddedProjectiveVariety) := (i,F) -> (
     X := projectiveVariety F;
@@ -454,10 +518,20 @@ rankHH (ZZ,CoherentSheafOnEmbeddedProjectiveVariety) := (i,F) -> (
 );
 
 unirationalParametrization = method();
-
 unirationalParametrization HodgeSpecialFourfold := (cacheValue "unirationalParametrization") (X -> (
     error "not implemented yet";
 ));
+
+RationalMap | HodgeSpecialFourfold := (Phi,X) -> (
+    k := if instance(X,DoublySpecialCubicFourfold) then (surfaces X)|("restrictionOfMap",Phi) else (surface X,"restrictionOfMap",Phi);
+    if X.cache#?k then return X.cache#k;
+    k' := ("restrictionOfMap",Phi);
+    shared := if X.cache#?k' then X.cache#k' else null;
+    remove(X.cache,k');
+    f := (lookup(symbol |,RationalMap,EmbeddedProjectiveVariety))(Phi,X);
+    if shared =!= null then X.cache#k' = shared else remove(X.cache,k');
+    X.cache#k = f
+);
 
 parametrize HodgeSpecialFourfold := X -> (
     if X.cache#?"rationalParametrization" then return X.cache#"rationalParametrization";
@@ -473,6 +547,7 @@ surface (VisibleList,Ring,Option,Option) := (L,K,oN,oA) -> (
     oN = toList oN; oA = toList oA;
     if first oN === ambient and first oA === NumNodes then (oN,oA) = (oA,oN);
     if first oN =!= NumNodes or first oA =!= ambient then error "NumNodes and ambient are the only available options for surface(VisibleList)";
+    if #L > 0 and instance(first L,Array) then return surfaceFromListedBasePoints(L,K,last oN,last oA);
     if not (#L>0 and all(L,i->instance(i,ZZ) and i>=0)) then error "expected a list of nonnegative integers";
     P := for i from 1 to #L-1 list for j from 1 to L_i list (i,point PP_K^2);
     B := if #L==1 or all(take(L,-(#L-1)),i->i==0) then 0_(PP_K^2) else ⋃ apply(flatten P,p -> p_0 * p_1);
@@ -482,7 +557,6 @@ surface (VisibleList,Ring,Option,Option) := (L,K,oN,oA) -> (
     S := target f;
     S.cache#"rationalParametrization" = f;
     S.cache#"linear system on PP^2" = L;
-    S.cache#"points on PP^2" = P;
     if dim linearSpan S >= 5 and last oN >= 0 then S.cache#"FiniteNumberOfNodes" = last oN;
     S.cache#"takeCurve" = ((D,d) -> (
         if not(instance(D,ZZ) and D>0) then error "expected a positive integer for the degree of a plane curve";
@@ -507,6 +581,22 @@ surface (VisibleList,Ring,Option,Option) := (L,K,oN,oA) -> (
     ));
     return S;
 );
+
+surfaceFromListedBasePoints = (L,K,numNodes,amb) -> (
+    D := toSequence first L;
+    if not (member(#D,{1,2}) and all(D,d -> instance(d,ZZ) and d >= 1)) then error "expected [d] or [d1,d2], with positive integers, as first entry of the list";
+    M := flatten apply(drop(toList L,1),x -> if instance(x,Sequence) and (#D == 1 or all(x,y -> instance(y,Sequence))) then toList x else {x});
+    if #D == 1 then (
+        if not all(M,m -> instance(m,ZZ) and m >= 0) then error "expected nonnegative integers as multiplicities of the base points";
+        return surface(prepend(first D,apply(max append(M,0),k -> number(M,m -> m == k+1))),K,NumNodes=>numNodes,ambient=>amb);
+    );
+    if not all(M,p -> instance(p,Sequence) and #p == 2 and all(p,m -> instance(m,ZZ) and m >= 0)) then error "expected pairs of nonnegative integers as multiplicities of the base points";
+    if numNodes =!= 0 then error "the option NumNodes is not available for surfaces in a product of projective spaces";
+    if amb === null then amb = {2,2};
+    if not (instance(amb,VisibleList) and #amb == 2 and all(amb,n -> instance(n,ZZ) and n >= 2)) then error "expected ambient => {n,m}, with integers n,m >= 2, for surfaces in PP^n x PP^m";
+    surfaceInPnxPm(D,M,K,toList amb)
+);
+
 surface (VisibleList,Ring,Option) := (L,K,opt) -> (
     o := first toList opt;
     if o === ambient
@@ -568,6 +658,7 @@ toExternalString HodgeSpecialFourfold := X -> (
         if S.cache#?"top" and S.cache#"top" === S then s = s | surfaceName | ///.cache#"top" = /// | surfaceName | ";" | newline;
         if S.cache#?"linear system on PP^2" then s = s | surfaceName | ///.cache#"linear system on PP^2" = /// | toString S.cache#"linear system on PP^2" | ";" | newline;
         if S.cache#?"ConstructionParameters" then s = s | surfaceName | ///.cache#"ConstructionParameters" = /// | toString S.cache#"ConstructionParameters" | ";" | newline;
+        if S.cache#?"PlaneRepresentation" then s = s | surfaceName | ///.cache#"PlaneRepresentation" = /// | toString S.cache#"PlaneRepresentation" | ";" | newline;
         if S.cache#?"rationalParametrization" then (
             (strRingP2,toRingP2) := ringStringData(2,coefficientRing S,"t","ringP2");
             if not ringP2AlreadyExported then (
@@ -709,12 +800,38 @@ toExternalString HodgeSpecialFourfold := X -> (
         s = s | "NormU := projectiveVariety(" | toString sub(ideal source normU,vars ringAmbNormU) | ",Saturate=>false);" | newline;
         s = s | ///U.cache#"Normalization" = toLegacyRationalMap((Hom(NormU,U)) /// | toString entries sub(matrix normU,vars ringAmbNormU) | ");" | newline;
     );
-    if U.cache#?"MapToMinimalK3Surface" and (not instance(U.cache#"MapToMinimalK3Surface",WeightedRationalMap)) and instance(target U.cache#"MapToMinimalK3Surface",EmbeddedProjectiveVariety) and (U.cache#"MapToMinimalK3Surface")#"image" =!= null then (
+    if hasSerializableMapToMinimalK3Surface(U,X) then (
         Psi := U.cache#"MapToMinimalK3Surface";
         (ringAmbientUtilde,toRingAmbientUtilde) := ringStringData(dim ambient target Psi,K,"v","ringAmbientUtilde");
         s = s | ringAmbientUtilde | newline;
-        s = s | ///U.cache#"MapToMinimalK3Surface" = (Hom(U,projectiveVariety ringAmbientUtilde)) /// | toRingAmbientW Psi | ";" | newline;
-        s = s | ///forceImage(U.cache#"MapToMinimalK3Surface",/// | toRingAmbientUtilde image Psi | ");" | newline;
+        if instance(Psi,VirtualRationalMap) then (
+            g := last compositionFactors Psi;
+            s = s | ///U.cache#"MapFromNormalizationToMinimalK3Surface" = (Hom(NormU,projectiveVariety ringAmbientUtilde)) /// | toString entries sub(matrix g,vars ringAmbNormU) | ";" | newline;
+            s = s | ///forceImage(U.cache#"MapFromNormalizationToMinimalK3Surface",/// | toRingAmbientUtilde image g | ");" | newline;
+        ) else (
+            s = s | ///U.cache#"MapToMinimalK3Surface" = (Hom(U,projectiveVariety ringAmbientUtilde)) /// | toRingAmbientW Psi | ";" | newline;
+            s = s | ///forceImage(U.cache#"MapToMinimalK3Surface",/// | toRingAmbientUtilde image Psi | ");" | newline;
+        );
+        if instance(X,VerraFourfold) and computationStatus X == 4 then (
+            pol := latticePolarization X.cache#(S,"polarizedK3surface");
+            s = s | ///X.cache#(S,"LatticePolarizationData") = (/// | toRingAmbientUtilde pol#"specialCurve" | "," | toString latticeMatrix pol | ");" | newline;
+        );
     );
     s | "X))()"
 );
+
+hasSerializableMapToMinimalK3Surface = (U,X) -> (
+    f := cachedMapToMinimalK3Surface U;
+    if f === null then return false;
+    if instance(f,VirtualRationalMap) then (
+        if not (U.cache#?"Normalization" and #(compositionFactors f) == 3) then return false;
+        f = last compositionFactors f;
+        if ring ambient source f =!= ambient source normalization(U,Verbose=>false) then return false;
+    ) else if instance(f,WeightedRationalMap) then return false;
+    if not instance(target f,EmbeddedProjectiveVariety) then return false;
+    if f#"image" === null then return false;
+    if (instance(X,CubicFourfold) or instance(X,GushelMukaiFourfold) or instance(X,VerraFourfold)) and (not isStandardK3surface f#"image") then return false;
+    true
+);
+
+hasRationalSection = method(); -- used for DSCF and Verra fourfolds

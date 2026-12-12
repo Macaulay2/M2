@@ -361,7 +361,7 @@ assert(latticeMatrix latticePolarization E'' == matrix {{3, 7}, {7, 2}});
 TEST /// -- test 24 DSCF
 -- reduced complexity to avoid memory allocation failures
 debug SpecialFanoFourfolds;
-for i in {1,5,7,20,40} do assert(recognizeDSCF specialFourfold("DSCF-"|(toString i)) === "DSCF-V1-"|toString(i))
+for i in {1,5,7,20,40} do assert(recognize specialFourfold("DSCF-"|(toString i)) === "DSCF-V1-"|toString(i))
 ///
 
 TEST /// -- test 25 DSCF -- Tregub
@@ -374,7 +374,7 @@ describe X
 assert(latticeIntersectionMatrix3x3 X == matrix {{3, 4, 1}, {4, 12, 3}, {1, 3, 3}})
 Utilde = polarizedK3surface(X,Strategy=>"Approximate",Verbose=>true)
 assert(X.cache#(first surfaces X,last surfaces X,"labelDSCF") === "Tregub1")
-assert(recognizeDSCF X === "Tregub1")
+assert(recognize X === "Tregub1")
 (mu,U,C,f) = building Utilde;
 assert(degree U == 18 and sectionalGenus U == 10 and euler hilbertPolynomial U == -1)
 ///
@@ -407,7 +407,7 @@ assert instance(T'(1,1),LatticePolarizationOnK3Surface)
 Y = toExternalString X;
 assert(#Y > 10000)
 Y = value Y;
-assert(recognizeDSCF Y === "DSCF-V1-6")
+assert(recognize Y === "DSCF-V1-6")
 assert(sanityCheckDSCF polarizedK3surface Y)
 ///
 
@@ -482,4 +482,131 @@ checkTexTable {cubicFourfold "quartic scroll", cubicFourfold(PP_(ZZ/65521)^(2,2)
 checkTexTable {specialFourfold "plane in PP^7"};
 X = specialFourfold surface((2,0,0),(1,0,0));
 checkTexTable {X,X}
+///
+
+TEST /// -- test 33 -- restrictions to fourfolds sharing the same underlying fourfold; normalSheafVanishingAlong
+K = ZZ/65521; P = PP_K^5;
+S = linearSpan {point P, point P, point P}; T = linearSpan {point P, point P, point P};
+X = random(3,S+T);
+X1 = specialFourfold(S,X,InputCheck=>0); X2 = specialFourfold(T,X,InputCheck=>0);
+Z = specialFourfold(S & T,X,InputCheck=>0); Z' = specialFourfold(T & S,X,InputCheck=>0);
+assert(X1.cache === X2.cache and Z.cache === X.cache and Z'.cache === X.cache)
+f = rationalMap point P;
+L = {f|X,f|X1,f|X2,f|Z,f|Z'};
+assert(apply(L,source) === {X,X1,X2,Z,Z'} and {f|X,f|X1,f|X2,f|Z,f|Z'} === L)
+Y = PP_K^(1,3); p = point Y;
+assert(rank HH^0 normalSheaf Y == 12 and rank HH^0 normalSheafVanishingAlong(p,Y,ambient Y) == 10)
+///
+
+TEST /// -- test 34 -- Verra fourfolds: recognition, input checks, storage, and cones in arbitrary coordinates
+debug SpecialFanoFourfolds;
+K = ZZ/65521;
+X = verraFourfold random({{1,1},{1,0}},0_(PP_K^{2,2}));
+V = ambientFivefold X;
+assert(instance(X,VerraFourfold) and fourfoldTypeId X == 4 and degree surface X == 3 and instance(random X,VerraFourfold))
+X' = value toExternalString X;
+assert(instance(X',VerraFourfold) and discriminant X' == discriminant X)
+R = ring ambient V; g = map(R,R,(vars R) * random(K^10,K^10));
+(S1,X1,V1) = toSequence apply({surface X,X,V}, Z -> projectiveVariety g ideal Z);
+Y = verraFourfold(S1,X1);
+assert(instance(Y,VerraFourfold) and ambientFivefold Y == V1 and instance(specialFourfold(S1,X1),VerraFourfold) and instance(specialFourfold(S1,V1),VerraFourfold))
+assert(discriminant Y == discriminant X)
+p = vertexOfConeOverP2xP2 V1;
+assert(try (verraFourfold(S1,V1 * random(2,S1 + p),V1); false) else true)
+l = matrix{flatten entries gens ideal point V1};
+X2 = V1 * projectiveVariety ideal(l * random(K^9,K^9) * transpose l);
+S2 = X2 * random({2:{1}},0_X2);
+assert(dim singularLocus branchDivisor verraFourfold(S2,X2,V1,InputCheck=>0) >= 0 and (try (verraFourfold(S2,X2,V1); false) else true))
+assert instance(specialFourfold(S1 % V1),VerraFourfold)
+Z = fanoFourfold(12,7,CoefficientRing=>K); -- same numerical invariants of a Verra fourfold
+assert(not instance(specialFourfold(Z * random({2:{1}},0_Z),Z,InputCheck=>0),VerraFourfold))
+///
+
+TEST /// -- test 35 -- parameter count of a doubly special cubic fourfold
+X = specialFourfold "DSCF-2";
+(S,P) = surfaces X;
+assert(rank HH^0 normalSheaf(S,X) == 5 and rank HH^0 normalSheafVanishingAlong(P,S+P,X) == 4)
+assert(parameterCount X == (1, (22, 36, 4)))
+///
+
+TEST /// -- test 36 -- double cover, covering involution, branch divisor, quadric fibrations, and discriminant of a Verra fourfold
+K = ZZ/65521;
+X = verraFourfold random({{1,1},{1,0}},0_(PP_K^{2,2}));
+f = doubleCover X;
+iota = coveringInvolution X;
+assert(iota * iota == 1 and iota * f == f)
+S' = iota surface X;
+assert(f^* (f surface X) == surface X + S')
+X' = verraFourfold(S',projectiveVariety ring X);
+assert(source doubleCover X' === X' and source coveringInvolution X' === X')
+assert(dim branchDivisor X == 3 and dim singularLocus branchDivisor X == -1)
+(h1,h2) = quadricFibrations X;
+assert(source h1 === X and source h2 === X and dim discriminant h1 == 1 and degree discriminant h1 == 6 and degree discriminant h2 == 6)
+assert(quadricFibration X === h2 and discriminant X == 20)
+///
+
+TEST /// -- test 37 -- Verra fourfolds from plane representations, and search for new examples
+debug SpecialFanoFourfolds;
+K = ZZ/65521;
+X = verraFourfold surface({[1,2],3:(0,1)},K);
+assert(sectionalGenus surface X == 1 and discriminant X == 24)
+assert(recognize X == "VERRA-V1-5" and fourfoldID X == 5)
+T = surface({[1,2]},K);
+Y = verraFourfold T;
+assert(degrees surface Y == {({2},27)} and discriminant Y == 48)
+assert(recognize Y == "VERRA-V1-25" and fourfoldID Y == 25)
+assert((doubleCover Y) surface Y == T and degree surface Y == degree T and not isSubset(vertexOfConeOverP2xP2 ambientFivefold Y,surface Y))
+assert(try (verraFourfold image planeRepresentationMap((2,2),{},K,{2,2}); false) else true)
+assert match("not contained in any quadric section",examinePlaneRepresentation((2,3),{(1,1)},K))
+assert(try (verraFourfold surface({[2,3],(1,1)},K); false) else true)
+examplesPath = temporaryFileName();
+F = temporaryFileName();
+V = first coneDiagramOverP2xP2 PP_K^{2,2};
+n = apply({V,ideal vertexOfConeOverP2xP2 V},Z -> #keys Z.cache);
+L = discoverVerraFourfolds(1,1,"File"=>F);
+assert(#L == 2 and sort L == sort apply(select(availableExamples(),e -> first e === 4),last) and all(L,e -> match(e,get(F | ".txt"))))
+assert(apply({V,ideal vertexOfConeOverP2xP2 V},Z -> #keys Z.cache) == n)
+assert(#discoverVerraFourfolds(1,1,"RationalSectionOnly"=>true) == 0 and #(memoizeValues exampleMem) == 0)
+A = localExamplesArchive();
+X0 = example(first A_4,4,Verbose=>false);
+assert(A_4 == L and (surface X0).cache#?"FiniteNumberOfNodes" and numberNodes surface X0 == 0 and discriminant X0 == 20)
+///
+
+TEST /// -- test 38 -- Fano map, associated K3 surface, and storage of Verra fourfolds with a rational section
+debug SpecialFanoFourfolds;
+K = ZZ/65521;
+X = verraFourfold surface({[1,2]},K);
+mu = fanoMapVerra(X,Verbose=>true);
+assert(dim ambient target mu == 5 and degree image mu == 3 and rationalMap fanoMap X === mu)
+E = polarizedK3surface(X,Verbose=>true);
+assert(computationStatus X == 3)
+T = polarizedK3surface(E,Verbose=>true);
+assert(T === E and discriminant X == 48 and det latticeMatrix T == -48 and genus T == 5 and computationStatus X == 4)
+(mu',U,C,f) = building associatedK3surface X;
+assert(mu' === mu and degree U == 8 and sectionalGenus U == 5 and degree image f == 8)
+W = mirrorFourfold X;
+assert(instance(W,CubicFourfold) and surface W === U and mirrorFourfold W === X and match("Mirror fourfold",toString net describe X))
+X' = value toExternalString X;
+assert(det latticeMatrix polarizedK3surface polarizedK3surface X' == -48 and degree associatedK3surface X' == 8)
+Y = verraFourfold random({{1,1},{1,0}},0_(PP_K^{2,2}));
+assert(quadricFibration Y === last quadricFibrations Y and degree image fanoMapVerra Y == 11)
+///
+
+TEST /// -- test 39 -- rational surfaces with listed base points, in PP^n and in PP^n x PP^m
+K = ZZ/65521;
+S = surface({[4],2:1,2:2},K);
+S' = surface({4,2,2},K);
+assert(dim ambient S == dim ambient S' and degree S == degree S' and sectionalGenus S == sectionalGenus S')
+T = surface({[1,2],(0,1),2:(0,1)},K,ambient=>{2,3});
+assert(dim T == 2 and shape T == {2,3} and T.cache#"PlaneRepresentation" == ((1,2),{(0,1),(0,1),(0,1)}))
+assert(try (surface({[1,2],(0,1)},K,NumNodes=>1); false) else true)
+assert(try (surface({[1,2],(0,1,1)},K); false) else true)
+///
+
+TEST /// -- test 40 -- parameter count of Verra fourfolds via plane representations
+X = verraFourfold surface({[1,2],3:(0,1)},ZZ/65521);
+assert(parameterCount(X,Verbose=>true) === (1,(27,21,3)))
+assert match("Parameter count: 1 = 45 - \\(21 \\+ 26 - 3\\)",toString net describe X)
+X' = new HodgeSpecialFourfold from X;
+assert(class X' === HodgeSpecialFourfold and parameterCount X' === (1,(27,21,3)))
 ///

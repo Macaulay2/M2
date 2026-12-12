@@ -187,7 +187,7 @@ describe DoublySpecialCubicFourfold := X -> (
     netDescr = netDescr || ("Intersection of the surfaces: " | netI);
     texDescr = texDescr | newline | "\\\\&\\text{Intersection of the surfaces: }" | texI;
     if isPlaneInP5 T or isPlaneInP5 S then (
-        idX := if substring(0,8,recognizeDSCF X) === "DSCF-V1-" then "   {ID: " | substring(8,recognizeDSCF X) | "}" else "";
+        idX := if fourfoldID X =!= null then "   {ID: " | (toString fourfoldID X) | "}" else "";
         (symb,texSymb) := if hasRationalSection X then ("★ ","\\star\\ ") else ("☆ ","\\mathord{\\☆}\\ ");
         quadricFiberDescription := genericQuadricFiberDescription X;
         netDescr = netDescr || (symb | quadricFiberDescription);
@@ -379,7 +379,6 @@ quadricFibration DoublySpecialCubicFourfold := o -> X -> (
     X.cache#(S,T,"quadricFibration") = h
 );
 
-hasRationalSection = method();
 hasRationalSection DoublySpecialCubicFourfold := X -> (
     (S,T) := surfaces X;
     if not X.cache#?(S,T,"numberOfResidualPointsInGenericQuadricFiber") then quadricFibration X;
@@ -435,19 +434,19 @@ parameterCount DoublySpecialCubicFourfold := o -> X -> (
     b := dim target rationalMap(S+P,3);
     if o.Verbose then << "-- h^0(I_{S ∪ P, ℙ⁵}(3)) = " << b+1 << endl;
     if o.Verbose then << "-- dimension of the incidence variety {(S,P,X) : S ∪ P ⊂ X}: " << dimFamReducSurf << " + " << b << " = " << dimFamReducSurf + b << endl;
-    if o.Verbose then << endl << "-- computing the normal sheaf of S in X..." << endl << flush;
-    NSX := normalSheaf(S,X);
-    if o.Verbose then << "-- normal sheaf computed; computing h^0(N_{S,X})..." << endl << flush;
-    h0NSX := rankHH(0,NSX);
-    if o.Verbose then << "-- h^0(N_{S,X}) = " << h0NSX << endl << flush;
-    if o.Verbose then << "-- computing the normal sheaf of P in X..." << endl << flush;
+    if o.Verbose then << endl << "-- computing the normal sheaf of P in X..." << endl << flush;
     NPX := normalSheaf(P,X);
     if o.Verbose then << "-- normal sheaf computed; computing h^0(N_{P,X})..." << endl << flush;
     h0NPX := rankHH(0,NPX);
     if o.Verbose then << "-- h^0(N_{P,X}) = " << h0NPX << endl << flush;
     if h0NPX != 0 then error "expected to obtain h^0(N_{P,X}) = 0";
-    dimFamReducSurfInX := h0NSX + h0NPX;
-    if o.Verbose then << "-- upper bound for the dimension of the family of reducible surfaces S ∪ P in X: " << dimFamReducSurfInX << endl;
+    if o.Verbose then << "-- computing the subsheaf Hom(I_{S ∪ P,X}, I_{P,S ∪ P}) of N_{S ∪ P,X} (sections vanishing along P)..." << endl << flush;
+    NSPX := normalSheafVanishingAlong(P,S+P,X);
+    if o.Verbose then << "-- subsheaf computed; computing h^0(Hom(I_{S ∪ P,X}, I_{P,S ∪ P}))..." << endl << flush;
+    h0NSPX := rankHH(0,NSPX);
+    if o.Verbose then << "-- h^0(Hom(I_{S ∪ P,X}, I_{P,S ∪ P})) = " << h0NSPX << endl << flush;
+    dimFamReducSurfInX := h0NSPX;
+    if o.Verbose then << "-- upper bound for the dimension of the family of reducible surfaces S ∪ P in X (P is rigid in X): " << dimFamReducSurfInX << endl;
     z := 54 - (dimFamReducSurf + b - dimFamReducSurfInX);
     if z <= 0 then error("invalid codimension estimate in C_8: "|(toString z));
     if o.Verbose then << "-- codim. in C_8 of {[X] : S ∪ P ⊂ X} ≤ " << 54 << " - (" << dimFamReducSurf + b << " - " << dimFamReducSurfInX << ") = " << z << (if z == 1 then " ✅" else "") << endl;
@@ -567,55 +566,6 @@ recognizeDSCF = X -> (
     if invX === ({({3},6), ({4},3), ({7},1)},11,3,-13,-76,14,{({1},3)},1,0,1,3,0,{({1},3), ({7},1)},7,{({3},6), ({4},3)}, -4, 1) then return X.cache#(S,T,"labelDSCF") = "DSCF-V1-40";
     if invX === ({({2}, 6)}, 4, 0, 1, 3, 0, {({1}, 3)}, 1, 0, 1, 3, 0, {({1}, 3), ({2}, 3)}, 3, {({2}, 3), ({3}, 3)}, 3, 1) then return X.cache#(S,T,"labelDSCF") = "Tregub1";
     X.cache#(S,T,"labelDSCF") = "NotRecognized"
-);
-
-isSurfaceUknownToBeAlreadyEquidimensional = (X,mu) -> (
-    if mu.cache#?"surface U is already equidimensional" then return mu.cache#"surface U is already equidimensional";
-    if isFanoMapStandard(X) and member(recognizeDSCF X,{"DSCF-V1-13", "DSCF-V1-15", "DSCF-V1-18", "DSCF-V1-20", "DSCF-V1-25", "DSCF-V1-27", "DSCF-V1-36"}) then (
-        return mu.cache#"surface U is already equidimensional" = false;
-    );
-    if isFanoMapStandard(X) and member(recognizeDSCF X, {"DSCF-V1-1", "DSCF-V1-2", "DSCF-V1-3", "DSCF-V1-4", "DSCF-V1-5", "DSCF-V1-6", "DSCF-V1-7", "DSCF-V1-8", "DSCF-V1-9", "DSCF-V1-10", "DSCF-V1-11", "DSCF-V1-12", "DSCF-V1-14", "DSCF-V1-16", "DSCF-V1-17", "DSCF-V1-19", "DSCF-V1-21", "DSCF-V1-22", "DSCF-V1-23", "DSCF-V1-24", "DSCF-V1-26", "DSCF-V1-28", "DSCF-V1-29", "DSCF-V1-30", "DSCF-V1-31", "DSCF-V1-32", "DSCF-V1-33", "DSCF-V1-34", "DSCF-V1-35", "DSCF-V1-37", "DSCF-V1-38", "DSCF-V1-39", "DSCF-V1-40"}) then (
-        return mu.cache#"surface U is already equidimensional" = true;
-    );
-    return false;
-);
-
-isNormalizationKnownToTerminateQuickly = X -> isFanoMapStandard(X) and member(recognizeDSCF X,{"DSCF-V1-4", "DSCF-V1-17", "DSCF-V1-27", "DSCF-V1-30"});
-
-isSelfIntersectionVerificationKnownToBeSuperfluous = X -> isFanoMapStandard(X) and member(recognizeDSCF X,{"DSCF-V1-34", "DSCF-V1-40"});
-
-someExceptionalCurvesKnownToAppearWithMultiplicity = X -> isFanoMapStandard(X) and member(recognizeDSCF X,{"DSCF-V1-5", "DSCF-V1-14"});
-
-setStrategyDSCFtoK3 = (X,Str) -> (
-    if Str =!= null then return Str;
-    if isFanoMapStandard X then (
-        if member(recognizeDSCF X,{"DSCF-V1-13","DSCF-V1-18","DSCF-V1-24","DSCF-V1-25","DSCF-V1-27","DSCF-V1-31","DSCF-V1-40"}) then return "Approximate";
-        return "Inverse";
-    );
-    if isFanoMapToP2xP2 X then (
-        -- cases 6, 21, 33, 39 are faster
-        if member(recognizeDSCF X,{"DSCF-V1-2", "DSCF-V1-3", "DSCF-V1-6", "DSCF-V1-8", "DSCF-V1-9", "DSCF-V1-12", "DSCF-V1-21", "DSCF-V1-26", "DSCF-V1-30", "DSCF-V1-33", "DSCF-V1-36", "DSCF-V1-39"}) then return "Inverse";
-        return "Approximate";
-    );
-    return "Inverse";
-);
-
-setStrategyDSCFtoPolarize = (Utilde,Str) -> (
-    if Str =!= null then return Str;
-    X := recoverFourfold Utilde;
-    (mu,U,LC,f) := building Utilde;
-    if isFanoMapStandard X then (
-        if U.cache#?"special curves on U" then (
-            if member(recognizeDSCF X, {"DSCF-V1-6", "DSCF-V1-31", "DSCF-V1-32", "DSCF-V1-34", "DSCF-V1-37", "DSCF-V1-40"}) or (not U.cache#?"birational maps from X to W and from W to X") then (
-                if f =!= null or isNormalizationKnownToTerminateQuickly X then return "SpecialCurve" else return "SpecialCurve-Virtual";
-            );
-        );
-        if f =!= null or isNormalizationKnownToTerminateQuickly X then return "Genus2Curve" else return "Genus2Curve-Virtual";
-    );
-    if isFanoMapToP2xP2 X then (
-        if f =!= null or isNormalizationKnownToTerminateQuickly X then return "MapFromU" else return "MapFromU-Virtual";
-    );
-    return "MapFromU";
 );
 
 knownDataForRecognizedDSCF = i -> (
@@ -885,7 +835,7 @@ runExampleTest = (i,charK,degS,gS,dX,degU,gU,chiOU,ambW,degW,gW,degL,degC,gK3,M)
     assert(computationStatus X == -1);
     E := polarizedK3surface(X,Verbose=>true);
     assert sanityCheckDSCF E;
-    assert instance(E, K3SurfaceFromDoublySpecialCubicFourfold);
+    assert instance(E, LatticePolarizedK3SurfaceFromFourfold);
     assert(computationStatus X >= 2);
     (mu,U,LC,f) := building E; (L,C) := toSequence LC;
     assert(U === surface mirrorFourfold X);
@@ -904,8 +854,8 @@ runExampleTest = (i,charK,degS,gS,dX,degU,gU,chiOU,ambW,degW,gW,degL,degC,gK3,M)
     assert instance(latticePolarization E, LatticePolarizationOnK3Surface);
     assert(latticeMatrix latticePolarization E == M);
     assert(recoverFourfold E === X and recoverFourfold projectiveVariety E === X);
-    assert(setStrategyDSCFtoK3(X,null) === U.cache#"strategy for surface U");
-    if setStrategyDSCFtoK3(X,null) === "Approximate" then return;
+    assert(setStrategyForUnderlyingK3(X,null) === U.cache#"strategy for surface U");
+    if setStrategyForUnderlyingK3(X,null) === "Approximate" then return;
     (mu',eta) := U.cache#"birational maps from X to W and from W to X";
     assert(eta === getInverseFanoMap X and eta === getInverseFanoMap E);
     assert(source eta  === target mu and target eta == X and eta#"inverse" === mu');
