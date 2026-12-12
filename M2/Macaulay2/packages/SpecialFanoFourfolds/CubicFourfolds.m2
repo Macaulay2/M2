@@ -16,7 +16,7 @@ cubicFourfold (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety) := o -> (S,X
     if not (dim ambient X == 5 and degrees X == {({3},1)}) then error "expected a cubic fourfold";
     if dim S != 2 then error "expected a surface";
     i := o.InputCheck;
-    if not(instance(i,ZZ) and i >= -1) then error("option InputCheck expects a nonnegative integer:"|newline|"0: no check is done about the smoothness of the fourfold and of the (normalization of the) surface"|newline|"1: just the smoothness of the fourfold is checked"|newline|"2: the smoothness of the fourfold and of a general hyperplane section of the surface are checked"|newline|"3: as above and furthermore the smoothness of the normalization of the surface is checked");
+    if not(instance(i,ZZ) and i >= -1) then error inputCheckMessage;
     if i >= 0 then if not isSubset(S,X) then error "the given surface is not contained in the cubic fourfold";
     if i >= 1 then if not isSmooth X then error "expected a smooth cubic fourfold";
     n := o.NumNodes;

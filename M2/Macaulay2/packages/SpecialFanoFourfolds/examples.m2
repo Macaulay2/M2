@@ -90,19 +90,26 @@ fourfoldTypeId ZZ := n -> (
     if n == 1 then return ("cf_", CubicFourfold);
     if n == 2 then return ("gm_", GushelMukaiFourfold);
     if n == 3 then return ("i3q_", IntersectionOfThreeQuadricsInP7);
-    if n == 4 then return ("hsf_", HodgeSpecialFourfold);
-    error("invalid fourfold type identifier " | (toString n) | "; expected an integer between 0 and 4");
+    if n == 4 then return ("vf_", VerraFourfold);
+    if n == 5 then return ("hsf_", HodgeSpecialFourfold);
+    error("invalid fourfold type identifier " | (toString n) | "; expected an integer between 0 and 5");
 );
 fourfoldTypeId HodgeSpecialFourfold := X -> (
     if instance(X,DoublySpecialCubicFourfold) then return 0;
     if instance(X,CubicFourfold) then return 1;
     if instance(X,GushelMukaiFourfold) then return 2;
     if instance(X,IntersectionOfThreeQuadricsInP7) then return 3;
-    4
+    if instance(X,VerraFourfold) then return 4;
+    5
 );
 
-availableExamplesWithPrefix = pfx -> sort apply(select(readDirectory examplesDir(), s -> #s > #pfx + 4 and substring(s,0,#pfx) == pfx and substring(s,#s-4,4) == ".dat"), s' -> substring(s',#pfx,#s'-4-#pfx));
-availableExamples = () -> flatten for i to 4 list apply(availableExamplesWithPrefix first fourfoldTypeId i, a -> (i,a));
+sortNamesOfExamples = L -> last \ sort apply(L,s -> (
+    r := regex("[0-9]+$",s);
+    (if r === null then (s,-1) else (substring(s,0,r#0#0),value substring(s,r#0#0)),s)
+));
+
+availableExamplesWithPrefix = pfx -> sortNamesOfExamples apply(select(readDirectory examplesDir(), s -> #s > #pfx + 4 and substring(s,0,#pfx) == pfx and substring(s,#s-4,4) == ".dat"), s' -> substring(s',#pfx,#s'-4-#pfx));
+availableExamples = () -> flatten for i to 5 list apply(availableExamplesWithPrefix first fourfoldTypeId i, a -> (i,a));
 
 LocalExamplesArchive = new Type of Nothing;
 globalAssignment LocalExamplesArchive;
@@ -120,7 +127,7 @@ displayLocalExamplesArchive = () -> (
     A' := unique apply(pairs memoizeValues exampleMem, p -> reverse take(first p,2));
     s := "-- Number of examples: " | (toString length A) | " (loaded: " | (toString length A') | ")";
     local B; local B';
-    for i to 4 do (
+    for i to 5 do (
         B = apply(select(A, a -> first a == i), last);
         B' = apply(select(A', a -> first a == i), last);
         if #B > 0 then (
@@ -135,6 +142,7 @@ displayLocalExamplesArchive = () -> (
     << ///-- Usage: 𝔸 = localExamplesArchive()
 -- Main commands:
 -- example(ϑ,n), example ϑ           load an example from archive 𝔸
+-- 𝔸_n                               names ϑ of the examples of type n in 𝔸
 -- store X                           save or update a fourfold X in 𝔸
 -- store(X,ϑ)                        save a fourfold X in 𝔸 with name ϑ
 -- isMember(X,𝔸)                     test membership in 𝔸
@@ -152,7 +160,7 @@ displayLocalExamplesArchive = () -> (
 -- Fourfold types:
 -- 0 = doubly special cubic fourfolds, 1 = cubic fourfolds,
 -- 2 = Gushel-Mukai fourfolds, 3 = intersections of three quadrics in ℙ⁷,
--- 4 = generic Hodge-special fourfolds/// << endl;
+-- 4 = Verra fourfolds, 5 = generic Hodge-special fourfolds/// << endl;
 );
 
 displayDatesAndSizes = () -> (
@@ -169,7 +177,7 @@ displayDatesAndSizes = () -> (
     local E';
     local F;
     z := "-- Creation times and file sizes:";
-    for n to 4 do (
+    for n to 5 do (
         E' = apply(select(E, e -> first e === n), last);
         if #E' == 0 then continue;
         for str in E' do (
@@ -183,6 +191,8 @@ show LocalExamplesArchive := A -> (
     << displayDatesAndSizes() << endl;
 );
 
+installMethod(symbol _,LocalExamplesArchive,ZZ,(A,n) -> availableExamplesWithPrefix first fourfoldTypeId n);
+
 convertNumericString = n -> (
     if not instance(n,String) then error "expected a string";
     I := apply(toList(0..9),toString);
@@ -191,16 +201,13 @@ convertNumericString = n -> (
 
 compactListOfNames = L -> (
     if not instance(L,List) then error "expected a list";
+    compact := (p,Z) -> if #Z >= 3 and toList(min Z .. max Z) === Z then "{" | p | (toString min Z) | ",...," | p | (toString max Z) | "}" else toString apply(Z,z -> p | (toString z));
     L = apply(L,convertNumericString);
     Z := sort select(L, i -> instance(i,ZZ));
-    Y := sort select(L, i -> not instance(i,ZZ));
-    strZ := toString Z;
-    if #Z >= 3 and toList(min Z .. max Z) === Z then strZ = "{" | (toString min Z) | ",...," | (toString max Z) | "}";
-    strY := toString Y;
-    if #Z > 0 and #Y > 0 then return (strZ | " ∪ " | strY);
-    if #Z > 0 and #Y == 0 then return strZ;
-    if #Z == 0 and #Y > 0 then return strY;
-    "{}"
+    Y := sortNamesOfExamples select(L, i -> not instance(i,ZZ));
+    P := partition(s -> if match("_(0|[1-9][0-9]*)$",s) then replace("[0-9]+$","",s) else "",Y);
+    S := (if #Z > 0 then {compact("",Z)} else {}) | (if P#?"" then {toString P#""} else {}) | apply(sort select(keys P,p -> p =!= ""),p -> compact(p,apply(P#p,s -> value substring(s,#p))));
+    if #S == 0 then "{}" else demark(" ∪ ",S)
 );
 
 clean LocalExamplesArchive := A -> (
@@ -216,7 +223,8 @@ export LocalExamplesArchive := A -> (
     archivePath := currentDirectory() | archiveName | ".tar.gz";
     welcome := examplesDir() | "/welcome.m2";
     message := "-- " | concatenate(40:"-") | newline | "-- Hodge-special fourfold examples archive." | newline | "-- Created: " | (first lines get "!date +%Y-%m-%d") | newline | "-- " | concatenate(40:"-");
-    welcome << "<< ///" << endl << message << endl << "///" << close;
+    versionCheck := ///if SpecialFanoFourfolds.Options.Version < "2.8.2" then stderr << "error: the package SpecialFanoFourfolds is outdated for this examples archive (required version 2.8.2 or newer); see updatePackage" << endl;///;
+    welcome << "<< ///" << endl << message << endl << "///" << endl << versionCheck << endl << close;
     e := run("tar -czf '" | archivePath | "' -C '" | applicationDirectory() | "' SpecialFanoFourfoldsExamples");
     if not(e === 0 and fileExists archivePath) then error "failed to export archive";
     << "-- examples archive successfully exported to \"" << archivePath << "\"" << endl;
@@ -347,13 +355,13 @@ forgetType = method();
 forgetType (String,ZZ,LocalExamplesArchive) := (str,n,A) -> (
     oldFile := examplesDir() | "/" | (first fourfoldTypeId n) | str | ".dat";
     if not fileExists oldFile then error "example not found in the local examples archive";
-    newFile := examplesDir() | "/" | (first fourfoldTypeId 4) | str | ".dat";
-    if n == 4 then return localExamplesArchive();
+    newFile := examplesDir() | "/" | (first fourfoldTypeId 5) | str | ".dat";
+    if n == 5 then return localExamplesArchive();
     if fileExists newFile then error "cannot forget type: target example already exists";
     copyFile(oldFile,newFile,Verbose=>true);
     if not fileExists newFile then error "failed to move example";
     delete(str,n,A);
-    << "-- example(\"" << str << "\"," << n << ") moved to example(\"" << str << "\",4)" << endl;
+    << "-- example(\"" << str << "\"," << n << ") moved to example(\"" << str << "\",5)" << endl;
     localExamplesArchive()
 );
 
@@ -367,6 +375,7 @@ exampleMem = memoize((str,n,verb) -> (
     if verb then << "-- evaluating example(\"" << str << "\"," << n << ")..." << endl;
     X := value dataString;
     if not instance(X,cls) then error "corrupted example data";
+    restoreLatticePolarization X;
     X.cache#"exampleNameInArchive" = str;
     if verb then << "-- example(\"" << str << "\"," << n << ") ready." << endl;
     X
@@ -411,12 +420,12 @@ store (HodgeSpecialFourfold,ZZ) := (X,i) -> store(X,i,RaiseError=>true);
 store HodgeSpecialFourfold := X -> (
     if X.cache#?"exampleNameInArchive" then return store(X,X.cache#"exampleNameInArchive",RaiseError=>false);
     pfx := first fourfoldTypeId fourfoldTypeId X;
-    i := 0;
-    str := pfx | (toString vars i);
+    i := 1;
+    str := pfx | (toString i);
     F := examplesDir() | "/" | pfx | str | ".dat";
     while fileExists F do (
         i = i + 1;
-        str = pfx | (toString vars i);
+        str = pfx | (toString i);
         F = examplesDir() | "/" | pfx | str | ".dat";
     );
     store(X,str,RaiseError=>true)

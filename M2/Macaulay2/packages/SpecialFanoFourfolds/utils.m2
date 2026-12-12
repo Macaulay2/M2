@@ -350,6 +350,7 @@ compStatusLatticeDisc HodgeSpecialFourfold := X -> (
     if S.cache#?"euler" or isPlaneS then return 1;
     0
 );
+compStatusLatticeDisc VerraFourfold := X -> if X.cache#?(surface X,"LatticeIntersectionMatrix") then 3 else 0;
 compStatusLatticeDisc GushelMukaiFourfold := X -> (
     S := surface X;
     if X.cache#?(S,"discriminantFourfold") and X.cache#?(S,"LatticeIntersectionMatrix") and X.cache#?(S,"classSurfaceInG14") then return 3;
@@ -373,10 +374,10 @@ computationStatus DoublySpecialCubicFourfold := X -> (
     if not mu.cache#?("surfaceDeterminingInverseOfFanoMap",X) then return 0;
     U := mu.cache#("surfaceDeterminingInverseOfFanoMap",X);
     if not U.cache#?"exceptionalCurves" then return 1;
-    if not(mu.cache#?("AssociatedUnderlyingK3",X) and mu.cache#?("K3SurfaceFromDoublySpecialCubicFourfold",X)) then return 2;
-    E := mu.cache#("K3SurfaceFromDoublySpecialCubicFourfold",X);
+    if not(mu.cache#?("AssociatedUnderlyingK3",X) and mu.cache#?("LatticePolarizedK3SurfaceFromFourfold",X)) then return 2;
+    E := mu.cache#("LatticePolarizedK3SurfaceFromFourfold",X);
     if E#"LatticePolarization" === null or isVirtualLatticeK3 E then return 3;
-    return 4;
+    4
 );
 computationStatus HodgeSpecialFourfold := X -> (
     S := surface X;
@@ -384,15 +385,21 @@ computationStatus HodgeSpecialFourfold := X -> (
     if not S.cache#?("surfaceDeterminingInverseOfFanoMap",ideal X) then return 0;
     U := S.cache#("surfaceDeterminingInverseOfFanoMap",ideal X);
     if not U.cache#?"exceptionalCurves" then return 1;
-    if not X.cache#?"AssociatedSurfaceCompleteData" then return 2;
-    return 3;
+    if not X.cache#?(S,"AssociatedSurfaceCompleteData") then return 2;
+    3
 );
-computationStatus K3SurfaceFromDoublySpecialCubicFourfold := S -> computationStatus recoverFourfold S;
+computationStatus VerraFourfold := X -> (
+    s := (lookup(computationStatus,HodgeSpecialFourfold)) X;
+    if s < 3 or not X.cache#?(surface X,"polarizedK3surface") then return s;
+    E := X.cache#(surface X,"polarizedK3surface");
+    if E#"LatticePolarization" === null or isVirtualLatticeK3 E then 3 else 4
+);
+computationStatus LatticePolarizedK3SurfaceFromFourfold := S -> computationStatus recoverFourfold S;
 
 computationStatusLog = method();
 computationStatusLog HodgeSpecialFourfold := X -> (
     s := computationStatus X;
-    if s >= 0 and (not instance(X,DoublySpecialCubicFourfold)) then s = s + 1;
+    if s >= 0 and not (instance(X,DoublySpecialCubicFourfold) or instance(X,VerraFourfold)) then s = s + 1;
     st := if      s == -1 then "░░░░░"
           else if s == 0  then "▓░░░░"
           else if s == 1  then "▓▓░░░"
@@ -402,7 +409,7 @@ computationStatusLog HodgeSpecialFourfold := X -> (
           else error "internal error: computationStatus returned an invalid value";
     (if instance(X,IntersectionOfThreeQuadricsInP7) then "Castelnuovo" else "K3") | " status: " | "["|st|" / ▓▓▓▓▓]"
 );
-computationStatusLog K3SurfaceFromDoublySpecialCubicFourfold := S -> computationStatusLog recoverFourfold S;
+computationStatusLog LatticePolarizedK3SurfaceFromFourfold := S -> computationStatusLog recoverFourfold S;
 
 describeMirrorFourfoldAndK3 = method();
 describeMirrorFourfoldAndK3 HodgeSpecialFourfold := X -> (
@@ -433,8 +440,8 @@ describeMirrorFourfoldAndK3 HodgeSpecialFourfold := X -> (
     local Utilde;
     if instance(X,DoublySpecialCubicFourfold) then (
         Utilde = mu.cache#("AssociatedUnderlyingK3",X);
-    ) else if instance(X,CubicFourfold) or instance(X,GushelMukaiFourfold) or instance(X,IntersectionOfThreeQuadricsInP7) then (
-        Utilde = X.cache#"AssociatedSurfaceCompleteData";
+    ) else if instance(X,CubicFourfold) or instance(X,GushelMukaiFourfold) or instance(X,IntersectionOfThreeQuadricsInP7) or instance(X,VerraFourfold) then (
+        Utilde = X.cache#(surface X,"AssociatedSurfaceCompleteData");
     ) else error "unsupported fourfold type";
     strSurf := if instance(X,IntersectionOfThreeQuadricsInP7) then "Castelnuovo" else "K3";
     (netUtilde,texUtilde) := netTexDescription(Utilde,"NumericalInvariants"=>true);
@@ -444,9 +451,8 @@ describeMirrorFourfoldAndK3 HodgeSpecialFourfold := X -> (
     pUtilde := polarizedK3surface(X,Verbose=>true); -- already in cache
     M := latticeMatrix pUtilde;
     isDetAsExpected := () -> (
-        A := latticeIntersectionMatrix3x3 X;
-        if ring A =!= ZZ then return false;
-        (det A) + (det M) == 0
+        D := expectedLatticeDiscriminant X;
+        instance(D,ZZ) and D + (det M) == 0
     );
     netDescr = netDescr || ((net "Lattice intersection matrix on Ũ: ") | (net M) | net(if isDetAsExpected() then " (det = " | (toString det M) | ") ✓" else ""));
     texDescr = texDescr | newline | "\\\\&\\text{Lattice intersection matrix on }\\widetilde{U}\\text{: }" | (texMath M) | (if isDetAsExpected() then "\\text{ (det = }" | (texMath det M) | "\\text{) }\\checkmark" else "");
@@ -501,10 +507,10 @@ expectedGenusOfK3FromExceptionalCurves = (U,L,C) -> (
 unverifiedExpectedGenusOfK3FromExceptionalCurves = (X,U,L,C) -> (
     g' := expectedGenusOfK3FromExceptionalCurves(U,L,C);
     if g' =!= null then return (true,g');
-    if isFanoMapStandard X and recognizeDSCF X === "DSCF-V1-20" then return (true, (sectionalGenus U)+2);
+    if isFanoMapStandard X and recognize X === "DSCF-V1-20" then return (true, (sectionalGenus U)+2);
     << "-- warning: expected invariants of the K3 surface unavailable; unverified values may be used" << endl;
-    if isFanoMapStandard X and member(recognizeDSCF X,{"DSCF-V1-5","DSCF-V1-14"}) then return (false, (sectionalGenus U)+1);
-    if isFanoMapStandard X and recognizeDSCF X === "DSCF-V1-16" then return (false, sectionalGenus U);
+    if isFanoMapStandard X and member(recognize X,{"DSCF-V1-5","DSCF-V1-14"}) then return (false, (sectionalGenus U)+1);
+    if isFanoMapStandard X and recognize X === "DSCF-V1-16" then return (false, sectionalGenus U);
     (false, 2)
 );
 
@@ -518,7 +524,7 @@ sanityCheckDSCF DoublySpecialCubicFourfold := X -> (
     U := mu.cache#("surfaceDeterminingInverseOfFanoMap",X);
     (L,C) := U.cache#"exceptionalCurves";
     for i from 1 to 40 do (
-        if recognizeDSCF X === "DSCF-V1-"|(toString i) then (
+        if recognize X === "DSCF-V1-"|(toString i) then (
             if knownDataForRecognizedDSCF i == (degreeOfDefiningForms mu, dim W, degree W, sectionalGenus W, degrees W, dim U, degree U, sectionalGenus U, euler hilbertPolynomial U, degrees U, dim L, degree L, dim C, degree C) then (
                 -- << "-- consistency check passed for recognized DSCF example " << i << endl;
                 return mu.cache#("InternalConsistencyChecked",X) = true;
@@ -529,7 +535,8 @@ sanityCheckDSCF DoublySpecialCubicFourfold := X -> (
     );
     mu.cache#("InternalConsistencyChecked",X) = false
 );
-sanityCheckDSCF K3SurfaceFromDoublySpecialCubicFourfold := E -> sanityCheckDSCF recoverFourfold E;
+sanityCheckDSCF LatticePolarizedK3SurfaceFromFourfold := E -> sanityCheckDSCF recoverFourfold E;
+sanityCheckDSCF VerraFourfold := X -> false;
 
 updatePackage = method();
 updatePackage (String,String,List) := (dir,baseURL,singleFilePkgs) -> (
@@ -559,8 +566,8 @@ updatePackage (String,String,List) := (dir,baseURL,singleFilePkgs) -> (
     for F in singleFilePkgs do downloadSingleFile("",F);
     if member("SpecialFanoFourfolds", singleFilePkgs) then (
         makeDirectory(dir | "SpecialFanoFourfolds");
-        AuxF := {"AssociatedSurfaces", "CubicFourfolds", "DSCF", "FanoMaps", "HodgeSpecialFourfolds", "IntersectionOfThreeQuadrics", "tests", "Congruences", "docs", "examples", "GushelMukai", "HodgeSpecialSurfaces", "mirrorFourfolds", "contractionMaps", "LatticePolarizations", "LatticePolarizedK3", "utils", "LatexTables"};
-        assert(#AuxF == 18);
+        AuxF := {"AssociatedSurfaces", "CubicFourfolds", "DSCF", "FanoMaps", "HodgeSpecialFourfolds", "IntersectionOfThreeQuadrics", "tests", "Congruences", "docs", "examples", "GushelMukai", "HodgeSpecialSurfaces", "mirrorFourfolds", "contractionMaps", "LatticePolarizations", "LatticePolarizedK3", "utils", "LatexTables", "VerraFourfolds"};
+        assert(#AuxF == 19);
         for F in AuxF do downloadSingleFile("SpecialFanoFourfolds/",F);
     );
     if member("Cremona", singleFilePkgs) then (

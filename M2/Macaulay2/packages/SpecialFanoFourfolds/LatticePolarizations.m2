@@ -1,6 +1,6 @@
 
 ------------------------------------------------------------------------
---------- Lattice polarizations on K3 surfaces from D.S.C.F ------------
+--------- Lattice polarizations on K3 surfaces from fourfolds ----------
 ------------------------------------------------------------------------
 
 LatticePolarizationOnK3Surface = new Type of HashTable;
@@ -32,7 +32,7 @@ latticeMatrix = method();
 latticeMatrix LatticePolarizationOnK3Surface := L -> L#"latticeMatrix";
 
 coefficientRing LatticePolarizationOnK3Surface := L -> coefficientRing L#"UnderlyingSurface";
-recoverFourfold LatticePolarizationOnK3Surface := L -> L#"DoublySpecialFourfold";
+recoverFourfold LatticePolarizationOnK3Surface := L -> L#"Fourfold";
 basis LatticePolarizationOnK3Surface := o -> L -> (
     if L.cache#?"LatticePolarizationBasis" then return L.cache#"LatticePolarizationBasis";
     if L#"isVirtual" then error "cannot determine a basis for a virtual lattice";
@@ -71,7 +71,7 @@ latticePolarizationOnK3Surface (SurfaceAssociatedToRationalFourfold,EmbeddedProj
     if det M == 0 then error "lattice polarization failed: intersection matrix has determinant 0";
     new LatticePolarizationOnK3Surface from {
         symbol cache => new CacheTable,
-        "DoublySpecialFourfold" => recoverFourfold S,
+        "Fourfold" => recoverFourfold S,
         "UnderlyingSurface" => S,
         "specialCurve" => C,
         "latticeMatrix" => M,
@@ -84,7 +84,7 @@ latticePolarizationOnK3Surface (SurfaceAssociatedToRationalFourfold,ZZ,ZZ,ZZ) :=
     if det M == 0 then error "virtual lattice polarization failed: intersection matrix has determinant 0";
     new LatticePolarizationOnK3Surface from {
         symbol cache => new CacheTable,
-        "DoublySpecialFourfold" => recoverFourfold S,
+        "Fourfold" => recoverFourfold S,
         "UnderlyingSurface" => S,
         "specialCurve" => null,
         "latticeMatrix" => M,
@@ -117,7 +117,7 @@ latticePolarizationOnK3Surface (SurfaceAssociatedToRationalFourfold,EmbeddedProj
     if det M == 0 then error "virtual lattice polarization failed: intersection matrix has determinant 0";
     new LatticePolarizationOnK3Surface from {
         symbol cache => new CacheTable,
-        "DoublySpecialFourfold" => recoverFourfold Utilde,
+        "Fourfold" => recoverFourfold Utilde,
         "UnderlyingSurface" => Utilde,
         "specialCurve" => D,
         "latticeMatrix" => M,
@@ -258,6 +258,10 @@ integerSols = p -> (
     solList
 );
 
+expectedLatticeDiscriminant = method();
+expectedLatticeDiscriminant HodgeSpecialFourfold := X -> discriminant X;
+expectedLatticeDiscriminant DoublySpecialCubicFourfold := X -> det latticeIntersectionMatrix3x3 X;
+
 scanPolarizations (ZZ,LatticePolarizationOnK3Surface) := (i,T) -> (
     M := latticeMatrix T;
     L := scanPolarizations(i,M);
@@ -272,15 +276,13 @@ scanPolarizations (ZZ,LatticePolarizationOnK3Surface) := (i,T) -> (
         c5 = append(c5, (" = " | toString e_5));
     );
     F := stack c1 | stack d1 | stack c2 | stack d2 | stack c3 | stack d2 | stack c4 | stack c5;
-    X := recoverFourfold T;
-    A := latticeIntersectionMatrix3x3 X;
-    D := det A;
+    D := expectedLatticeDiscriminant recoverFourfold T;
     local s;
     ST := {};
     for e in L do (
         s = integerSols(e_5 + D);
         if #s == 0 then ST = append(ST,"") else (
-            if ring A === ZZ
+            if instance(D,ZZ)
             then ST = append(ST, " (*)")
             else ST = append(ST, " [S.T = " | (toString unsequence toSequence s) |"]");
         );
@@ -293,6 +295,27 @@ scanPolarizations LatticePolarizationOnK3Surface := T -> scanPolarizations(3,T);
 ------------------------------------------------------------------------
 -------------- Associated polarizations on K3 (raw data) ---------------
 ------------------------------------------------------------------------
+
+setStrategyForPolarization = (Utilde,Str) -> (
+    if Str =!= null then return Str;
+    X := recoverFourfold Utilde;
+    (mu,U,LC,f) := building Utilde;
+    if isFanoMapStandard X then (
+        if U.cache#?"special curves on U" then (
+            if member(recognize X, {"DSCF-V1-6", "DSCF-V1-31", "DSCF-V1-32", "DSCF-V1-34", "DSCF-V1-37", "DSCF-V1-40"}) or (not U.cache#?"birational maps from X to W and from W to X") then (
+                if f =!= null or isNormalizationKnownToTerminateQuickly X then return "SpecialCurve" else return "SpecialCurve-Virtual";
+            );
+        );
+        if f =!= null or isNormalizationKnownToTerminateQuickly X then return "Genus2Curve" else return "Genus2Curve-Virtual";
+    );
+    if isFanoMapToP2xP2 X then (
+        if f =!= null or isNormalizationKnownToTerminateQuickly X then return "MapFromU" else return "MapFromU-Virtual";
+    );
+    "SpecialCurve"
+);
+
+isNormalizationKnownToTerminateQuickly = X -> isFanoMapStandard(X) and member(recognize X,{"DSCF-V1-4", "DSCF-V1-17", "DSCF-V1-27", "DSCF-V1-30", "VERRA-V1-6", "VERRA-V1-8", "VERRA-V1-15", "VERRA-V1-19", "VERRA-V1-30", "VERRA-V1-32", "VERRA-V1-36", "VERRA-V1-40", "VERRA-V1-44", "VERRA-V1-47", "VERRA-V1-50", "VERRA-V1-51"});
+isSelfIntersectionVerificationKnownToBeSuperfluous = X -> isFanoMapStandard(X) and member(recognize X,{"DSCF-V1-34", "DSCF-V1-40"});
 
 associatedLatticePolarizationRaw = method(TypicalValue => LatticePolarizationOnK3Surface, Options => {Verbose => true, Strategy => null});
 associatedLatticePolarizationRaw SurfaceAssociatedToRationalFourfold := o -> Utilde -> (
@@ -309,8 +332,7 @@ associatedLatticePolarizationRaw SurfaceAssociatedToRationalFourfold := o -> Uti
         );
         << "-- starting polarization computation" << endl;
         << "-- settings: Verbose => " << o.Verbose << ", Strategy => " << (if instance(o.Strategy,String) then "\"" | o.Strategy | "\"" else toString(o.Strategy)) << endl;
-        << "-- available strategies: \"Genus2Curve\", \"SpecialCurve\", \"MapFromW\", \"MapFromU\"," << endl;
-        << "--                       \"Genus2Curve-Virtual\", \"MapFromW-Virtual\", \"MapFromU-Virtual\"" << endl;
+        << "-- available strategies: \"Genus2Curve\", \"SpecialCurve\", \"Genus2Curve-Virtual\",..." << endl;
     );
     if member(o.Strategy,{"Genus2Curve-Virtual","SpecialCurve-Virtual","MapFromW-Virtual","MapFromU-Virtual"}) then return virtualAssociatedLatticePolarizationRaw(Utilde,Verbose=>o.Verbose,Strategy=>o.Strategy);
     compTimeUtilde := if Utilde.cache#?"computationTime" then Utilde.cache#"computationTime" else null;
@@ -320,7 +342,7 @@ associatedLatticePolarizationRaw SurfaceAssociatedToRationalFourfold := o -> Uti
     X := recoverFourfold Utilde;
     if f === null then error "K3 surface not fully determined (contraction map unavailable)";
     if not isStandardK3surface Utilde then error "invariants do not match those of a standard K3 surface";
-    StrPol := setStrategyDSCFtoPolarize(Utilde,o.Strategy);
+    StrPol := setStrategyForPolarization(Utilde,o.Strategy);
     specialCurveK3 := null;
     if StrPol === "SpecialCurve" then (
         specialCurveK3 = specialCurveOnK3FromCurvesOnU(Utilde,o.Verbose);
@@ -355,13 +377,12 @@ specialGenus2CurveOnU = (Utilde,PolarizeVerbosity) -> (
     ) else (
         X := recoverFourfold Utilde;
         psi := getInverseFanoMap X;
-        if PolarizeVerbosity then << "-- taking curve D = (π_P)|S^(-1)(line)..." << endl;
+        if PolarizeVerbosity then << "-- taking curve D ⊂ S: preimage of a general line via the quadric fibration..." << endl;
         q := (quadricFibration X)|(surface X);
         D := q^* random(1, 0_(target q));
         if PolarizeVerbosity then << "-- computing U ∩ μ|X^(-1)(D)..." << endl;
         F = (psi^* D) * U;
         if PolarizeVerbosity then << "  -- checking/fixing equidimensionality..." << endl;
-        -- F = top F;
         F = interpolateTop(F,Verbose=>verbosityInterpolateTop(PolarizeVerbosity));
         if not isSubset(F,U) then (
             if PolarizeVerbosity then << "-- warning: expected a curve on U; correcting..." << endl;
@@ -369,11 +390,11 @@ specialGenus2CurveOnU = (Utilde,PolarizeVerbosity) -> (
             assert isSubset(F,U);
         );
         if dim F != 1 then error "something went wrong: expected to obtain a curve";
-        if sectionalGenus F != 2 then error("something went wrong: expected a curve of genus 2, but obtained a curve of genus "|(toString sectionalGenus F));
+        if sectionalGenus F != 2 then << "-- warning: expected a curve of genus 2, but obtained a curve of genus " << sectionalGenus F << endl;
         U.cache#"Genus2CurveOnSurfaceU" = F;
     );
     if PolarizeVerbosity then << "-- obtained a curve on U of degree " << degree F << " and genus " << sectionalGenus F << endl << flush;
-    return F;
+    F
 );
 
 specialGenus2CurveOnK3 = (Utilde,PolarizeVerbosity) -> (

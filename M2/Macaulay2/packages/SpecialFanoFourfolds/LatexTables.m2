@@ -15,7 +15,7 @@ texTables List := o -> L -> (
 );
 
 texTables ZZ := o -> n -> (
-    if n < 0 or n > 4 then error("invalid example type " | (toString n) | "; expected 0 (DoublySpecialCubicFourfold), 1 (CubicFourfold), 2 (GushelMukaiFourfold), 3 (IntersectionOfThreeQuadricsInP7), or 4 (other HodgeSpecialFourfold examples)");
+    if n < 0 or n > 5 then error("invalid example type " | (toString n) | "; expected 0 (DoublySpecialCubicFourfold), 1 (CubicFourfold), 2 (GushelMukaiFourfold), 3 (IntersectionOfThreeQuadricsInP7), 4 (VerraFourfold), or 5 (other HodgeSpecialFourfold examples)");
     A := select(availableExamples(), x -> first x === n);
     if #A == 0 then error "no examples of the specified type are available in the local examples archive";
     if o.Verbose then << "-- loading " << #A << " examples from the local examples archive..." << endl;
@@ -25,7 +25,7 @@ texTables ZZ := o -> n -> (
 texTables (ZZ,LocalExamplesArchive) := o -> (n,A) -> texTables(n,Verbose=>o.Verbose,KeepFiles=>o.KeepFiles,FileName=>o.FileName,OpenPDF=>o.OpenPDF);
 
 texTables Nothing := o -> nu -> ( --undocumented
-    N := select(4, n -> number(availableExamples(), x -> first x === n) > 0);
+    N := select(5, n -> number(availableExamples(), x -> first x === n) > 0);
     if #N == 0 then error "no examples are available in the local examples archive";
     if #N == 1 then return {(first N, texTables(first N,Verbose=>o.Verbose,KeepFiles=>o.KeepFiles,FileName=>"table",OpenPDF=>o.OpenPDF))};
     for n in N list (n, texTables(n,Verbose=>o.Verbose,KeepFiles=>o.KeepFiles,FileName=>("table"|(toString n)),OpenPDF=>o.OpenPDF))
@@ -46,12 +46,13 @@ texTableRaw List := o -> L -> (
     if not all(L, X -> instance(X,HodgeSpecialFourfold)) then error "expected a list of Hodge-special fourfolds";
     DSCFcase := all(L, X -> instance(X,DoublySpecialCubicFourfold));
     if (not DSCFcase) and any(L, X -> instance(X,DoublySpecialCubicFourfold)) then error "expected a list of Hodge-special fourfolds of the same type; either all entries must be DSCFs or none of them";
+    if any(L, X -> instance(X,VerraFourfold)) and not all(L, X -> instance(X,VerraFourfold)) then error "expected a list of Hodge-special fourfolds of the same type; either all entries must be Verra fourfolds or none of them";
     for X in L do describe X;
     if DSCFcase then apply(L,sanityCheckDSCF);
     if o#"IncludeK3Info" then (
         if o.Verbose then << "-- selecting fourfolds with an associated K3 surface..." << endl;
         hasK3 := X -> (
-            if instance(X,DoublySpecialCubicFourfold) then return hasRationalSection X;
+            if instance(X,DoublySpecialCubicFourfold) or instance(X,VerraFourfold) then return hasRationalSection X;
             if instance(X,CubicFourfold) then return isAdmissible X;
             if instance(X,GushelMukaiFourfold) then return isAdmissibleGM X;
             if instance(X,IntersectionOfThreeQuadricsInP7) then return true; -- forced
@@ -80,7 +81,8 @@ texTableRaw List := o -> L -> (
     ));
     rowColor := o#"RowColor";
     if rowColor === null then rowColor = (X -> (
-        if o#"IncludeK3Info" and member(last polarizationDataOnK3 X,{"heavy","no"}) then return ///\rowcolor{yellow!10} ///;
+        if o#"IncludeK3Info" and instance(X,DoublySpecialCubicFourfold) and member(fourfoldID X,{5,14,16,27}) then return ///\rowcolor{yellow!10} ///;
+        -- if o#"IncludeK3Info" and instance(X,VerraFourfold) and member(fourfoldID X,{10,17,30}) then return ///\rowcolor{yellow!10} ///;
         if instance(X,DoublySpecialCubicFourfold) and eulerCharacteristic surface X =!= 3 + (sum toList drop(first (surface X).cache#"ConstructionParameters",1)) - 6*(numberNodes surface X) then return ///\rowcolor{blue!10} ///;
         if instance(X,DoublySpecialCubicFourfold) and X.cache#?(append(surfaces X,"parameterCount")) and first X.cache#(append(surfaces X,"parameterCount")) === 1 then return ///\rowcolor{green!7} ///;
         if (not instance(X,DoublySpecialCubicFourfold)) and X.cache#?(surface X,"parameterCount") and first X.cache#(surface X,"parameterCount") === 1 then return ///\rowcolor{green!7} ///;
@@ -170,6 +172,8 @@ tableRowFourfoldInfoTex HodgeSpecialFourfold := X -> (
         l := toSequence S.cache#"linear system on PP^2";
         L := if #l == 1 then "(" | (toString l) | ")" else toString l;
         row = ///$\mathfrak{S}/// | L | ///\subset \mathbb{P}^{/// | (toString dim ambient S) | "} $ ";
+    ) else if S.cache#?"PlaneRepresentation" then (
+        row = ///$\mathfrak{S}_{/// | (planeRepresentationTeX S.cache#"PlaneRepresentation") | ///}\subset \mathbb{P}^{/// | (toString dim ambient S) | "} $ ";
     ) else (
         row = ///$S \subset \mathbb{P}^{/// | (toString dim ambient S) | "} $ ";
     );
@@ -178,8 +182,9 @@ tableRowFourfoldInfoTex HodgeSpecialFourfold := X -> (
     row = row | " & $" | toString(disc);
     if X.cache#?(S,"LatticeIntersectionMatrix") then (
         A := X.cache#(S,"LatticeIntersectionMatrix");
-        assert(disc == det A);
-        row = row | " = " | /// \det /// | (texMath A);
+        if disc == det A then row = row | " = " | /// \det /// | (texMath A)
+        else if disc == - det A then row = row | " = " | /// -\det /// | (texMath A)
+        else error "internal error encountered: inconsistent lattice discriminant";
     );
     row | "$ "
 );
@@ -204,31 +209,29 @@ parameterCountTex DoublySpecialCubicFourfold := X -> (
         w' = first X.cache#(S,"parameterCount");
         (x',y',z') = last X.cache#(S,"parameterCount");
         if w' =!= 55 - ((x'-1) + y' - z') then error errLog;
-        if z === " - " then z = z';
-        if z =!= z' then error errLog;
         w1 = tex w';
     ) else (
         x' = 1 + dim target rationalMap(S,3);
         if X.cache#?(S,"CustomParameterCount") then (
             (x'',y'',z'') := X.cache#(S,"CustomParameterCount");
             if x'' =!= x' then error errLog;
-            if z === " - " then z = z'';
-            if z =!= z'' then error errLog;
+            z' = z'';
             if y'' =!= null then (
                 y' = y'';
-                w1 = tex(55 - ((x'-1) + y' - z)) | "(!) ";
+                w1 = tex(55 - ((x'-1) + y' - z')) | "(!) ";
             );
         );
     );
-    w0 | "& $" | (toString y) | ", " | (toString y') | "$ & $" | (toString x) | "," | (toString x') | "$ & $" | (toString z) | "$ & " | w1
+    w0 | "& $" | (toString y) | ", " | (toString y') | "$ & $" | (toString x) | "," | (toString x') | "$ & $" | (toString z) | ", " | (toString z') | "$ & " | w1
 );
 
 parameterCountTex HodgeSpecialFourfold := X -> (
     (w,x,y,z) := 4 : " - ";
     w0 := w;
-    if X.cache#?(surface X,"parameterCount") then (
-        w = first X.cache#(surface X,"parameterCount");
-        (x,y,z) = last X.cache#(surface X,"parameterCount");
+    S := surface X;
+    if X.cache#?(S,"parameterCount") then (
+        w = first X.cache#(S,"parameterCount");
+        (x,y,z) = last X.cache#(S,"parameterCount");
         w0 = " $" | (toString w) | " = " | toString(w + (x-1) + y - z) | " - (" | (toString y) | " + " | (toString(x-1)) | " - " | (toString z) | ")$ ";
     ) else (
         x = 1 + dim target rationalMap map X;
@@ -260,7 +263,7 @@ minimalK3Tex DoublySpecialCubicFourfold := o -> X -> (
     if member(s,{" - ","heavy","no"}) then return row;
     if M =!= null then g = lift((M_(0,0) + 2)/2,ZZ);
     if computationStatus X >= 3 then (
-        Utilde := projectiveVariety (fanoMapDSCF X).cache#("K3SurfaceFromDoublySpecialCubicFourfold",X);
+        Utilde := projectiveVariety (fanoMapDSCF X).cache#("LatticePolarizedK3SurfaceFromFourfold",X);
         if g === null then g = sectionalGenus Utilde;
         if g =!= sectionalGenus Utilde then error "inconsistent sectional genus values encountered while constructing the table";
     );
@@ -285,10 +288,16 @@ minimalK3Tex DoublySpecialCubicFourfold := o -> X -> (
 minimalK3Tex HodgeSpecialFourfold := o -> X -> (
     row := " - ";
     if computationStatus X < 3 then return row;
-    U := X.cache#"AssociatedSurfaceCompleteData";
+    U := X.cache#(surface X,"AssociatedSurfaceCompleteData");
     if not instance(U,EmbeddedProjectiveVariety) then return row;
     assert(dim U == 2);
     /// $\begin{array}{c} g(\widetilde{U}) = /// | (toString sectionalGenus U) | /// \\ \deg(\widetilde{U})= /// | (toString degree U) | /// \end{array} $ ///
+);
+minimalK3Tex VerraFourfold := o -> X -> (
+    row := ((lookup(minimalK3Tex,HodgeSpecialFourfold)) o) X;
+    if computationStatus X < 4 then return (row | " & - ");
+    A := latticeMatrix polarizedK3surface X;
+    row | " & " | /// $\det /// | (texMath A) | /// = /// | (toString det A) | /// $ /// | (if det A + discriminant X == 0 then /// \checkmark /// else "")
 );
 
 latexTablePreamble = () -> ///\documentclass[margin=10pt]{standalone}
@@ -335,6 +344,19 @@ $i$ & ///;
 ///;
     T
 );
+latexTableHeaderK3(VerraFourfold,Boolean) := (X,WithExampleID) -> (
+    T := ///
+\begin{tabular}{|c///;
+    if WithExampleID then T = T | "|c";
+    T = T | ///||c|c|l|c||l|c|c|c||c|c|c|c|c|r||c|}
+\hline
+$i$ & ///;
+    if WithExampleID then T = T | "ID & ";
+    T = T | ///surface $S\subset X$ & & & & parameter count &(\textdagger) & (\textdaggerdbl) & (\textsection) & $\mu$ & $W$ & $U$ & exc. curves & $\widetilde{U}$ & & $i$ \\
+\hline
+///;
+    T
+);
 
 latexTableHeaderAll = method();
 -- X is used only for method dispatch
@@ -376,7 +398,7 @@ latexTableEnding DoublySpecialCubicFourfold := X -> ///
 \begin{center}
 {\footnotesize \today. (\textdagger): $\left(\dim\{S\cup P: S\cup P \subset \mathbb{P}^5\}, h^0(N_{S,\mathbb{P}^5})\right)$;
 (\textdaggerdbl): $\left( h^0({\mathcal I}_{S\cup P,\mathbb{P}^5}(3)),h^0({\mathcal I}_{S,\mathbb{P}^5}(3)) \right)$;
-(\textsection): $h^0(N_{S,X})$; (\textasteriskcentered) $\mathrm{codim}_{\mathcal C}\{[X]: S\subset X\}$, (!) denotes that the minimality conditions are not met.
+(\textsection): $\left(h^0(\mathcal{H}om(\mathcal{I}_{S\cup P,X},\mathcal{I}_{P,S\cup P})), h^0(N_{S,X})\right)$, where $\mathcal{H}om(\mathcal{I}_{S\cup P,X},\mathcal{I}_{P,S\cup P})\subset N_{S\cup P,X}$ is the subsheaf of the sections vanishing along $P$; (\textasteriskcentered) $\mathrm{codim}_{\mathcal C}\{[X]: S\subset X\}$, (!) denotes that the minimality conditions are not met.
 }
 \end{center}
 \end{comment}
@@ -389,9 +411,9 @@ latexTableEnding HodgeSpecialFourfold := X -> ///
 
 \begin{comment}
 \begin{center}
-{\footnotesize \today. (\textdagger): $h^0(N_{S,\mathbb{P}^n})$;
-(\textdaggerdbl): $h^0({\mathcal I}_{S,\mathbb{P}^n}(e))$;
-(\textsection): $h^0(N_{S,X})$.
+{\footnotesize \today. (\textdagger): $h^0(N_{S,Y})$;
+(\textdaggerdbl): $h^0({\mathcal I}_{S,Y}(e))$;
+(\textsection): $h^0(N_{S,X})$, where $Y$ is the ambient fivefold of $X$ and $e$ is the degree of $X$ in $Y$.
 }
 \end{center}
 \end{comment}
@@ -400,8 +422,8 @@ latexTableEnding HodgeSpecialFourfold := X -> ///
 
 knownDataForPolarizedK3AssociatedToDSCF = X -> (
     if not instance(X,DoublySpecialCubicFourfold) then return;
-    if substring(0,8,recognizeDSCF X) =!= "DSCF-V1-" then return;
-    i := value substring(8,recognizeDSCF X);
+    if substring(0,8,recognize X) =!= "DSCF-V1-" then return;
+    i := value substring(8,recognize X);
     if not instance(i,ZZ) then return;
     if i == 1 then return({{26,9},{9,2}},true);
     if i == 2 then return({{26,9},{9,2}},false);
