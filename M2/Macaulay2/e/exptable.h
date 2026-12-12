@@ -1,7 +1,7 @@
 #ifndef M2__EXPTABLE_H_
 #define M2__EXPTABLE_H_
 /* Implementation of a hashtable [exponent vectors, of fixed length] --> unsigned long int. */
-/* The implementation uses table.{h,c}, which was written by David R. Hanson */
+/* Keys are borrowed and must stay valid and unchanged while in the table. */
 
 typedef int * exponent;
 typedef struct exponent_table exponent_table;
