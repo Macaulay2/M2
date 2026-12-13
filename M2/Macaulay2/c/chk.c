@@ -297,7 +297,7 @@ static void opendb() {
   assert( numkeys == maxn );
 }
 
-void printtypecodes() {
+void printtypecodes(void) {
   datum key;
   if (db == NULL) opendb();
   key = gdbm_firstkey(db);

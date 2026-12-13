@@ -16,7 +16,7 @@ char *tostring(node);
 void dprint(node);
 void put_unescape(char *s);
 void locn(node);
-void printpos();
+void printpos(void);
 void dprinttype(node);
 void dprintcons(node,node);
 void dprint(node);
