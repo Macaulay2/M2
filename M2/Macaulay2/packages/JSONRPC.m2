@@ -94,12 +94,17 @@ makeResponse(Thing, Thing) := (result, ID) -> hashTable {
     "result" => result,
     "id" => ID}
 
--- unexported helper function
-logResponse = (server, level, r) -> (
+-- unexported helper method
+logResponse = method()
+logResponse(JSONRPCServer, ZZ, HashTable, Sequence) := (server, level, r, s) -> (
     logMessage(server, level, concatenate(
-	    "sending response (id: ", toJSON r#"id", ")",
+	    "sending response (id: ", toJSON r#"id", ")", s,
 	    if server.Verbosity >= 2 then (": ", toJSON r)));
     r)
+logResponse(JSONRPCServer, ZZ, HashTable) := (server, level, r) -> (
+    logResponse(server, level, r, ()))
+logResponse(JSONRPCServer, ZZ, HashTable, ZZ) := (server, level, r, ms) -> (
+    logResponse(server, level, r, (" in ", toString ms, " ms")))
 
 handleRequest = method()
 handleRequest(JSONRPCServer, String) := (server, str) -> (
@@ -146,20 +151,24 @@ handleRequestHelper(JSONRPCServer, HashTable) := (server, request) -> (
 		    toJSON request#"id", ")")
 		else ("received notification \"", request#"method", "\""),
 		if server.Verbosity >= 2 then (": ", toJSON request)));
-	r := (
-	    if not server#?(request#"method")
+	if not server#?(request#"method")
+	then (
+	    if request#?"id"
 	    then (
-		if request#?"id"
-		then (
-		    logMessage(server, 1, concatenate(
-			    "method \"", request#"method", "\" not found"));
-		    makeResponse(
+		logMessage(server, 1, concatenate(
+			"method \"", request#"method", "\" not found"));
+		logResponse(server, 2, makeResponse(
 			JSONRPCError(-32601, "Method not found"),
-			request#"id")))
-	    else callMethod(server#(request#"method"),
-		request#"params" ?? {}, request#"id" ?? null));
-	if request#?"id"
-	then logResponse(server, if r#?"error" then 2 else 1, r)))
+			request#"id"))))
+	else (
+	    (r, ms) := callMethod(server#(request#"method"),
+		request#"params" ?? {}, request#"id" ?? null);
+	    if r#?"error" then (if request#?"id" then logResponse(server, 2, r))
+	    else if request#?"id" then logResponse(server, 1, r, ms)
+	    else (
+		logMessage(server, 1, concatenate("notification \"",
+			request#"method", "\" handled in ", toString ms, " ms"));
+		null))))
 handleRequestHelper(JSONRPCServer, Thing) := invalidRequest
 
 -- unexported, but user can kind of interact w/ it using "methods"
@@ -185,16 +194,20 @@ callMethod(JSONRPCMethod, List, Thing) := (m, params, ID) -> (
     if #inp == 1 then inp = inp#0;
     -- TODO: validate params and throw the following if they're bad:
     -- JSONRPCError(-32602, "Invalid params")
-    (r, err) := trap m#"function" inp;
+    result := elapsedTiming trap m#"function" inp;
+    (r, err) := last result;
+    ms := round(1000 * first result);
     if err =!= null then (
 	r = JSONRPCError(-32603, "Internal error: " | toString err);
 	logMessage(m#"server", 0, concatenate(
-	    "method \"", m#"name", "\" failed with error: ", toString err)))
+	    "method \"", m#"name", "\" failed with error in ", toString ms,
+	    " ms: ", toString err)))
     else if instance(r, JSONRPCError) then logMessage(m#"server", 1,
-	concatenate("method \"", m#"name", "\" returned error: ", r#"message"))
+	concatenate("method \"", m#"name", "\" returned error in ",
+	    toString ms, " ms: ", r#"message"))
     else logMessage(m#"server", 2, concatenate(
 	    "method \"", m#"name", "\" returned: ", toJSON r));
-    makeResponse(r, ID))
+    (makeResponse(r, ID), ms))
 
 callMethod(JSONRPCMethod, HashTable, Thing) := (m, params, ID) -> (
     callMethod(m, apply(m#"params" ?? {}, param -> ?? params#param), ID))
@@ -512,7 +525,8 @@ doc ///
       UL {
 	  LI {"0 (the default): only errors, such as malformed requests and ",
 	      "methods that fail;"},
-	  LI {"1: also one line for each request, notification, and response;"},
+	  LI {"1: also one line for each request, notification, and response, ",
+	      "and the time each method call took;"},
 	  LI {"2: also the full text of each request and response, and each ",
 	      "method call with its parameters and result."}}
     Text
@@ -724,7 +738,7 @@ assert match("received request \"sum\" \\(id: \"1\"\\): \\{.*\"params\": \\[1, 2
     logstr)
 assert match("calling method \"sum\" with params \\[1, 2, 4\\]", logstr)
 assert match("method \"sum\" returned: 7", logstr)
-assert match("sending response \\(id: \"1\"\\): \\{.*\"result\": 7", logstr)
+assert match("sending response \\(id: \"1\"\\) in [0-9]+ ms: \\{.*\"result\": 7", logstr)
 ///
 
 TEST ///
@@ -748,19 +762,20 @@ logRequests = verbosity -> (
 
 -- errors only
 logstr = logRequests 0
-assert match("method \"fail\" failed with error: oops$", logstr)
+assert match("method \"fail\" failed with error in [0-9]+ ms: oops$", logstr)
 assert match("parse error: \\{", logstr)
 assert match("invalid request: \\[\\]", logstr)
-assert not match("received|calling|returned|sending|not found", logstr)
+assert not match("received|calling|returned|sending|handled|not found", logstr)
 
 -- one line per message
 logstr = logRequests 1
 assert match("received request \"sum\" \\(id: 1\\)$", logstr)
 assert match("received notification \"sum\"$", logstr)
-assert match("sending response \\(id: 1\\)$", logstr)
+assert match("sending response \\(id: 1\\) in [0-9]+ ms$", logstr)
+assert match("notification \"sum\" handled in [0-9]+ ms$", logstr)
 assert match("method \"foo\" not found", logstr)
-assert match("method \"fail\" failed with error: ", logstr)
-assert match("method \"refuse\" returned error: refused$", logstr)
+assert match("method \"fail\" failed with error in [0-9]+ ms: ", logstr)
+assert match("method \"refuse\" returned error in [0-9]+ ms: refused$", logstr)
 assert not match("calling|returned: ", logstr)
 assert not match("sending response \\(id: (2|3|4|null)\\)", logstr)
 ///
