@@ -152,7 +152,7 @@ node lookupword(node f){
      return p != NULL ? car(p) : NULL;
      }
 
-void printstringlist(){
+void printstringlist(void){
      node p;
      unsigned int h;
      pput("String Table\n");
@@ -169,7 +169,7 @@ void printstringlist(){
      pput("\n");
      }
 
-void checkfordeferredsymbols(){
+void checkfordeferredsymbols(void){
      node p;
      for (p = complete_symbol_list; p != NULL; p = CDR(p)) {
 	  node s = CAR(p);
@@ -242,7 +242,7 @@ static void psymbol(node s){
      pput("\n");
      }
 
-void printsymboltable(){
+void printsymboltable(void){
      node p;
      pput("Symbol Table\n");
      for (p = complete_symbol_list; p != NULL; p = CDR(p)) psymbol(CAR(p));
