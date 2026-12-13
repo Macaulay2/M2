@@ -802,7 +802,7 @@ else if test $SHARED = no -a $TRY_STATIC = yes
 fi
 
 # including mpsolve (requires gmp)
-AC_LANG(C)
+AC_LANG(C++) dnl M2 only includes mps.h from C++
 AC_CHECK_HEADER(mps/mps.h,LIBS="-lmps $LIBS",BUILD_mpsolve=yes)
 if test $BUILD_mpsolve = yes
 then BUILTLIBS="-lmps $BUILTLIBS"
