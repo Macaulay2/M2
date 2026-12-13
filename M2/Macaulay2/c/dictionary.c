@@ -46,7 +46,7 @@ static void undefine(node s){
      }
 
 #define f(x,y) node y ## _S, y ## _K;
-#define g(y)   f(y,y)
+#define g(y)   node y ## _S, y ## _K;
 #include "keywords.h"
 #undef f
 #undef g
@@ -57,13 +57,14 @@ void init_dictionary(scope v){
      interntype(keyword_T);
      type__T = newtype(NULL,NULL,TRUE);
      interntype(type__T);
-     #define f(name,var) {					\
-	  node sym = newsymbol(var##_S = UniqueString(name),	\
+     #define register_keyword(name,S,K) {			\
+	  node sym = newsymbol(S = UniqueString(name),		\
 	       keyword_T,v,					\
 	       intern_F|keyword_F|defined_F);			\
-	  var##_K = sym;					\
+	  K = sym;						\
 	  }
-     #define g(var) f(#var,var)
+     #define f(name,var) register_keyword(name,var##_S,var##_K)
+     #define g(var) register_keyword(#var,var##_S,var##_K)
      #include "keywords.h"
      keyword_T->body.type.name = keyword__K;
      type__K->body.symbol.value = type__T;
