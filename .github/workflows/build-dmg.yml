@@ -7,6 +7,9 @@
 #
 # The DMG is built and tested in separate jobs so that it is tested on a
 # runner without the Homebrew formulas it was built against.
+#
+# The DMG uses the pre-generated documentation for this version from the
+# Macaulay2 website, so run this workflow by hand once that tarball is there.
 
 name: Build macOS DMG
 
@@ -17,9 +20,6 @@ on:
         description: 'DMG revision (bump when rebuilding a released version)'
         required: false
         default: '1'
-  push:
-    tags:
-      - 'release-*'
 
 env:
   DMG_REVISION: ${{ inputs.revision || '1' }}
