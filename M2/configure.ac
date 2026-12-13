@@ -275,7 +275,6 @@ AC_SUBST(GXX)			# gets set to yes or no by AC_PROG_CXX
 
 dnl Fix standards, apply everywhere
 CXXFLAGS="-std=gnu++17 $CXXFLAGS"
-CFLAGS="-std=gnu11 $CFLAGS"
 
 AC_PROG_YACC()
 AS_IF([test "$YACC" != "bison -y"], [AC_MSG_ERROR([bison is required])])
