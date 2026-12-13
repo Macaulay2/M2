@@ -56,13 +56,20 @@ export {
     "setLogger",
     }
 
+protect Logger
+
 JSONRPCServer = new Type of MutableHashTable
-new JSONRPCServer := T -> new T from {"logger" => x -> null}
+new JSONRPCServer := T -> new T from {Logger => x -> null, Verbosity => 0}
 JSONRPCServer.synonym = "JSON-RPC server"
 globalAssignment JSONRPCServer
 
-setLogger = method()
-setLogger(JSONRPCServer, Function) := (server, f) -> (server#"logger" = f;)
+setLogger = method(Options => {Verbosity => 0})
+setLogger(JSONRPCServer, Function) := o -> (server, f) -> (
+    server.Logger = f;
+    server.Verbosity = o.Verbosity;)
+
+logMessage = (server, level, msg) -> (
+    if server.Verbosity >= level then server.Logger msg)
 
 JSONRPCError = new SelfInitializingType of HashTable
 JSONRPCError.synonym = "JSON-RPC error"
@@ -78,34 +85,43 @@ new JSONRPCError from (ZZ, String, Thing) := (T, errCode, msg, data) -> (
 
 -- unexported helper method
 makeResponse = method()
-makeResponse(JSONRPCServer, JSONRPCError, Thing) := (server, err, ID) -> (
-    r := hashTable {
-	"jsonrpc" => "2.0",
-	"error" => err,
-	"id" => ID};
-    server#"logger"("sending response: " | toJSON r);
-    r)
-makeResponse(JSONRPCServer, Thing, Thing) := (server, result, ID) -> (
-    r := hashTable {
-	"jsonrpc" => "2.0",
-	"result" => result,
-	"id" => ID};
-    server#"logger"("sending response: " | toJSON r);
+makeResponse(JSONRPCError, Thing) := (err, ID) -> hashTable {
+    "jsonrpc" => "2.0",
+    "error" => err,
+    "id" => ID}
+makeResponse(Thing, Thing) := (result, ID) -> hashTable {
+    "jsonrpc" => "2.0",
+    "result" => result,
+    "id" => ID}
+
+-- unexported helper function
+logResponse = (server, level, r) -> (
+    logMessage(server, level, concatenate(
+	    "sending response (id: ", toJSON r#"id", ")",
+	    if server.Verbosity >= 2 then (": ", toJSON r)));
     r)
 
 handleRequest = method()
 handleRequest(JSONRPCServer, String) := (server, str) -> (
-    server#"logger"("received request: " | str);
     r := (
 	try request := fromJSON str
 	then handleRequestHelper(server, request)
-	else makeResponse(server, JSONRPCError(-32700, "Parse error"), null));
+	else (
+	    logMessage(server, 0, "parse error: " | str);
+	    logResponse(server, 2,
+		makeResponse(JSONRPCError(-32700, "Parse error"), null))));
     if r =!= null then toJSON r)
+
+-- unexported helper function
+invalidRequest = (server, badrequest) -> (
+    logMessage(server, 0, "invalid request: " | toJSON badrequest);
+    logResponse(server, 2,
+	makeResponse(JSONRPCError(-32600, "Invalid Request"), null)))
 
 -- unexported helper method so we can handle batches
 handleRequestHelper = method()
 handleRequestHelper(JSONRPCServer, List) := (server, requests) -> (
-    if #requests == 0 then handleRequestHelper(server, null)
+    if #requests == 0 then invalidRequest(server, requests)
     else (
 	result := select(apply(requests,
 		request -> handleRequestHelper(server, request)),
@@ -122,20 +138,29 @@ handleRequestHelper(JSONRPCServer, HashTable) := (server, request) -> (
 	    instance(request#"id", String) or
 	    instance(request#"id", ZZ) or
 	    request#"id" === null))
-    then handleRequestHelper(server, null) -- invalid request
-    else if not server#?(request#"method")
-    then (
-	if request#?"id"
-	then makeResponse(
-	    server,
-	    JSONRPCError(-32601, "Method not found"),
-	    request#"id"))
+    then invalidRequest(server, request)
     else (
-	r := callMethod(server#(request#"method"), request#"params" ?? {},
-	    request#"id" ?? null);
-	if request#?"id" then r))
-handleRequestHelper(JSONRPCServer, Thing) := (server, badrequest) -> (
-    makeResponse(server, JSONRPCError(-32600, "Invalid Request"), null))
+	logMessage(server, 1, concatenate(
+		if request#?"id"
+		then ("received request \"", request#"method", "\" (id: ",
+		    toJSON request#"id", ")")
+		else ("received notification \"", request#"method", "\""),
+		if server.Verbosity >= 2 then (": ", toJSON request)));
+	r := (
+	    if not server#?(request#"method")
+	    then (
+		if request#?"id"
+		then (
+		    logMessage(server, 1, concatenate(
+			    "method \"", request#"method", "\" not found"));
+		    makeResponse(
+			JSONRPCError(-32601, "Method not found"),
+			request#"id")))
+	    else callMethod(server#(request#"method"),
+		request#"params" ?? {}, request#"id" ?? null));
+	if request#?"id"
+	then logResponse(server, if r#?"error" then 2 else 1, r)))
+handleRequestHelper(JSONRPCServer, Thing) := invalidRequest
 
 -- unexported, but user can kind of interact w/ it using "methods"
 -- and then code(ZZ) and locate(ZZ)
@@ -150,8 +175,8 @@ precedence JSONRPCMethod := lookup(precedence, Function)
 
 callMethod = method()
 callMethod(JSONRPCMethod, List, Thing) := (m, params, ID) -> (
-    m#"server"#"logger" concatenate(
-	"calling method \"", m#"name", "\" with params ", toJSON params);
+    logMessage(m#"server", 2, concatenate(
+	"calling method \"", m#"name", "\" with params ", toJSON params));
     inp := toSequence(
 	if m#?"params"
 	then apply(#m#"params",
@@ -163,11 +188,13 @@ callMethod(JSONRPCMethod, List, Thing) := (m, params, ID) -> (
     (r, err) := trap m#"function" inp;
     if err =!= null then (
 	r = JSONRPCError(-32603, "Internal error: " | toString err);
-	m#"server"#"logger" concatenate(
-	    "method \"", m#"name", "\" failed with error: ", toJSON r))
-    else m#"server"#"logger" concatenate(
-	    "method \"", m#"name", "\" returned: ", toJSON r);
-    makeResponse(m#"server", r, ID))
+	logMessage(m#"server", 0, concatenate(
+	    "method \"", m#"name", "\" failed with error: ", toString err)))
+    else if instance(r, JSONRPCError) then logMessage(m#"server", 1,
+	concatenate("method \"", m#"name", "\" returned error: ", r#"message"))
+    else logMessage(m#"server", 2, concatenate(
+	    "method \"", m#"name", "\" returned: ", toJSON r));
+    makeResponse(r, ID))
 
 callMethod(JSONRPCMethod, HashTable, Thing) := (m, params, ID) -> (
     callMethod(m, apply(m#"params" ?? {}, param -> ?? params#param), ID))
@@ -237,7 +264,7 @@ doc ///
     Example
       server = new JSONRPCServer
       registerMethod(server, "sum", plus)
-      setLogger(server, printerr)
+      setLogger(server, printerr, Verbosity => 2)
       handleRequest(server, makeRequest("sum", {2, 3}, 1))
   Subnodes
     JSONRPCServer
@@ -462,6 +489,7 @@ doc ///
   Key
      setLogger
     (setLogger, JSONRPCServer, Function)
+    [setLogger, Verbosity]
   Headline
     set up logging for a JSON-RPC server
   Usage
@@ -469,6 +497,7 @@ doc ///
   Inputs
     server:JSONRPCServer
     f:Function
+    Verbosity => ZZ -- how much to log
   Description
     Text
       This method sets a custom logging function for the server. The provided
@@ -478,13 +507,23 @@ doc ///
       implement custom logging behavior.  The function @CODE "f"@ should accept
       a single string.
 
+      The @M2CODE "Verbosity"@ option sets how much is logged:
+    Code
+      UL {
+	  LI {"0 (the default): only errors, such as malformed requests and ",
+	      "methods that fail;"},
+	  LI {"1: also one line for each request, notification, and response;"},
+	  LI {"2: also the full text of each request and response, and each ",
+	      "method call with its parameters and result."}}
+    Text
       Let's set it up so that our server logs both to @TO stderr@ and to
       a file.
     Example
       server = new JSONRPCServer
       registerMethod(server, "sum", plus)
       logfile = temporaryFileName();
-      setLogger(server, x -> (printerr x; logfile << x << endl;));
+      setLogger(server, x -> (printerr x; logfile << x << endl;),
+	  Verbosity => 1);
       handleRequest(server, makeRequest("sum", {2, 3}, 1))
       handleRequest(server, makeRequest("sum", {4, 5}, 2))
       logfile << close;
@@ -679,12 +718,51 @@ TEST ///
 server = new JSONRPCServer
 logstr = ""
 registerMethod(server, "sum", plus)
-setLogger(server, x -> logstr |= x | newline)
+setLogger(server, x -> logstr |= x | newline, Verbosity => 2)
 handleRequest(server, "{\"jsonrpc\": \"2.0\", \"method\": \"sum\", \"params\": [1,2,4], \"id\": \"1\"}")
-assert match("received request: ", logstr)
+assert match("received request \"sum\" \\(id: \"1\"\\): \\{.*\"params\": \\[1, 2, 4\\]",
+    logstr)
 assert match("calling method \"sum\" with params \\[1, 2, 4\\]", logstr)
 assert match("method \"sum\" returned: 7", logstr)
-assert match("sending response: ", logstr)
+assert match("sending response \\(id: \"1\"\\): \\{.*\"result\": 7", logstr)
+///
+
+TEST ///
+-- verbosity levels
+server = new JSONRPCServer
+registerMethod(server, "sum", plus)
+registerMethod(server, "fail", () -> error "oops")
+registerMethod(server, "refuse", () -> JSONRPCError(-32002, "refused"))
+logstr = ""
+logRequests = verbosity -> (
+    logstr = "";
+    setLogger(server, x -> logstr |= x | newline, Verbosity => verbosity);
+    handleRequest(server, makeRequest("sum", {1, 2}, 1));
+    handleRequest(server, makeRequest("sum", {1, 2}));
+    handleRequest(server, makeRequest("foo", {}, 2));
+    handleRequest(server, makeRequest("fail", {}, 3));
+    handleRequest(server, makeRequest("refuse", {}, 4));
+    handleRequest(server, "{");
+    handleRequest(server, "[]");
+    logstr)
+
+-- errors only
+logstr = logRequests 0
+assert match("method \"fail\" failed with error: oops$", logstr)
+assert match("parse error: \\{", logstr)
+assert match("invalid request: \\[\\]", logstr)
+assert not match("received|calling|returned|sending|not found", logstr)
+
+-- one line per message
+logstr = logRequests 1
+assert match("received request \"sum\" \\(id: 1\\)$", logstr)
+assert match("received notification \"sum\"$", logstr)
+assert match("sending response \\(id: 1\\)$", logstr)
+assert match("method \"foo\" not found", logstr)
+assert match("method \"fail\" failed with error: ", logstr)
+assert match("method \"refuse\" returned error: refused$", logstr)
+assert not match("calling|returned: ", logstr)
+assert not match("sending response \\(id: (2|3|4|null)\\)", logstr)
 ///
 
 TEST ///
