@@ -16,8 +16,8 @@
 
 newPackage("JSONRPC",
     Headline => "JSON-RPC server",
-    Version => "0.3",
-    Date => "June 5, 2026",
+    Version => "0.4",
+    Date => "December 13, 2026",
     Authors => {{
 	    Name => "Doug Torrance",
 	    Email => "dtorrance9@gatech.edu",
@@ -30,6 +30,11 @@ newPackage("JSONRPC",
 ---------------
 
 -*
+
+0.4 (2026-12-13, M2 1.27.01)
+* add Verbosity option to setLogger; log only errors by default
+* log how long each method call takes
+* export logMessage, for logging from code built on a server
 
 0.3 (2026-06-05, M2 1.26.06)
 * update my contact info
