@@ -176,7 +176,8 @@ configure:
 	    $(SRCDIR)/configure \
 	    --prefix=$(PKG) \
 	    $(LIB_OPTIONS) \
-	    --with-fplll --without-python
+	    --with-fplll --without-python \
+	    --enable-documentation=download
 
 # ----------------------
 #   Build Macaulay2
