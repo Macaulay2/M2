@@ -371,6 +371,23 @@ class ARingElement
 // ****************************** XXX
 // **************************************************
 
+// Magnitude used to choose pivots: |a|^2 in general (no under/overflow in MPFR),
+template <typename RT>
+static void pivotMagnitude(const RT& C,
+                           typename RT::RealRingType::ElementType& result,
+                           const typename RT::ElementType& a)
+{
+  C.abs_squared(result, a);
+}
+// but |re|+|im| for doubles (as in LAPACK), since |a|^2 underflows to 0 below
+// ~1e-162 and overflows above ~1e154.
+static inline void pivotMagnitude(const M2::ARingCC& C,
+                                  M2::ARingRR::ElementType& result,
+                                  const M2::ARingCC::ElementType& a)
+{
+  result = std::fabs(a.re) + std::fabs(a.im);
+}
+
 // Solve A x = b for a square n x n matrix A and an n x 1 vector b by partial
 // pivot LU, using only the caller-provided workspace: LU (n x n), perm (size
 // n), and three scratch elements. Rows are addressed through perm, so nothing
@@ -399,10 +416,10 @@ static bool solveSquareNoAlloc(const RT& C,
     {
       // pivot: row with largest |entry| in column k among rows k..n-1
       size_t p = k;
-      C.abs_squared(absMax, LU.entry(perm[k], k));
+      pivotMagnitude(C, absMax, LU.entry(perm[k], k));
       for (size_t i = k + 1; i < n; i++)
         {
-          C.abs_squared(absP, LU.entry(perm[i], k));
+          pivotMagnitude(C, absP, LU.entry(perm[i], k));
           if (R.compare_elems(absP, absMax) > 0)
             {
               R.set(absMax, absP);
