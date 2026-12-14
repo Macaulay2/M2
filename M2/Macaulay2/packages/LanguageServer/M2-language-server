@@ -18,12 +18,30 @@ input and output using the Language Server Protocol.  It is normally launched
 by an editor or IDE rather than run interactively.
 
 Options:
-  -h, --help     print this help message and exit
-  -v, --version  print version information and exit
+  -h, --help           print this help message and exit
+  -v, --version        print version information and exit
+      --log-level N    how much to log to standard error: 0 for errors only
+                       (the default), 1 for one line per message, or 2 for
+                       the full text of each message
 
 Report bugs at <https://github.com/Macaulay2/M2/issues>.
 EOF
 }
+
+set_loglevel() {
+    case $1 in
+	0|1|2)
+	    loglevel=$1
+	    ;;
+	*)
+	    echo "$progname: invalid log level '$1'" >&2
+	    usage >&2
+	    exit 1
+	    ;;
+    esac
+}
+
+loglevel=0
 
 while [ $# -gt 0 ]; do
     case $1 in
@@ -37,6 +55,18 @@ while [ $# -gt 0 ]; do
 	               -e "<< \"$progname \""                           \
 	               -e '<< (options LanguageServer).Version << endl' \
 	               -e 'exit 0'
+	    ;;
+	--log-level)
+	    if [ $# -lt 2 ]; then
+		echo "$progname: option '$1' requires an argument" >&2
+		usage >&2
+		exit 1
+	    fi
+	    set_loglevel "$2"
+	    shift
+	    ;;
+	--log-level=*)
+	    set_loglevel "${1#*=}"
 	    ;;
 	--)
 	    shift
@@ -54,9 +84,9 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-exec "$M2" --silent --stop            \
-   -e 'clearEcho stdio'               \
-   -e 'needsPackage "LanguageServer"' \
-   -e 'server = new LSPServer'        \
-   -e 'setLogger(server, printerr)'   \
+exec "$M2" --silent --stop                                  \
+   -e 'clearEcho stdio'                                     \
+   -e 'needsPackage "LanguageServer"'                       \
+   -e 'server = new LSPServer'                              \
+   -e "setLogger(server, printerr, Verbosity => $loglevel)" \
    -e 'start server'
