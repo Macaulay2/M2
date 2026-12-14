@@ -512,7 +512,7 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
   tbb::task_arena arena(M2_numTBBThreads == 0
                         ? tbb::task_arena::automatic
                         : M2_numTBBThreads);
-  // Batch paths into ~3·numThreads chunks to amortize per-lambda DMat setup cost.
+  // Batch paths into ~10·numThreads chunks to amortize per-lambda DMat setup cost.
   int numThreads = (M2_numTBBThreads == 0) ? arena.max_concurrency()
                                             : M2_numTBBThreads;
   int grainSize  = (int)std::max<size_t>(1, n_sols / (10 * numThreads));
