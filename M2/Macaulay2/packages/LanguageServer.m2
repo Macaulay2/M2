@@ -224,36 +224,31 @@ new LSPServer := T -> (
             registerMethod(jserver, "shutdown", invalidRequest);
             exitCode = 0;));
     registerMethod(jserver, "exit", () -> exit exitCode);
-    new T from {
-        "JSON-RPC server" => jserver,
-        "logger" => x -> null})
+    new T from {"JSON-RPC server" => jserver})
 
-setLogger(LSPServer, Function) := (server, logger) -> (
-    setLogger(server#"JSON-RPC server", logger);
-    server#"logger" = logger)
+setLogger(LSPServer, Function) := o -> (server, logger) -> (
+    setLogger(server#"JSON-RPC server", logger, o))
 
 start = method()
 start LSPServer := server -> (
-    server#"logger" "starting server";
+    logMessage(server#"JSON-RPC server", 1, "starting server");
     (len, stream) := (0, "");
     while true do (
         if #stream == 0 then (
             wait stdio;
             stream = read stdio);
         (len, stream) = try parseLSP stream else (
-            server#"logger" "Content-Length missing; exiting";
+            logMessage(server#"JSON-RPC server", 0,
+                "Content-Length missing; exiting");
             exit 1);
         while #stream < len do (
             wait stdio;
             stream |= read stdio);
         request := substring(stream, 0, len);
         stream = substring(stream, len);
-        server#"logger"("client request:" | request);
         response := handleRequest(server#"JSON-RPC server", request);
         if response =!= null then (
-            response = addHeader response;
-            server#"logger"("server response: " | response);
-            stdio << response << flush)))
+            stdio << addHeader response << flush)))
 
 beginDocumentation()
 

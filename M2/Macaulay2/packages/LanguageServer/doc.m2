@@ -77,9 +77,11 @@ doc ///
   Description
     Text
       Sets a custom logging function for @CODE "server"@.  The function
-      @CODE "f"@ should accept a single string.  For example, to log
-      to standard error:
+      @CODE "f"@ should accept a single string.  The @M2CODE "Verbosity"@
+      option sets how much is logged, as for
+      @TO (setLogger, JSONRPCServer, Function)@.  For example, to log
+      one line for each message to standard error:
     Example
       server = new LSPServer
-      setLogger(server, printerr)
+      setLogger(server, printerr, Verbosity => 1)
 ///
