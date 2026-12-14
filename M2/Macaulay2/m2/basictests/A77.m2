@@ -101,6 +101,35 @@ assert( realpath "." == currentDirectory () )
 assert( realpath ".." == toAbsolutePath "../" )
 assert( realpath "/" == "/" )
 
+assert( (for (a,b) in {(1,2),(3,4)} list a+b) == {3,7} )
+assert( (for (a,b) in {(1,2),(3,4)} list a) == {1,3} )
+assert( (for (a,b,c) in {(1,2,3),(4,5,6)} list a*b+c) == {5,26} )
+
+s = 0
+for (a,b) in {(1,2),(3,4)} do s = s + 10*a + b
+assert( s == 46 )
+
+assert( (for (a,b) from (0,0) to (1,2) list a+b) == {0,1,2,1,2,3} )
+assert( (for (a,b) from (0,1) to (1,2) list (a,b)) == {(0,1),(0,2),(1,1),(1,2)} )
+assert( (for (a,b,c) from (0,0,0) to (0,1,1) list (a,b,c)) == {(0,0,0),(0,0,1),(0,1,0),(0,1,1)} )
+assert( (for (a,b) from (0,0) to (1,2) when a == 0 list b) == {0,1,2} )
+assert( (for (a,b) from (1,0) to (0,1) list a+b) == {} )
+assert( (for ab from (0,0) to (1,1) list ab) == {(0,0),(0,1),(1,0),(1,1)} )
+assert( (for (a,b) from (-2000000000,0) to (2000000000,0) when a < -1999999999 list (a,b)) == {(-2000000000,0)} )
+assert( (for (a,b) from (2000000000,0) to (-2000000000,0) when a == 2000000000 list (a,b)) == {} )
+assert( (for (a,b) from (2147483646,0) to (2147483647,1) list (a,b)) ==
+    {(2147483646,0),(2147483646,1),(2147483647,0),(2147483647,1)} )
+
+-- Validate the starting bound before evaluating the ending bound.
+toCalls = 0
+scan({"bad",2^100}, lo -> (
+    assert(try (for a from lo to (toCalls = toCalls+1; 1) do (); false) else true);
+    assert(toCalls == 0)))
+scan({(0,"bad"),(0,2^100),(0,0,0)}, lo -> (
+    assert(try (for (a,b) from lo to (toCalls = toCalls+1; (1,1)) do (); false) else true);
+    assert(toCalls == 0)))
+assert( (for (a,b) to {0,1} list (a,b)) == {(0,0),(0,1)} )
+
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/basictests A77.okay"
 -- End:
