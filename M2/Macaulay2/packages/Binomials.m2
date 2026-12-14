@@ -306,19 +306,19 @@ CKbasisRecursion = (F, Rorig) -> (
     F = F - set {0_Rorig};
     if F === set {} then return (true, map(Rorig^1, Rorig^0, 0));
     R := Rorig;
-    B := {};
+    B := new MutableList;   -- the binomials found, one list per round
     while true do (
         Fmin := minDegreeElements toList F;
         (M, A) := coefficients(matrix {Fmin}, Monomials => toList set flatten entries monomials matrix {toList F});
         A = reducedRowEchelon transpose A;
         M = transpose M;
         if not isSupportOfRowsAtMostTwo A then return (false, null);
-        B = B | select(flatten entries sub(A * M, Rorig), g -> g != 0);
+        B##B = select(flatten entries sub(A * M, Rorig), g -> g != 0);
         F = F - set Fmin;
-        if F === set {} then return (true, matrix {B});
+        if F === set {} then return (true, matrix {flatten toList B});
         R = R / ideal(A * M);
         F = (set flatten entries gens sub(ideal toList F, R)) - set {0_R};
-        if F === set {} then return (true, matrix {B})))
+        if F === set {} then return (true, matrix {flatten toList B})))
 
 -- An error for ideals that are not binomial: the functions for cellular
 -- ideals assume binomial input.  If all generators are binomials, no
@@ -454,15 +454,17 @@ saturateByCells = (I, idx) -> (
 -- Returns (list of pairs (ideal, cell indices), intersection of the ideals).
 cellularTree = (I, radicalMode, verbose) -> (
     R := ring I;
-    answer := {};
     intersection := unitIdeal R;
     trimIntersection := not isTotalDegreeHomogeneous I;
     -- a node is (cell indices, undecided indices, ideal, pending); pending
-    -- says that the ideal still has to be saturated by the cell variables
-    todo := {({}, toList(0 ..< numgens R), I, false)};
-    while #todo > 0 do (
-        (cells, undecided, J, pending) := todo#0;
-        todo = drop(todo, 1);
+    -- says that the ideal still has to be saturated by the cell variables.
+    -- The nodes to do form a stack; its last entry is taken up next.
+    todo := new MutableList from {({}, toList(0 ..< numgens R), I, false)};
+    found := 0;
+    done := false;
+    answer := while #todo > 0 and not done list (
+        (cells, undecided, J, pending) := todo#-1;
+        remove(todo, -1);
         if isSubset(intersection, J) then (
             if verbose then << "redundant component" << endl;
             continue);
@@ -474,33 +476,39 @@ cellularTree = (I, radicalMode, verbose) -> (
                 if isSubset(intersection, J) then (
                     if verbose then << "redundant component" << endl;
                     continue)));
-        -- decide variables for as long as the ideal stays the same
-        split := false;
-        while #undecided > 0 and not split do (
-            i := first undecided;
-            undecided = drop(undecided, 1);
-            if not member(R_i, support J) then (cells = append(cells, i); continue);
-            power := purePower(J, i);
-            if power == 1 or (power > 1 and not radicalMode) then continue;
-            -- with a pure power of x_i in J there is no branch in which x_i
-            -- is a cell variable
-            (k, Jsat) := if power > 1 then (power, unitIdeal R) else saturateByVariable(J, i);
-            if k == 0 then (cells = append(cells, i); continue);
-            split = true;
+        -- decide variables for as long as the ideal stays the same; the new
+        -- cell variables are listed, a split is recorded
+        split := null;
+        u := 0;
+        newCells := while u < #undecided and split === null list (
+            i := undecided#u;
+            u = u + 1;
+            if not member(R_i, support J) then i else (
+                power := purePower(J, i);
+                if power == 1 or (power > 1 and not radicalMode) then continue;
+                -- with a pure power of x_i in J there is no branch in which x_i
+                -- is a cell variable
+                (k, Jsat) := if power > 1 then (power, unitIdeal R) else saturateByVariable(J, i);
+                if k == 0 then i else (split = (i, power, k, Jsat); continue)));
+        cells = cells | newCells;
+        if split =!= null then (
+            (si, spower, sk, sJsat) := split;
+            rest := drop(undecided, u);
             -- the branch in which x_i is nilpotent
-            Jnil := J + ideal(if radicalMode then R_i else R_i^k);
-            if #cells > 0 then todo = prepend((cells, undecided, Jnil, true), todo)
-            else if Jnil != 1 then todo = prepend((cells, undecided, Jnil, false), todo);
+            Jnil := J + ideal(if radicalMode then R_si else R_si^sk);
+            if #cells > 0 then todo##todo = (cells, rest, Jnil, true)
+            else if Jnil != 1 then todo##todo = (cells, rest, Jnil, false);
             -- the branch in which x_i is a cell variable comes first
-            if power == 0 and Jsat != 1 then todo = prepend((append(cells, i), undecided, Jsat, false), todo));
-        if split then continue;
+            if spower == 0 and sJsat != 1 then todo##todo = (append(cells, si), rest, sJsat, false);
+            continue);
         J = trim J;
-        answer = append(answer, (J, cells));
-        if verbose then << "cellular components found: " << #answer << endl;
+        found = found + 1;
+        if verbose then << "cellular components found: " << found << endl;
         -- the Default strategy is faster here than the elimination that
         -- intersect would choose
         intersection = intersect(intersection, J, Strategy => Default, MinimalGenerators => trimIntersection);
-        if intersection == I then break);
+        done = intersection == I;
+        (J, cells));
     (answer, intersection))
 
 binomialCellularDecomposition = method(Options => {ReturnCellVars => false, Verbose => false})
@@ -721,9 +729,7 @@ nonNilMonomialsWithExponents = (I, nilIdx) -> (
     level := {1_R};
     levelExpo := {toList(n : 0)};
     maxp := {0};      -- maxp#p: position in nilIdx of the largest variable of level#p
-    result := level;
-    resultExpo := levelExpo;
-    while #level > 0 and n > 0 do (
+    levels := {(level, levelExpo)} | while #level > 0 and n > 0 list (
         candidates := flatten for p from 0 to #level - 1 list (
             m := level#p;
             apply(toList(maxp#p ..< n), i -> (m * R_(nilIdx#i), i, p)));
@@ -732,9 +738,8 @@ nonNilMonomialsWithExponents = (I, nilIdx) -> (
         levelExpo = apply(kept, c -> levelExpo#(c#2) + units#(c#1));
         level = apply(kept, first);
         maxp = apply(kept, c -> c#1);
-        result = result | level;
-        resultExpo = resultExpo | levelExpo);
-    (result, resultExpo))
+        (level, levelExpo));
+    (flatten apply(levels, first), flatten apply(levels, last)))
 
 nonNilMonomials = (I, nilIdx) -> first nonNilMonomialsWithExponents(I, nilIdx)
 
@@ -784,20 +789,17 @@ congruenceClasses = (I, cellIdx) -> (
     coef := new MutableList from toList(nV : 1_K);
     loops := new MutableHashTable;   -- root => set of labels of closed walks
     find := j -> (
-        path := {};
-        while parent#j != j do (path = append(path, j); j = parent#j);
+        path := while parent#j != j list (v := j; j = parent#j; v);
         s := zero; c := 1_K;
         scan(reverse path, v -> (
                 s = s + shift#v; c = c * coef#v;
                 parent#v = j; shift#v = s; coef#v = c));
         j);
     addLoop := (r, label) -> loops#r = (if loops#?r then loops#r else set {}) + set {label};
-    everywhere := {};                -- labels that hold at every vertex
-    scan(binomialData(I, cellIdx, nilIdx), b -> (
+    bdata := partition(b -> allZero b#0 and allZero b#1, binomialData(I, cellIdx, nilIdx));
+    everywhere := apply(if bdata#?true then bdata#true else {}, b -> (b#2, b#3));   -- labels that hold at every vertex
+    scan(if bdata#?false then bdata#false else {}, b -> (
             (n1, n2, d, c) := b;
-            if allZero n1 and allZero n2 then (
-                everywhere = append(everywhere, (d, c));
-                return);
             supp := positions(n1, e -> e > 0);   -- only these coordinates can be too small
             scan(nV, j -> (
                     u := expo#j;
@@ -810,7 +812,7 @@ congruenceClasses = (I, cellIdx) -> (
                     if rj != rk then (
                         parent#rj = rk; shift#rj = dd; coef#rj = cc;
                         if loops#?rj then (
-                            scan(toList loops#rj, l -> addLoop(rk, l));
+                            loops#rk = (if loops#?rk then loops#rk else set {}) + loops#rj;
                             remove(loops, rj)))
                     else if not (allZero dd and cc == 1) then addLoop(rk, (dd, cc))))));
     rootOf := apply(nV, j -> find j);
@@ -823,16 +825,15 @@ congruenceClasses = (I, cellIdx) -> (
     noLoops := set {};
     rootsOfLoops := partition(r -> if loops#?r then loops#r else noLoops, unique rootOf);
     loopSets := sort(keys rootsOfLoops, l -> first members#(first rootsOfLoops#l));
-    order := new MutableList;
-    rootsOf := new MutableHashTable;       -- (entries H, values) => lists of roots
-    scan(loopSets, loopSet -> (
+    chars := apply(loopSets, loopSet -> (
             (H, values) := characterFromLabels(unique(everywhere | toList loopSet), #cellIdx, K);
-            ck := (entries H, values);
-            if not rootsOf#?ck then (rootsOf#ck = {}; order#(#order) = (H, values, ck));
-            rootsOf#ck = append(rootsOf#ck, rootsOfLoops#loopSet)));
-    I.cache#key = apply(toList order, (H, values, ck) -> (
+            (H, values, (entries H, values))));
+    byChar := partition(j -> chars#j#2, toList(0 ..< #loopSets));
+    I.cache#key = apply(unique apply(chars, last), ck -> (
+            js := byChar#ck;
+            (H, values) := toSequence take(chars#(first js), 2);
             -- roots in the order of their first members, as they appeared
-            rs := if #rootsOf#ck == 1 then first rootsOf#ck else sort(flatten rootsOf#ck, r -> first members#r);
+            rs := if #js == 1 then rootsOfLoops#(loopSets#(first js)) else sort(flatten apply(js, j -> rootsOfLoops#(loopSets#j)), r -> first members#r);
             (H, values, V_(flatten apply(rs, r -> members#r)), #rs))))
 
 ------------------------------------------------------------------------------
@@ -1073,21 +1074,33 @@ partialCharacter Ideal := o -> I -> (
     if II == 0 then return new PartialCharacter from {"J" => cv, "L" => map(ZZ^(#cv), ZZ^1, 0), "c" => {1}};
     -- every minimal generator x^u - c x^v contributes u - v with value c,
     -- unless u - v already lies in the lattice found so far
-    vs := {};
-    cl := {};
-    scan(flatten entries mingens II, t -> (
+    lattice := null;   -- the lattice spanned by the vectors kept so far
+    kept := for t in flatten entries mingens II list (
             lf := listForm t;
             if #lf != 2 then error "partialCharacter: the ideal is not cellular with respect to the given cell variables";
             v := lf#0#0 - lf#1#0;
-            if #vs > 0 and image transpose matrix vs == image transpose matrix append(vs, v) then return;
-            vs = append(vs, v);
-            cl = append(cl, -lf#1#1 / lf#0#1)));
-    new PartialCharacter from {"J" => cv, "L" => transpose matrix vs, "c" => cl})
+            if lattice =!= null and isSubset(image transpose matrix {v}, lattice) then continue;
+            lattice = if lattice === null then image transpose matrix {v} else image(gens lattice | transpose matrix {v});
+            (v, -lf#1#1 / lf#0#1));
+    new PartialCharacter from {"J" => cv, "L" => transpose matrix apply(kept, first), "c" => apply(kept, last)})
+
+-- a as an element of the field K, or null if a does not lie in K.  A
+-- promotion (from ZZ, QQ, a prime field or a subfield) or a lift (of a
+-- constant) is exact; a substitution is not used, since it maps variables
+-- and generators that K does not have to 0.
+fieldElement = (a, K) -> (
+    if instance(a, K) then return a;
+    b := try promote(a, K);
+    if b =!= null then return b;
+    if char ring a == char K then try lift(a, K))
 
 idealFromCharacter = method()
 idealFromCharacter (Ring, PartialCharacter) := Ideal => (R, pc) -> (
     -- The lattice ideal of the partial character pc in the ring R.  The
-    -- variables pc#"J" are matched with the variables of R by name.
+    -- variables pc#"J" are matched with the variables of R by name.  Values
+    -- outside the coefficient field of R must be roots of unity: then the
+    -- ideal lies in the extension of R by these roots of unity, the ring of
+    -- the primes of ReturnPrimes.
     if pc#"L" == 0 then return ideal 0_R;
     names := apply(gens R, baseName);
     idx := apply(pc#"J", v -> (
@@ -1095,9 +1108,22 @@ idealFromCharacter (Ring, PartialCharacter) := Ideal => (R, pc) -> (
             if p === null then error("idealFromCharacter: " | toString v | " is not a variable of the ring");
             p));
     K := coefficientRing R;
-    c := apply(pc#"c", a -> if instance(a, K) then a else sub(a, K));
-    (H, values) := characterFromLabels(apply(numcols pc#"L", j -> (flatten entries (pc#"L")_{j}, c#j)), #idx, K);
-    latticeIdeal(R, idx, H, values))
+    c := apply(pc#"c", a -> fieldElement(a, K));
+    T := R;
+    if any(c, a -> a === null) then (
+        qs := apply(#c, j -> if c#j === null then (
+                a := pc#"c"#j;
+                if char ring a == char K then try rootExponent a));
+        bad := select(#c, j -> c#j === null and qs#j === null);
+        if #bad > 0 then error("idealFromCharacter: the value " | toString pc#"c"#(first bad)
+            | " lies neither in the coefficient field of the ring nor in a field of roots of unity over it");
+        (T', phi) := extensionRing(R, orderForExponents select(qs, q -> q =!= null));
+        T = T';
+        F := coefficientRing T;
+        kappa := if T === R then identity else (a -> lift(phi promote(a, R), F));
+        c = apply(#c, j -> if c#j === null then rootValue(F, qs#j) else kappa(c#j)));
+    (H, values) := characterFromLabels(apply(numcols pc#"L", j -> (flatten entries (pc#"L")_{j}, c#j)), #idx, coefficientRing T);
+    latticeIdeal(T, idx, H, values))
 
 ------------------------------------------------------------------------------
 -- Cellular binomial ideals: radical, associated primes, primary and unmixed
@@ -1280,16 +1306,13 @@ cellularPrimaryDecompositionEM = (I, cellIdx, verbose) -> (
                     values := fieldValues valuesOnS;
                     key := (entries H, apply(numcols H, j -> product(#values, i -> (values#i)^(X_(i,j)))));
                     (key, J)))));
-    keyOrder := new MutableList;
-    groups := new MutableHashTable;
-    scan(components, c -> (
-            if not groups#?(c#0) then (groups#(c#0) = {}; keyOrder#(#keyOrder) = c#0);
-            groups#(c#0) = append(groups#(c#0), c#1)));
+    keyOrder := unique apply(components, first);
+    groups := partition(first, components);
     if verbose then << #components << " components for " << #keyOrder << " associated primes" << endl;
     -- one component per associated prime, in the order of the primes of
     -- associatedCharacters (the same classes, extensions and keys)
-    apply(toList keyOrder, key -> (
-            g := groups#key;
+    apply(keyOrder, key -> (
+            g := apply(groups#key, last);
             if #g == 1 then first g else ideal mingens intersect g)))
 
 -- Are the characters (H1, v1) and (H2, v2) restrictions of one character on
@@ -1317,14 +1340,15 @@ cellularBinomialUnmixedDecomposition Ideal := List => o -> I -> (
     -- same rank and a compatible character.  Choose greedily, small ranks
     -- and small lattices first.
     order := sort(apply(#classes, identity), i -> (numcols classes#i#0, - latticeIndex classes#i#0));
-    chosen := {};
+    chosenM := new MutableList;
     scan(order, i -> (
             (H, v) := (classes#i#0, classes#i#1);
-            if any(chosen, j -> (
+            if any(chosenM, j -> (
                     (H', v') := (classes#j#0, classes#j#1);
                     numcols H' == numcols H and isSubset(image H', image H) and compatibleCharacters(H', v', H, v)))
             then return;
-            chosen = append(chosen, i)));
+            chosenM##chosenM = i));
+    chosen := toList chosenM;
     if #chosen == 1 then return {I};
     apply(chosen, i -> (
             (H, v) := (classes#i#0, classes#i#1);
@@ -1439,12 +1463,11 @@ binomialPrimaryDecomposition Ideal := List => o -> I -> (
     if o.Verbose then << "Running cellular decomposition:" << endl;
     cd := first cellularTree(I, false, o.Verbose);
     if o.Verbose then << "Decomposing cellular components:" << endl;
-    nil := {};
-    bpd := flatten apply(#cd, j -> (
+    pds := apply(#cd, j -> (
             if o.Verbose then << "Decomposing cellular component: " << j + 1 << " of " << #cd << endl;
-            pd := cellularBinomialPrimaryDecomposition(cd#j#0, CellVariables => R_* _ (cd#j#1), Verbose => o.Verbose);
-            nil = nil | toList(#pd : otherIndices(R, cd#j#1));
-            pd));
+            cellularBinomialPrimaryDecomposition(cd#j#0, CellVariables => R_* _ (cd#j#1), Verbose => o.Verbose)));
+    bpd := flatten pds;
+    nil := flatten apply(#cd, j -> toList(#(pds#j) : otherIndices(R, cd#j#1)));
     if o.Verbose then << "Removing some redundant components..." << endl;
     inclusionMinimal(joinExtensions(R, bpd), nil, o.Verbose))
 
@@ -1457,12 +1480,11 @@ binomialUnmixedDecomposition Ideal := List => o -> I -> (
     if o.Verbose then << "Running cellular decomposition:" << endl;
     cd := first cellularTree(I, false, o.Verbose);
     if o.Verbose then << "Decomposing cellular components:" << endl;
-    nil := {};
-    bud := flatten apply(#cd, j -> (
+    uds := apply(#cd, j -> (
             if o.Verbose then << "Decomposing cellular component: " << j + 1 << " of " << #cd << endl;
-            ud := cellularBinomialUnmixedDecomposition(cd#j#0, CellVariables => R_* _ (cd#j#1), Verbose => o.Verbose);
-            nil = nil | toList(#ud : otherIndices(R, cd#j#1));
-            ud));
+            cellularBinomialUnmixedDecomposition(cd#j#0, CellVariables => R_* _ (cd#j#1), Verbose => o.Verbose)));
+    bud := flatten uds;
+    nil := flatten apply(#cd, j -> toList(#(uds#j) : otherIndices(R, cd#j#1)));
     if o.Verbose then << "Removing some redundant components..." << endl;
     inclusionMinimal(bud, nil, o.Verbose))
 
@@ -1480,14 +1502,14 @@ binomialMinimalPrimes Ideal := List => o -> I -> (
     if I == 1 then return {};
     cd := first cellularTree(I, true, o.Verbose);
     if o.Verbose then << "Decomposition done." << endl;
-    nil := {};
-    mp := flatten apply(#cd, j -> (
+    mps := apply(#cd, j -> (
             if o.Verbose then << "Finding minimal primes of cellular component: " << j + 1 << " of " << #cd << endl;
             cellIdx := cd#j#1;
             (T, phi, kappa, characters) := associatedCharacters(cd#j#0, cellIdx);
             IT := if T === R then cd#j#0 else phi cd#j#0;
-            nil = nil | toList(#characters : otherIndices(R, cellIdx));
             apply(characters, ch -> primeOfCharacter(IT, cellIdx, ch))));
+    mp := flatten mps;
+    nil := flatten apply(#cd, j -> toList(#(mps#j) : otherIndices(R, cd#j#1)));
     inclusionMinimal(joinExtensions(R, mp), nil, o.Verbose))
 
 binomialRadical = I -> (
@@ -1529,12 +1551,20 @@ binomialAssociatedPrimes = I -> (
     joined := joinExtensions(R, primes | components);
     (primes, components) = (take(joined, #primes), drop(joined, #primes));
     T := ring first primes;
-    distinct := {};
-    groups := new MutableHashTable;
-    scan(#primes, i -> (
-            k := position(distinct, P -> P == primes#i);
-            if k === null then (distinct = append(distinct, primes#i); k = #distinct - 1; groups#k = {});
-            groups#k = append(groups#k, components#i)));
+    -- equal primes have equal initial ideals; only primes with the same
+    -- initial ideal are compared
+    leadKey := P -> sort apply(first entries gens monomialIdeal leadTerm P, m -> first exponents m);
+    buckets := partition(i -> leadKey primes#i, toList(0 ..< #primes));
+    repOf := new MutableList from toList(#primes : null);
+    scan(values buckets, b -> (
+            reps := new MutableList;
+            scan(b, i -> (
+                    k := for j from 0 to #reps - 1 do if primes#(reps#j) == primes#i then break reps#j;
+                    repOf#i = if k === null then (reps##reps = i; i) else k))));
+    distinctIdx := select(#primes, i -> repOf#i == i);
+    byRep := partition(i -> repOf#i, toList(0 ..< #primes));
+    distinct := primes_distinctIdx;
+    groups := apply(distinctIdx, d -> components_(byRep#d));
     for k from 0 to #distinct - 1 list (
         P := distinct#k;
         below := flatten for j from 0 to #distinct - 1 list (
@@ -2526,7 +2556,8 @@ doc ///
     Outputs
         :Ideal
             of {\tt R}, generated by all binomials $x^u - \rho(u - v) x^v$ with $u - v$ in the lattice of
-            {\tt rho}
+            {\tt rho}; of the extension of {\tt R} by roots of unity if a value of {\tt rho} is a root of
+            unity outside the coefficient field of {\tt R}
     Description
         Text
             The variables in {\tt rho#"J"} are matched with the variables of {\tt R} by name, so {\tt R} may
@@ -2538,6 +2569,16 @@ doc ///
             idealFromCharacter(R, pc)
             rho = new PartialCharacter from {"J" => {x, y, z}, "L" => matrix {{1, 0}, {-1, 1}, {0, -1}}, "c" => {1, 1}};
             idealFromCharacter(R, rho)
+        Text
+            The values of {\tt rho} must lie in the coefficient field of {\tt R}, or be roots of unity.  For
+            roots of unity outside it the ideal is returned in the extension of {\tt R} by these roots of
+            unity, the ring of the primes returned with @TO ReturnPrimes@.  Any other value is an error.
+        Example
+            S = QQ[x,y];
+            I = ideal(x^2 + 1, y^2);
+            pcs = cellularBinomialIsPrimary(I, ReturnPChars => true)
+            idealFromCharacter(S, pcs#0)
+            idealFromCharacter(S, pcs#1)
         Text
             The ideal is computed from a Markov basis of the lattice, which is found over the rational numbers
             (by 4ti2 for lattices in more than 16 variables, if it is available), and the values of the character
