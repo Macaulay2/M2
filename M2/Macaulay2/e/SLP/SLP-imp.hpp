@@ -472,7 +472,8 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
 {
   std::chrono::steady_clock::time_point start =
       std::chrono::steady_clock::now();
-  size_t solveLinearTime = 0, solveLinearCount = 0, evaluateTime = 0;
+  // totals over all threads; each chunk counts locally and adds its counts at the end
+  std::atomic<size_t> totalSolveLinearTime{0}, totalSolveLinearCount{0}, totalEvaluateTime{0};
   // std::cout << "inside
   // HomotopyConcrete<RT,FixedPrecisionHomotopyAlgorithm>::track" << std::endl;
   // double the_smallest_number = 1e-13;
@@ -577,6 +578,7 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
       GC_get_stack_base(&sb);
       GC_register_my_thread(&sb);
     }
+    size_t solveLinearTime = 0, solveLinearCount = 0, evaluateTime = 0;  // this chunk only
     RealElement t0(R), dt(R), one_minus_t0(R), dx_norm2(R), x_norm2(R), abs2dc(R);
 
     // constants
@@ -915,6 +917,9 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
         }
       }
     }
+    totalSolveLinearTime += solveLinearTime;
+    totalSolveLinearCount += solveLinearCount;
+    totalEvaluateTime += evaluateTime;
     if (!gc_was_registered)
       GC_unregister_my_thread();
   }, tbb::simple_partitioner{}); //(end) tbb::parallel_for
@@ -931,11 +936,11 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
                                                                          start)
                        .count()
                 << "ms.\n";
-      std::cout << "-- # of solveLinear calls = " << solveLinearCount
+      std::cout << "-- # of solveLinear calls = " << totalSolveLinearCount.load()
                 << std::endl;
-      std::cout << "-- time of solveLinear calls = " << solveLinearTime
+      std::cout << "-- time of solveLinear calls = " << totalSolveLinearTime.load()
                 << " ns." << std::endl;
-      std::cout << "-- time of evaluate calls = " << evaluateTime << " ns."
+      std::cout << "-- time of evaluate calls = " << totalEvaluateTime.load() << " ns."
                 << std::endl;
     }
   return true;
