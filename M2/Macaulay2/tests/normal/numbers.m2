@@ -972,6 +972,7 @@ assert isMember(regularizedGamma(1, ii), regularizedGamma(toCCi 1, toCCi(0, 1)))
 assert isMember(regularizedGamma(ii, 1), regularizedGamma(toCCi(0,1), toCCi 1))
 assert isMember(regularizedGamma(ii, ii), regularizedGamma(toCCi(0,1), toCCi(0, 1)))
 
+assert small(numeric_100 CatalanConstant - 0.915965594177219)
 
 assert small(Digamma 1 + EulerConstant)
 assert isMember(-EulerConstant, Digamma interval 1)
