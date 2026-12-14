@@ -98,8 +98,7 @@ doc ///
     Text
       Makes links in documentation, such as the help shown on hover, point to
       the documentation on @HREF "https://www.macaulay2.com/"@ instead of
-      local files.  This is for clients that can't open local files.  It
-      lasts for the rest of the session.  The @CODE "--web-links"@ option of
-      the @CODE "M2-language-server"@ script calls it before starting the
-      server.
+      local files, which works better with many editors.  This lasts for the
+      rest of the session.  The
+      @CODE "M2-language-server"@ script calls it before starting the server.
 ///
