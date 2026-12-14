@@ -193,14 +193,14 @@ LSPServer = new Type of MutableHashTable
 LSPServer.synonym = "LSP server"
 globalAssignment LSPServer
 
-exitCode = 1
 new LSPServer := T -> (
     jserver := new JSONRPCServer;
     server := new T from {
         "JSON-RPC server" => jserver,
         -- mutable hash table containing text of open files
         -- keys: uri, values: list of strings (lines of text in file)
-        "open documents" => new MutableHashTable};
+        "open documents" => new MutableHashTable,
+        "exit code" => 1};
     lspMethods := LSPmethods server;
     -- install dummy methods
     scanKeys(lspMethods, key ->
@@ -228,8 +228,8 @@ new LSPServer := T -> (
             scanKeys(lspMethods,
                 key -> registerMethod(jserver, key, invalidRequest));
             registerMethod(jserver, "shutdown", invalidRequest);
-            exitCode = 0;));
-    registerMethod(jserver, "exit", () -> exit exitCode);
+            server#"exit code" = 0;));
+    registerMethod(jserver, "exit", () -> exit server#"exit code");
     server)
 
 setLogger(LSPServer, Function) := o -> (server, logger) -> (
