@@ -68,7 +68,7 @@ export {
 	"gfanTropicalHyperSurface", -- v0.4 -- done!
 	"gfanTropicalHyperSurfaceReconstruction",
 	"gfanTropicalIntersection", -- done!
-        "gfanTropicalPrevariety", -- TODO: under development
+    "gfanTropicalPrevariety", -- done! but we may add more options in the future 
 	"gfanTropicalLifting",
 	"gfanTropicalLinearSpace", -- v0.4 -- done! doc needs double checking
 	"gfanTropicalMultiplicity", -- example needed.
