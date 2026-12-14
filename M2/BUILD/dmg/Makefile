@@ -327,7 +327,7 @@ bundle: programs
 	# libboost_regex on the macos-15 runner) with a __LINKEDIT segment that
 	# install_name_tool then refused to process.
 	for dylib in "$(LIB_DIR)/"*; do
-	    [ -f "$$dylib" ] && file "$$dylib" | grep -q "Mach-O" || continue
+	    [ -f "$$dylib" ] && [ ! -L "$$dylib" ] && file "$$dylib" | grep -q "Mach-O" || continue
 	    libname=$$(basename "$$dylib")
 	    echo "  fix_dylib: $$libname"
 	    install_name_tool -id "@loader_path/$$libname" "$$dylib"
@@ -355,7 +355,7 @@ bundle: programs
 	# failure when M2 starts.
 	bad=0
 	for dylib in "$(LIB_DIR)/"*; do
-	    [ -f "$$dylib" ] && file "$$dylib" | grep -q "Mach-O" || continue
+	    [ -f "$$dylib" ] && [ ! -L "$$dylib" ] && file "$$dylib" | grep -q "Mach-O" || continue
 	    libname=$$(basename "$$dylib")
 	    id=$$(otool -D "$$dylib" | tail -n +2)
 	    if [ "$$id" != "@loader_path/$$libname" ]; then
