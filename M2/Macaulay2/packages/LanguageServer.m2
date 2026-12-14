@@ -140,18 +140,22 @@ usedPackages = text -> unique join(
 -- completion know about them
 -- note: stdout is the channel to the client, so anything a package prints
 -- while loading corrupts it
-loadDocument = uri -> scan(usedPackages demark(newline, openDocuments#uri),
-    name -> try needsPackage name)
+loadDocument = (server, uri) -> scan(
+    usedPackages demark(newline, openDocuments#uri),
+    name -> (
+        (pkg, err) := trap needsPackage name;
+        if err =!= null then logMessage(server#"JSON-RPC server", 0,
+            ("failed to load package \"", name, "\": ", toString err))))
 
-LSPmethods = hashTable {
+LSPmethods = server -> hashTable {
     "textDocument/didOpen" => (
         {"textDocument"},
         txtdoc -> (
             openDocuments#(txtdoc#"uri") = lines txtdoc#"text";
-            loadDocument txtdoc#"uri";)),
+            loadDocument(server, txtdoc#"uri");)),
     "textDocument/didSave" => (
         {"textDocument"},
-        txtdoc -> (loadDocument txtdoc#"uri";)),
+        txtdoc -> (loadDocument(server, txtdoc#"uri");)),
     "textDocument/didClose" => (
         {"textDocument"},
         txtdoc -> (remove(openDocuments, txtdoc#"uri");)),
@@ -196,13 +200,15 @@ globalAssignment LSPServer
 exitCode = 1
 new LSPServer := T -> (
     jserver := new JSONRPCServer;
+    server := new T from {"JSON-RPC server" => jserver};
+    lspMethods := LSPmethods server;
     -- install dummy methods
-    scanKeys(LSPmethods, key ->
+    scanKeys(lspMethods, key ->
         registerMethod(jserver, key,
             x -> JSONRPCError(-32002, "Server Not Initialized")));
     registerMethod(jserver, "initialize", () -> (
             -- now install actual methods
-            scanPairs(LSPmethods, (key, val) ->
+            scanPairs(lspMethods, (key, val) ->
                 registerMethod(jserver, key, val#0, val#1));
             hashTable {
                 "capabilities" => hashTable {
@@ -219,12 +225,12 @@ new LSPServer := T -> (
                     "version" => LanguageServer.Options.Version}}));
     registerMethod(jserver, "shutdown", () -> (
             invalidRequest := x -> JSONRPCError(-32600, "Invalid Request");
-            scanKeys(LSPmethods,
+            scanKeys(lspMethods,
                 key -> registerMethod(jserver, key, invalidRequest));
             registerMethod(jserver, "shutdown", invalidRequest);
             exitCode = 0;));
     registerMethod(jserver, "exit", () -> exit exitCode);
-    new T from {"JSON-RPC server" => jserver})
+    server)
 
 setLogger(LSPServer, Function) := o -> (server, logger) -> (
     setLogger(server#"JSON-RPC server", logger, o))

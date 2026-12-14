@@ -22,8 +22,11 @@ handleRequest(server, makeRequest("textDocument/didOpen",
                     "    PackageImports => {\"BeginningMacaulay2\"})\n")}}))
 assert isMember("BeginningMacaulay2", toString \ loadedPackages)
 
--- packages that don't exist are ignored
+-- packages that don't exist are ignored, but logged
+logstr = ""
+setLogger(server, x -> logstr |= x | newline)
 handleRequest(server, makeRequest("textDocument/didOpen",
         hashTable {"textDocument" => hashTable {
                 "uri" => "typo.m2",
                 "text" => "needsPackage \"NoSuchPackage\"\n"}}))
+assert match("failed to load package \"NoSuchPackage\": ", logstr)
