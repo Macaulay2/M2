@@ -2542,7 +2542,7 @@ gfanGroebnerComplex Ideal := opts -> (I) ->(
     --create the input string
     input := gfanRingToString(target ringMap) | gfanIdealToString J;
     output := runGfanCommand("gfan _padic", opts, input);  
-    if(length(output#0)==0) then return "error: this complex is empty";
+    if(length(output#0)==0) then error "this complex is empty";
     gfanParsePolyhedralFan output#0
 )
 
