@@ -261,8 +261,10 @@ bool SLEvaluatorConcrete<RT>::evaluate(const DMat<RT>& inputs,
     if(parametersAndInputs==nullptr) {
       (*compiled_fn)(inputs.unsafeArray(), outputs.unsafeArray());
     } else {
-      std::copy(inputs.unsafeArray(),inputs.unsafeArray()+nInputs,parametersAndInputs+nParams); 
-      (*compiled_fn)(parametersAndInputs, outputs.unsafeArray());
+      auto& pi = mThreadParamsAndInputs.local();  // per thread: evaluate() may run concurrently
+      if (pi.empty()) pi.assign(parametersAndInputs, parametersAndInputs + nParams + nInputs);
+      std::copy(inputs.unsafeArray(), inputs.unsafeArray() + nInputs, pi.begin() + nParams);
+      (*compiled_fn)(pi.data(), outputs.unsafeArray());
     }
     return true;
   } else {
