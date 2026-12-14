@@ -24,6 +24,8 @@ Options:
                        for one line per message, or 2 for the full text of
                        each message
       --log-file FILE  append the log to FILE instead of standard error
+      --web-links      link to documentation on macaulay2.com instead of to
+                       local files
 
 Report bugs at <https://github.com/Macaulay2/M2/issues>.
 EOF
@@ -50,6 +52,7 @@ set_loglevel() {
 
 loglevel=0
 unset logfile
+weblinks=false
 
 while [ $# -gt 0 ]; do
     case $1 in
@@ -80,6 +83,9 @@ while [ $# -gt 0 ]; do
 	--log-file=*)
 	    logfile=${1#*=}
 	    ;;
+	--web-links)
+	    weblinks=true
+	    ;;
 	--)
 	    shift
 	    break
@@ -103,6 +109,7 @@ fi
 exec "$M2" --silent --stop                                  \
    -e 'clearEcho stdio'                                     \
    -e 'needsPackage "LanguageServer"'                       \
+   -e "if $weblinks then useWebLinks()"                     \
    -e 'server = new LSPServer'                              \
    -e "setLogger(server, printerr, Verbosity => $loglevel)" \
    -e 'start server'

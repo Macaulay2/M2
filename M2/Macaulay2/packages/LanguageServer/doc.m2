@@ -44,6 +44,7 @@ doc ///
   Subnodes
     start
     (setLogger, LSPServer, Function)
+    useWebLinks
 ///
 
 doc ///
@@ -84,4 +85,21 @@ doc ///
     Example
       server = new LSPServer
       setLogger(server, printerr, Verbosity => 1)
+///
+
+doc ///
+  Key
+    useWebLinks
+  Headline
+    link to documentation on the Macaulay2 website
+  Usage
+    useWebLinks()
+  Description
+    Text
+      Makes links in documentation, such as the help shown on hover, point to
+      the documentation on @HREF "https://www.macaulay2.com/"@ instead of
+      local files.  This is for clients that can't open local files.  It
+      lasts for the rest of the session.  The @CODE "--web-links"@ option of
+      the @CODE "M2-language-server"@ script calls it before starting the
+      server.
 ///

@@ -49,11 +49,15 @@ export {
 
     -- methods
     "start",
+
+    -- functions
+    "useWebLinks",
     }
 
 exportFrom(JSONRPC, "setLogger")
 
 importFrom(Core, {
+        "htmlFilename",
         "markdown",
         "nonnull",
         "toURL",
@@ -76,6 +80,24 @@ parseLSP = stream -> (
     m := regex("Content-Length:\\s*(\\d+)", head);
     if m === null then error "could not extract Content-Length";
     (changeBase(substring(m#1, head), 10), body))
+
+---------------
+-- web links --
+---------------
+
+-- point links in hover to the website, for clients that can't open local
+-- files
+oldHtmlFilename = lookup(htmlFilename, DocumentTag)
+oldToURL = lookup(toURL, String)
+webDocDirectory = "https://macaulay2.com/doc/Macaulay2-" | version#"VERSION" | "/"
+
+useWebLinks = () -> (
+    htmlFilename DocumentTag := t -> (
+        webDocDirectory,
+        last oldHtmlFilename t);
+    toURL String := url -> replace(
+        "^(?:common/)?share/",
+        webDocDirectory | "share/", oldToURL url);)
 
 -----------------
 -- LSP methods --
