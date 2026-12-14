@@ -5,8 +5,8 @@
 
 newPackage(
 	"gfanInterface",
-	Version => "0.5",
-	Date => "May 15, 2021",
+	Version => "1.26.11",
+	Date => "December 2026",
 	Authors => {
 		{Name => "Mike Stillman", Email => "mike@math.cornell.edu", HomePage => ""},
 		{Name => "Andrew Hoefel", Email => "andrew.hoefel@gmail.com", HomePage =>"http://www.mast.queensu.ca/~ahhoefel/"},
