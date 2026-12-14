@@ -24,6 +24,7 @@ UNITTEST_CCFILES := \
     RingQQTest \
     RingTowerTest \
     DMatZZpTest \
+    SolveSquareNoAllocTest \
     SMatZZpTest \
     ResTest \
     SubsetTest \

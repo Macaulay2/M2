@@ -204,7 +204,9 @@ class SLEvaluatorConcrete : public SLEvaluator
   // data used by compiled evaluation
   void (*compiled_fn)(ElementType const*, ElementType*);  //void (*compiled_fn)(double const*, double*);
   int nParams;
-  ElementType* parametersAndInputs;  
+  ElementType* parametersAndInputs;
+  // Per-thread copy of `parametersAndInputs`
+  tbb::enumerable_thread_specific<std::vector<ElementType>> mThreadParamsAndInputs;
 };
 
 class Homotopy : public MutableEngineObject

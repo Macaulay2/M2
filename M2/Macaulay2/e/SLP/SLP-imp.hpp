@@ -263,8 +263,10 @@ bool SLEvaluatorConcrete<RT>::evaluate(const DMat<RT>& inputs,
     if(parametersAndInputs==nullptr) {
       (*compiled_fn)(inputs.unsafeArray(), outputs.unsafeArray());
     } else {
-      std::copy(inputs.unsafeArray(),inputs.unsafeArray()+nInputs,parametersAndInputs+nParams); 
-      (*compiled_fn)(parametersAndInputs, outputs.unsafeArray());
+      auto& pi = mThreadParamsAndInputs.local();  // per thread: evaluate() may run concurrently
+      if (pi.empty()) pi.assign(parametersAndInputs, parametersAndInputs + nParams + nInputs);
+      std::copy(inputs.unsafeArray(), inputs.unsafeArray() + nInputs, pi.begin() + nParams);
+      (*compiled_fn)(pi.data(), outputs.unsafeArray());
     }
     return true;
   } else {
@@ -650,6 +652,23 @@ class ARingElement
 // ****************************** XXX
 // **************************************************
 
+// Magnitude used to choose pivots: |a|^2 in general (no under/overflow in MPFR),
+template <typename RT>
+static void pivotMagnitude(const RT& C,
+                           typename RT::RealRingType::ElementType& result,
+                           const typename RT::ElementType& a)
+{
+  C.abs_squared(result, a);
+}
+// but |re|+|im| for doubles (as in LAPACK), since |a|^2 underflows to 0 below
+// ~1e-162 and overflows above ~1e154.
+static inline void pivotMagnitude(const M2::ARingCC& C,
+                                  M2::ARingRR::ElementType& result,
+                                  const M2::ARingCC::ElementType& a)
+{
+  result = std::fabs(a.re) + std::fabs(a.im);
+}
+
 // Solve A x = b for a square n x n matrix A and an n x 1 vector b by partial
 // pivot LU, using only the caller-provided workspace: LU (n x n), perm (size
 // n), and three scratch elements. Rows are addressed through perm, so nothing
@@ -678,10 +697,10 @@ static bool solveSquareNoAlloc(const RT& C,
     {
       // pivot: row with largest |entry| in column k among rows k..n-1
       size_t p = k;
-      C.abs_squared(absMax, LU.entry(perm[k], k));
+      pivotMagnitude(C, absMax, LU.entry(perm[k], k));
       for (size_t i = k + 1; i < n; i++)
         {
-          C.abs_squared(absP, LU.entry(perm[i], k));
+          pivotMagnitude(C, absP, LU.entry(perm[i], k));
           if (R.compare_elems(absP, absMax) > 0)
             {
               R.set(absMax, absP);
@@ -737,7 +756,8 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
 {
   std::chrono::steady_clock::time_point start =
       std::chrono::steady_clock::now();
-  size_t solveLinearTime = 0, solveLinearCount = 0, evaluateTime = 0;
+  // totals over all threads; each chunk counts locally and adds its counts at the end
+  std::atomic<size_t> totalSolveLinearTime{0}, totalSolveLinearCount{0}, totalEvaluateTime{0};
   const Ring* matRing = inputs->get_ring();
   if (outputs->get_ring() != matRing)
     {
@@ -793,7 +813,7 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
   tbb::task_arena arena(M2_numTBBThreads == 0
                         ? tbb::task_arena::automatic
                         : M2_numTBBThreads);
-  // Batch paths into ~3·numThreads chunks to amortize per-lambda DMat setup cost.
+  // Batch paths into ~10·numThreads chunks to amortize per-lambda DMat setup cost.
   int numThreads = (M2_numTBBThreads == 0) ? arena.max_concurrency()
                                             : M2_numTBBThreads;
   int grainSize  = (int)std::max<size_t>(1, n_sols / (10 * numThreads));
@@ -838,6 +858,7 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
       GC_get_stack_base(&sb);
       GC_register_my_thread(&sb);
     }
+    size_t solveLinearTime = 0, solveLinearCount = 0, evaluateTime = 0;  // this chunk only
     RealElement t0(R), dt(R), one_minus_t0(R), dx_norm2(R), x_norm2(R), abs2dc(R),
         inv_x_norm2(R);
 
@@ -1284,6 +1305,9 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
         }
       }
     }
+    totalSolveLinearTime += solveLinearTime;
+    totalSolveLinearCount += solveLinearCount;
+    totalEvaluateTime += evaluateTime;
     if (!gc_was_registered)
       GC_unregister_my_thread();
   }, tbb::simple_partitioner{}); //(end) tbb::parallel_for
@@ -1300,11 +1324,11 @@ bool HomotopyConcrete<RT, FixedPrecisionHomotopyAlgorithm>::track(
                                                                          start)
                        .count()
                 << "ms.\n";
-      std::cout << "-- # of solveLinear calls = " << solveLinearCount
+      std::cout << "-- # of solveLinear calls = " << totalSolveLinearCount.load()
                 << std::endl;
-      std::cout << "-- time of solveLinear calls = " << solveLinearTime
+      std::cout << "-- time of solveLinear calls = " << totalSolveLinearTime.load()
                 << " ns." << std::endl;
-      std::cout << "-- time of evaluate calls = " << evaluateTime << " ns."
+      std::cout << "-- time of evaluate calls = " << totalEvaluateTime.load() << " ns."
                 << std::endl;
     }
   return true;
