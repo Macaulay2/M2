@@ -17,7 +17,9 @@ endif
 CFLAGS += -std=c90 -pedantic-errors
 
 PRECONFIGURE = ./bootstrap.sh
+ifeq (@SHARED@,no)
 CONFIGOPTIONS += --disable-shared
+endif
 
 ifneq ($(VERBOSE),)
 BUILDOPTIONS += AT= QUIET_CC= QUIET_CXX= QUIET_AR=
