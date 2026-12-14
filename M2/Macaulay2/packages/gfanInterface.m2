@@ -2532,33 +2532,33 @@ gfanVersion  = () -> (
 -- gfan_padic
 --------------------------------------------------------
 
-gfanGroebnerComplex = method( Options=> {"groebnerComplex"=>true,"p" => 2} )
+-- gfan _padic requires exactly one of --groebnerComplex and --initialIdeal;
+-- the flag is determined by the method, so it is not a user option
+gfanPadicInput = I -> (
+    if coefficientRing ring I =!= QQ then error "expected an ideal in a polynomial ring over QQ";
+    if not isHomogeneous I then error "expected a homogeneous ideal";
+    (ringMap, J) := gfanConvertToNewRing I;
+    (ringMap, gfanRingToString(target ringMap) | gfanIdealToString J)
+)
+
+gfanGroebnerComplex = method( Options=> {"p" => 2} )
 
 gfanGroebnerComplex Ideal := opts -> (I) ->(
-    R := ring I;
-    K := coefficientRing R;
-    if not(K===QQ) then error("Your coefficient field needs to be QQ");
-    (ringMap, J):= gfanConvertToNewRing I;
-    --create the input string
-    input := gfanRingToString(target ringMap) | gfanIdealToString J;
-    output := runGfanCommand("gfan _padic", opts, input);  
+    (ringMap, input) := gfanPadicInput I;
+    output := runGfanCommand("gfan _padic", opts ++ {"groebnerComplex" => true}, input);
     if(length(output#0)==0) then error "this complex is empty";
     gfanParsePolyhedralFan output#0
 )
 
-gfanPadicInitialIdeal  = method(Options=> {"initialIdeal"=>true,"p" => 2} )
+gfanPadicInitialIdeal  = method(Options=> {"p" => 2} )
 
 gfanPadicInitialIdeal (Ideal,List) := opts -> (I,w) ->(
-        R := ring I;
-        K := coefficientRing R;
-        if not(K===QQ) then error("Your coefficient field needs to be QQ");
-        (ringMap, J):= gfanConvertToNewRing I;
-        --create the input string
-        wstring:= replace("{","(",toString w);
-        wstring = replace("}",")",wstring);
-        input := gfanRingToString(target ringMap) | gfanIdealToString J | wstring;
-        output := runGfanCommand("gfan _padic", opts, input);
-        gfanParseIdeal(output#0)
+    if #w =!= numgens ring I + 1 then error "expected a weight vector with one more entry than the number of variables";
+    (ringMap, input) := gfanPadicInput I;
+    wstring := replace("\\{","(",toString w);
+    wstring = replace("\\}",")",wstring);
+    output := runGfanCommand("gfan _padic", opts ++ {"initialIdeal" => true}, input | wstring);
+    gfanRevertToOriginalRing(gfanParseIdeal(output#0), ringMap)
 )
 
 --------------------------------------------------------
@@ -2584,6 +2584,7 @@ gfanFunctions = hashTable {
 	gfanFanCommonRefinement => "gfan _fancommonrefinement", -- v0.4
 	gfanFanLink => "gfan _fanlink", -- v0.4
 	gfanFanProduct => "gfan _fanproduct", -- v0.4
+	gfanGroebnerComplex => "gfan _padic --groebnerComplex",
 	gfanGroebnerCone => "gfan _groebnercone",
 	gfanHomogeneitySpace => "gfan _homogeneityspace",
 	gfanHomogenize => "gfan _homogenize",
@@ -2598,7 +2599,7 @@ gfanFunctions = hashTable {
 	gfanMinors => "gfan _minors", -- v0.4
 	gfanOverIntegers => "gfan_overintegers",
 	gfanMixedVolume => "gfan _mixedvolume", -- v0.6
-
+	gfanPadicInitialIdeal => "gfan _padic --initialIdeal",
 	gfanPolynomialSetUnion => "gfan _polynomialsetunion",
 	gfanRender => "gfan _render",
 	gfanRenderStaircase => "gfan _renderstaircase",
@@ -2617,6 +2618,7 @@ gfanFunctions = hashTable {
 	gfanTropicalLifting => "gfan _tropicallifting",
 	gfanTropicalLinearSpace => "gfan _tropicallinearspace", -- v0.4
 	gfanTropicalMultiplicity => "gfan _tropicalmultiplicity",
+	gfanTropicalPrevariety => "gfan _tropicalprevariety",
 	gfanTropicalRank => "gfan _tropicalrank", -- v0.4
 	gfanTropicalStartingCone => "gfan _tropicalstartingcone",
 	gfanTropicalTraverse => "gfan _tropicaltraverse",
@@ -2637,16 +2639,19 @@ doc ///
           Text
                         @EM "gfanInterface"@ is an interface to Anders Jensen's Gfan software (available at @HREF "http://home.imf.au.dk/jensen/software/gfan/gfan.html"@), which is a C++
                         program to compute the Groebner fan (i.e. all the initial ideals) of an ideal.
+
                         The main function in this package is @TO gfan@ which computes all of the Groebner
                         bases and initial ideals of a given ideal.  A useful feature of this function is
                         that it can handle symmetries in the ideal. If you want the geometric information
                         of this list of Groebner basis, see @TO gfanGroebnerCone@.
+
                         Most of the functions in gfanInterface require @TO MarkedPolynomialList@
                         marked polynomial lists as input.
                         In a marked polynomial list, the leading term of each polynomial is distinguished.
                         New users should read the guide @TO "Conventions for calling methods with options"@.
                         Since {\tt gfan} is distributed with @EM "Macaulay2"@, one rarely needs to consult
                         the guide for @TO "Installation and Configuration of gfanInterface"@.
+
                         Most of functions in the gfan package are accessible through this interface.
                         If you wish to use one whose interface is not included here send a message to
                         the package author. Also, please feel free to suggest changes to the
@@ -2657,8 +2662,9 @@ doc ///
             The following people have also contributed to the package:
           Text
              @UL {
-               {HREF("https://victoriaschleis.github.io/", "Victoria Schleis")},
-               {HREF("https://sites.google.com/view/gabrielriffo/home", "Gabriel Riffo")}
+               {HREF("https://antonleykin.math.gatech.edu/", "Anton Leykin")},
+               {HREF("https://sites.google.com/view/gabrielriffo/home", "Gabriel Riffo")},
+               {HREF("https://victoriaschleis.github.io/", "Victoria Schleis")}
              }@
 ///
 
@@ -3879,11 +3885,11 @@ doc ///
 		L:List
 		        containing lists of @TO2 {"MarkedPolynomialList", "marked Groebner bases"}@
        	Outputs
-		S:String
-			describing the bases in {\tt L}
+		S:HashTable
+			whose keys are the names of the statistics computed by {\tt gfan} for the bases in {\tt L}
 	Description
 		Text
-			This method outputs various information on a list of Groebner bases. The results are not parsed.
+			This method outputs various information on a list of Groebner bases, as a hash table from the labels printed by {\tt gfan} to their values.
 
 		Example
 			QQ[x,y,z];
@@ -4349,23 +4355,31 @@ doc ///
 
 		Text
 			The {\tt "halfopenrestrictions"} option restricts the computation to a given list
-			of half-open cones, each of the form {\tt (dim,nonstrict,equations,strict)}.  The
-			restriction list is passed to {\tt gfan} on standard input.  Note that, as in
-			{\tt gfan}, the preprocessing is independent of this data, so it is undefined
-			behavior to pass regions larger than where the intersection data was computed.
+			of half-open cones, each of the form {\tt (dim,nonstrict,equations,strict)}.  Here
+			{\tt dim} is the number of variables and the other three entries are lists of
+			row vectors: a row $a$ imposes $a\cdot w\geq 0$ if it is listed in {\tt nonstrict},
+			$a\cdot w = 0$ if it is listed in {\tt equations}, and $a\cdot w > 0$ if it is listed
+			in {\tt strict}.  The result is the part of the prevariety that lies in the union
+			of the given half-open cones.  These are the same tuples that
+			{\tt "matrixoutput" => true} produces (above), once each list {\tt {d,N,E,S}} is
+			turned into a sequence.
 
-			The half-open cones produced by {\tt "matrixoutput" => true} (above) give an example of 
-                        the tuples 
-			{\tt (dim,nonstrict,equations,strict)} expected here (once each {\tt {d,N,E,S}} list is
-			turned into a sequence) with a caveat: in the constant-coefficient case the restrictions
-                        live in the space dimension one higher. One way to think: the last coefficient is a constant;
-                        e.g., {\tt (1,-1,0)} below is the equation $x-y\geq 0$.     
+			For example, the tropical line defined by $x+y+1$ has three rays.  Restricting to
+			the half-plane $x\geq 0$ keeps two of them, and restricting to $x>0$ keeps one.
+
 		Example
 			QQ[x,y];
-                        F = gfanTropicalPrevariety{x+y+x^2+y^2+x*y}
-                        (rays F, maxCones F)
-			F = gfanTropicalPrevariety({x+y+x^2+y^2+x*y}, "halfopenrestrictions" => {{2, {}, {(1, -1)}, {}}});
-			(rays F, maxCones F)
+			F = gfanTropicalPrevariety {x+y+1}; (rays F, maxCones F)
+			F = gfanTropicalPrevariety({x+y+1}, "halfopenrestrictions" => {(2, {(1,0)}, {}, {})}); (rays F, maxCones F)
+			F = gfanTropicalPrevariety({x+y+1}, "halfopenrestrictions" => {(2, {}, {}, {(1,0)})}); (rays F, maxCones F)
+
+		Text
+			The restriction list is passed to {\tt gfan} on standard input.  Note that, as in
+			{\tt gfan}, the preprocessing is independent of this data, so it is undefined
+			behavior to pass regions larger than where the intersection data was computed.
+			Since a @TO Fan@ consists of closed cones, the fan returned is the closure of the
+			restricted prevariety; use {\tt "matrixoutput" => true} together with
+			{\tt "halfopenrestrictions"} to see the half-open cones themselves.
 
 		Text
 			@STRONG "gfan Documentation"@
@@ -4460,13 +4474,16 @@ doc ///
 			a pair of @TO MarkedPolynomialList@s, homogeneous with respect to a positive weight vector
 
 	Outputs
-		F:Fan
-			describing the tropical variety of the given ideal
+		:Sequence
+			{\tt (F,m)}, where {\tt F} is a @TO Fan@ describing the tropical variety of the given ideal
+			and {\tt m} is the list of multiplicities of its maximal cones
 	Description
 		Text
 			This method computes the tropical variety of a homogeneous ideal. Use @TO gfanTropicalStartingCone@ to produce
 			the pair of Groebner bases that {\tt gfanTropicalTraverse} needs as input. It starts with the gfanTropicalStartingCone output which gives one of 				the Tropical Variety's cone, and traverses the rest of the Tropical Variety to find the remaining cones. It then outputs some key properties of 				the Tropical Variety. Cones gives the orbit of the cone if it exists. Multiplicities is the respective multiplicity of the maximal cones. And 			Maximal Cones refers to the cones of dimension DIM and DIM-1 and again gives the orbit of the cones.
-			Changed in summer 2014: gfanTropicalTraverse now uses the min convention (so rays are -1 of the original gfan output).  It currently returns a 			HashTable rather than a Fan.
+
+			The rays are returned as {\tt gfan} computes them, i.e., in the max convention;
+			the {\tt Tropical} package offers a choice between the min and max conventions.
 
 		Example
 			QQ[x,y,z]
@@ -4591,7 +4608,6 @@ doc ///
 		gfanGroebnerComplex
 		(gfanGroebnerComplex, Ideal)
 		[gfanGroebnerComplex, "p"]
-		[gfanGroebnerComplex, "groebnerComplex"]
 	Headline
 		the p-adic Groebner complex of a homogeneous ideal
 	Usage
@@ -4601,8 +4617,6 @@ doc ///
 			a homogeneous ideal in a polynomial ring over {\tt QQ}
 		"p" => ZZ
 			the prime defining the p-adic valuation (default {\tt 2})
-		"groebnerComplex" => Boolean
-			corresponding to the {\tt --groebnerComplex} flag of {\tt gfan _padic}; always {\tt true}
 	Outputs
 		F:Fan
 			the fan over the p-adic Groebner complex of {\tt I}
@@ -4634,7 +4648,6 @@ doc ///
 		gfanPadicInitialIdeal
 		(gfanPadicInitialIdeal, Ideal, List)
 		[gfanPadicInitialIdeal, "p"]
-		[gfanPadicInitialIdeal, "initialIdeal"]
 	Headline
 		the p-adic initial ideal of a homogeneous ideal with respect to a weight vector
 	Usage
@@ -4647,8 +4660,6 @@ doc ///
 			first entry is the homogenizing coordinate for the valuation
 		"p" => ZZ
 			the prime defining the p-adic valuation (default {\tt 2})
-		"initialIdeal" => Boolean
-			corresponding to the {\tt --initialIdeal} flag of {\tt gfan _padic}; always {\tt true}
 	Outputs
 		L:List
 			generators of the p-adic initial ideal of {\tt I} with respect to {\tt w}
@@ -4659,9 +4670,7 @@ doc ///
 			takes into account the p-adic valuation of its coefficient. The weight
 			vector must be given in homogeneous form, with an extra first entry
 			(see the {\tt gfan} documentation below). Note that {\tt gfan _padic}
-			uses the tropical minimum convention. The generators are returned in
-			the polynomial ring used by {\tt gfan}, whose variables are named
-			{\tt x1, x2, ...}.
+			uses the tropical minimum convention.
 		Example
 			QQ[x,y,z];
 			I = ideal(2*x + y - 2*z, x^2 - 4*y*z);
@@ -4725,6 +4734,7 @@ doc ///
            assert(gfanFunctions#gfan === "gfan")
            assert(gfanFunctions#gfanBuchberger === "gfan _buchberger")
            assert(gfanFunctions#gfanStats === "gfan _stats")
+           assert(gfanFunctions#gfanTropicalPrevariety === "gfan _tropicalprevariety")
     ///
 
 --        TEST gfan
@@ -4744,15 +4754,6 @@ doc ///
 	 	markedPolynomialList {{y^3,x*y^2,x^2*y,x^4},{-x^3+y^3,x*y^2-x^2,x^2*y-y^2,x^4-y^2}},
 	 	markedPolynomialList {{y^2,x^2*y,x^5},{-x^4+y^2,-x^4+x^2*y,x^5-x^2}}
 	 }
---         equalListMPL = (As, Bs) -> (
---            if #As =!= #Bs then return false;
---            remaining := Bs;
---            all(As, a -> (
---            i := position(remaining, b -> a==b);
---            if i === null then return false;
---           true
---           ))
---         )   
         assert (G == Gprime)
 	 ///
 -- 	TEST MPLConverter
@@ -4846,6 +4847,18 @@ doc ///
          H = gfanTropicalPrevariety({x+y+z, x+y}, "halfopenrestrictions" => apply(M, toSequence))
          assert(rays(H) == rays(G))
          assert(maxCones(H) == maxCones(G))
+         -- Proper restrictions of the tropical line of x+y+1, whose rays are
+         -- (-1,0), (0,-1), (1,1): a row a means a.w >= 0 (nonstrict) or a.w > 0 (strict)
+         QQ[x,y];
+         raySet = F -> set entries transpose rays F
+         restricted = r -> gfanTropicalPrevariety({x+y+1}, "halfopenrestrictions" => r)
+         assert(raySet gfanTropicalPrevariety {x+y+1} === set {{-1,0},{0,-1},{1,1}})
+         assert(raySet restricted {(2, {(1,0)}, {}, {})} === set {{0,-1},{1,1}})
+         assert(raySet restricted {(2, {}, {}, {(1,0)})} === set {{1,1}})
+         assert(raySet restricted {(2, {}, {(1,-1)}, {})} === set {{1,1}})
+         assert(raySet restricted {(2, {(1,0)}, {}, {}), (2, {}, {}, {(-1,0)})} === set {{-1,0},{0,-1},{1,1}})
+         -- the cone dimension must match the number of variables
+         assert(try (restricted {(3, {}, {(1,-1,0)}, {})}; false) else true)
          ///
          
 	-- TEST gfanFanProduct
@@ -5068,10 +5081,13 @@ doc ///
 	QQ[x,y,z];
 	I = ideal(2*x + y - 2*z, x^2 - 4*y*z);
 	L = gfanPadicInitialIdeal(I, {1,0,0,0}, "p" => 2);
-	S = ring first L;
-	assert(set L === set {S_1, S_0^2})
+	assert(set L === set {y, x^2})
 	L = gfanPadicInitialIdeal(I, {1,0,0,0}, "p" => 3);
 	assert(#L === 2)
+	assert(ring first L === ring I)
+	-- gfan requires a homogeneous ideal
+	assert(try (gfanPadicInitialIdeal(ideal(x^2 - y), {1,0,0,0}); false) else true)
+	assert(try (gfanGroebnerComplex ideal(x^2 - y); false) else true)
 	///
 
 
