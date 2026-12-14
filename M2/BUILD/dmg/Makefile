@@ -35,6 +35,11 @@ BUILDDIR    := $(abspath ../build)
 WORKSPACE         ?= $(abspath ../../..)
 ARCH              ?= $(shell uname -m)
 DEPLOYMENT_TARGET ?= 15.0
+# Every recipe needs this, including the library builds that "make build"
+# configures.  Without it, libtool 2.4.6 (as shipped with gmp and glpk) links
+# with -flat_namespace on darwin2x, and the Xcode 16 linker then sends gmp's
+# assembly branches into the middle of mpn_divrem_1 to the wrong addresses.
+export MACOSX_DEPLOYMENT_TARGET := $(DEPLOYMENT_TARGET)
 RUNNER_TEMP       ?= /tmp
 # Bump when rebuilding the DMG for an M2 version that has already been
 # released; it appears in the DMG filename only, not in the volume name or the
@@ -121,7 +126,6 @@ all: dmg
 deps:
 	mkdir -p $(DEPS_SRC) $(DEPS_PREFIX)
 	cd $(DEPS_SRC)
-	export MACOSX_DEPLOYMENT_TARGET=$(DEPLOYMENT_TARGET)
 
 	llvm=llvm-project-$(LLVM_VERSION).src
 	curl -fsSL https://github.com/llvm/llvm-project/releases/download/llvmorg-$(LLVM_VERSION)/$$llvm.tar.xz \
@@ -172,7 +176,7 @@ gftables:
 configure:
 	mkdir -p $(BUILDDIR)
 	cd $(BUILDDIR) && $(SRCDIR)/autogen.sh
-	cd $(BUILDDIR) && F77=$(F77) FC=$(FC) MACOSX_DEPLOYMENT_TARGET=$(DEPLOYMENT_TARGET) \
+	cd $(BUILDDIR) && F77=$(F77) FC=$(FC) \
 	    $(SRCDIR)/configure \
 	    --prefix=$(PKG) \
 	    $(LIB_OPTIONS) \
