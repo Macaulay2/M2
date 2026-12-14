@@ -68,6 +68,7 @@ doc ///
 doc ///
   Key
     (setLogger, LSPServer, Function)
+    [setLogger, Verbosity]
   Headline
     set up logging for an LSP server
   Usage
@@ -75,6 +76,7 @@ doc ///
   Inputs
     server:LSPServer
     f:Function
+    Verbosity => ZZ -- how much to log
   Description
     Text
       Sets a custom logging function for @CODE "server"@.  The function

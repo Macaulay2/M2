@@ -24,7 +24,7 @@ newPackage("LanguageServer",
             HomePage => "https://d-torrance.github.io"}},
     AuxiliaryFiles => true,
     Keywords => {"System"},
-    PackageImports => {"JSONRPC"})
+    PackageExports => {"JSONRPC"})
 
 ---------------
 -- ChangeLog --
@@ -53,8 +53,6 @@ export {
     -- functions
     "useWebLinks",
     }
-
-exportFrom(JSONRPC, "setLogger")
 
 importFrom(Core, {
         "htmlFilename",
