@@ -94,7 +94,7 @@ webDocDirectory = "https://macaulay2.com/doc/Macaulay2-" | version#"VERSION" | "
 useWebLinks = () -> (
     htmlFilename DocumentTag := t -> (
         webDocDirectory,
-        last oldHtmlFilename t);
+        replace("^common/", "", last oldHtmlFilename t));
     toURL String := url -> replace(
         "^(?:common/)?share/",
         webDocDirectory | "share/", oldToURL url);)
