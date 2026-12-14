@@ -81,12 +81,8 @@ parseLSP = stream -> (
 -- LSP methods --
 -----------------
 
--- mutable hash table containing text of open files
--- keys: uri, values: list of strings (lines of text in file)
-openDocuments = new MutableHashTable
-
-getWord = (txtdoc, pos) -> (
-    line := openDocuments#(txtdoc#"uri")#(pos#"line");
+getWord = (server, txtdoc, pos) -> (
+    line := server#"open documents"#(txtdoc#"uri")#(pos#"line");
     start := stop := pos#"character";
     while start > 0 and match("\\w", line#(start - 1)) do start -= 1;
     while stop < #line - 1 and match("\\w", line#(stop + 1)) do stop += 1;
@@ -141,7 +137,7 @@ usedPackages = text -> unique join(
 -- note: stdout is the channel to the client, so anything a package prints
 -- while loading corrupts it
 loadDocument = (server, uri) -> scan(
-    usedPackages demark(newline, openDocuments#uri),
+    usedPackages demark(newline, server#"open documents"#uri),
     name -> (
         (pkg, err) := trap needsPackage name;
         if err =!= null then logMessage(server#"JSON-RPC server", 0,
@@ -151,23 +147,23 @@ LSPmethods = server -> hashTable {
     "textDocument/didOpen" => (
         {"textDocument"},
         txtdoc -> (
-            openDocuments#(txtdoc#"uri") = lines txtdoc#"text";
+            server#"open documents"#(txtdoc#"uri") = lines txtdoc#"text";
             loadDocument(server, txtdoc#"uri");)),
     "textDocument/didSave" => (
         {"textDocument"},
         txtdoc -> (loadDocument(server, txtdoc#"uri");)),
     "textDocument/didClose" => (
         {"textDocument"},
-        txtdoc -> (remove(openDocuments, txtdoc#"uri");)),
+        txtdoc -> (remove(server#"open documents", txtdoc#"uri");)),
     -- TODO: use incremental changes
     "textDocument/didChange" => (
         {"textDocument", "contentChanges"},
         (txtdoc, changes) -> scan(changes, change ->
-            openDocuments#(txtdoc#"uri") = lines change#"text")) ,
+            server#"open documents"#(txtdoc#"uri") = lines change#"text")) ,
     "textDocument/hover" => (
         {"textDocument", "position"},
         (txtdoc, pos) -> (
-            word := getWord(txtdoc, pos);
+            word := getWord(server, txtdoc, pos);
             hoverdoc := ??(? getValue word);
             if hoverdoc =!= null then hashTable {
                 "contents" => hashTable {
@@ -176,12 +172,12 @@ LSPmethods = server -> hashTable {
     "textDocument/definition" => (
         {"textDocument", "position"},
         (txtdoc, pos) -> (
-            word := getWord(txtdoc, pos);
+            word := getWord(server, txtdoc, pos);
             ??(getLocation getValue word))),
     "textDocument/completion" => (
         {"textDocument", "position"},
         (txtdoc, pos) -> (
-            word := getWord(txtdoc, pos);
+            word := getWord(server, txtdoc, pos);
             completions := apropos("^" | regexQuote word);
             if #completions > 0 then apply(completions,
                 completion -> hashTable {
@@ -200,7 +196,11 @@ globalAssignment LSPServer
 exitCode = 1
 new LSPServer := T -> (
     jserver := new JSONRPCServer;
-    server := new T from {"JSON-RPC server" => jserver};
+    server := new T from {
+        "JSON-RPC server" => jserver,
+        -- mutable hash table containing text of open files
+        -- keys: uri, values: list of strings (lines of text in file)
+        "open documents" => new MutableHashTable};
     lspMethods := LSPmethods server;
     -- install dummy methods
     scanKeys(lspMethods, key ->
