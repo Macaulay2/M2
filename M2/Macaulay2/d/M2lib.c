@@ -125,7 +125,7 @@ static char *M2_completion_generator(const char *text, int state) {
 
 static char **M2_completion(const char *text, int start, int end) {
   (void)start; (void)end;
-  rl_attempted_completion_over = TRUE;
+  rl_attempted_completion_over = true;
   /* if (start > 0 && rl_line_buffer[start-1] == '"') ... filename completion ... */
   return rl_completion_matches(text, M2_completion_generator);
 }
@@ -141,7 +141,7 @@ int system_historyLength() { return history_length; }
 void system_initReadlineVariables(void) {
   static char readline_name[] = "M2";
   static char basic_word_break_characters[] = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~ \t\n\r";
-  rl_catch_signals = FALSE; /* tell readline not to catch signals, such as SIGINT */
+  rl_catch_signals = false; /* tell readline not to catch signals, such as SIGINT */
   rl_readline_name = readline_name;
   rl_attempted_completion_function = M2_completion;
   rl_basic_word_break_characters = basic_word_break_characters;
@@ -155,16 +155,16 @@ static int read_via_readline(char *buf,int len,char *prompt) {
   int r;			/* number of chars to return this time */
   if (len == 0) return 0;
   if (p == NULL) {
-    interrupt_jmp.is_set = TRUE; /* for the interrupt handler */
+    interrupt_jmp.is_set = true; /* for the interrupt handler */
     if (SETJMP(interrupt_jmp.addr)) { /* long jump occurred */
 	 fprintf(stderr,"^C\n");
-	 interrupt_jmp.is_set = FALSE;
+	 interrupt_jmp.is_set = false;
 	 rl_cleanup_after_signal();
 	 rl_free_line_state();
 	 return ERROR;
 	 }
     p = readline(prompt);
-    interrupt_jmp.is_set = FALSE;
+    interrupt_jmp.is_set = false;
     if (p == NULL) return 0;	/* EOF */
     i = 0;
     plen = strlen(p);

@@ -172,7 +172,7 @@ int system_strnumcmp(M2_string s,M2_string t) {
      int slen = s->len, tlen = t->len, i;
      int ret = 0;
      int len = slen < tlen ? slen : tlen;
-     int innumber = FALSE;
+     bool innumber = false;
      unsigned char *sarray = (unsigned char *)s->array;
      unsigned char *tarray = (unsigned char *)t->array;
      for (i=0; i<len; i++) {
@@ -186,15 +186,15 @@ int system_strnumcmp(M2_string s,M2_string t) {
 		      tn=i+1; while(tn<tlen && isdigit((int)tarray[tn])) tn++;
 		      if (sn > tn) return  1;
 		      if (sn < tn) return -1;
-		      innumber = TRUE;
+		      innumber = true;
 		 }
 	  }
-	  else innumber = FALSE;
+	  else innumber = false;
 
 	  if (isalnum(c)) {
 	       if (isalnum(d)) {
 		    unsigned char C = toupper(c), D = toupper(d);
-		    innumber = FALSE;
+		    innumber = false;
 		    if (C < D) return -1;
 		    if (C > D) return 1;
 		    if (ret == 0) {
@@ -207,7 +207,7 @@ int system_strnumcmp(M2_string s,M2_string t) {
 	  else {
 	       if (isalnum(d)) return -1;
 	       else {
-		    innumber = FALSE;
+		    innumber = false;
 		    if (c < d) return -1;
 		    if (c > d) return 1;
 	       }
@@ -296,7 +296,7 @@ M2_string system_readlink(M2_string filename) {
   char *fn = M2_tocharstar(filename);
   int size = 100;
   M2_string s = NULL;
-  while (TRUE) {
+  while (true) {
     char buf[size];
     int r = 
       #ifdef HAVE_READLINK
@@ -591,7 +591,7 @@ M2_string system_readfile(int fd) {
        if ((off_t)(bufsize) != filesize || bufsize > SSIZE_MAX) return NULL; /* file too big */
      }
      text = getmem_atomic(bufsize);
-     while (TRUE) {
+     while (true) {
 	  int n = read(fd,text+size,bufsize-size);
 	  if (ERROR == n) {
 #ifdef EINTR
@@ -660,12 +660,12 @@ char *name;
 	  struct hostent *t;
 	  /* FIXME
 	  if (SETJMP(interrupt_jump)) {
-	       interrupt_jump_set = FALSE;
+	       interrupt_jump_set = false;
 	       return ERROR;
 	  }
-	  else interrupt_jump_set = TRUE; */
+	  else interrupt_jump_set = true; */
 	  t = gethostbyname(name); /* this function is obsolete because it doesn't handle IPv6; we use it only if getaddrinfo is not available */
-	  // interrupt_jump_set = FALSE;
+	  // interrupt_jump_set = false;
 	  if (t == NULL) {
 	       hostname_error_message = hstrerror(h_errno);
 	       return ERROR;
@@ -765,9 +765,9 @@ int openlistener(char *interface0, char *service) {
 int opensocket(char *host, char *service) {
   /* FIXME
   if (SETJMP(interrupt_jump)) {
-    interrupt_jump_set = FALSE;
+    interrupt_jump_set = false;
     return ERROR;
-  } else { interrupt_jump_set = TRUE; }
+  } else { interrupt_jump_set = true; }
   */
 #ifdef HAVE_SOCKET
 #if defined(HAVE_GETADDRINFO) && GETADDRINFO_WORKS
@@ -777,7 +777,7 @@ int opensocket(char *host, char *service) {
   so = socket(addr->ai_family,SOCK_STREAM,0);
   if (ERROR == so) { freeaddrinfo(addr); return ERROR; }
   if (ERROR == connect(so,addr->ai_addr,addr->ai_addrlen)) { freeaddrinfo(addr); close(so); return ERROR; }
-  // interrupt_jump_set = FALSE;
+  // interrupt_jump_set = false;
   freeaddrinfo(addr);
   return so;
 #else
