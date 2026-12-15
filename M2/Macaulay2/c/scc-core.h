@@ -4,6 +4,7 @@
 #define SCC_CORE_H
 
 #include <M2/gc-include.h>
+#include <stdbool.h>
 
 #if defined(__cplusplus)
   extern "C" {

@@ -80,11 +80,11 @@ void init_dictionary(scope v){
      double_T = basictype(double_K);
      package_T = basictype(package_K);
      bool_T = basictype(bool_K);
-     bool_T->body.type.Cname = "char";
+     bool_T->body.type.Cname = "bool";
      true_K->body.symbol.type = bool_T;
-     true_K->body.symbol.Cname = "1";
+     true_K->body.symbol.Cname = "true";
      false_K->body.symbol.type = bool_T;
-     false_K->body.symbol.Cname = "0";
+     false_K->body.symbol.Cname = "false";
      void_T = basictype(void_K);
      returns_T = basictype(returns_K);
      exits_T = basictype(exits_K);

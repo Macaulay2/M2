@@ -129,6 +129,7 @@ static char declarations_header[] = "\
   #include \"newdelete.hpp\"\n\
 #else\n\
   #define BASECLASS\n\
+  #include <stdbool.h>\n\
 #endif\n\
 \n\
 #if defined(__cplusplus)\n\
@@ -140,7 +141,7 @@ static char declarations_header[] = "\
 #endif\n\
 #ifndef SAFEC_basic_typedefs_defined\n\
 #define SAFEC_basic_typedefs_defined\n\
-typedef char M2_bool;\n\
+typedef bool M2_bool;\n\
 struct tagged_union { unsigned short type_; };\n\
 #undef M2_basic_typedefs_defined\n\
 #endif\n\
