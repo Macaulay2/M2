@@ -64,3 +64,8 @@ assert( toSequence locate err === ("currentString",1,2,1,2,1,2) );
 (x, err) = trap parse "1)";
 assert( toString err == "syntax error: unmatched )" );
 assert( toSequence locate err === ("currentString",1,1,1,2,1,1) );
+(x, err) = trap parse ")";
+assert( toString err == "syntax error at ')'" );
+(x, err) = trap parse "\"abc";
+assert( toString err == "EOF in string beginning here" );
+

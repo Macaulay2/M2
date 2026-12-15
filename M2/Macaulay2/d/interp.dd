@@ -65,6 +65,54 @@ endInput := makeProtectedSymbolClosure("end");
 --      else applyEE(method,g)
 --      );
 
+-- the result of reading the next top-level statement from a file
+Statement := {
+     kind:int,
+     tree:ParseTree,			  -- if kind is statementParsed or statementUnmatched
+     terminator:Token			  -- if kind is statementParsed or statementUnmatched
+     };
+statementEOF := 0;
+statementSkipped := 1;			  -- a newline or end of cell was read
+statementTokenError := 2;		  -- a token read error occurred or reading was interrupted
+statementParseError := 3;
+statementUnmatched := 4;		  -- the statement was terminated by a right parenthesis
+statementParsed := 5;
+
+readStatement(file:TokenFile):Statement := (
+     clearSyntaxError();
+     u := peektoken(file,true);
+     if u == errorToken || test(interruptedFlag) then (
+	  gettoken(file,true);
+	  return Statement(statementTokenError,errorTree,u));
+     t := u.word;
+     if t == wordEOF then (
+	  if debugLevel == 123 then stderr <<  "-- EOF token, returning: " << u.position << endl;
+	  return Statement(statementEOF,errorTree,u));
+     if t == NewlineW || t == wordEOC then (
+	  if debugLevel == 123 then stderr <<  "-- " << (if t == NewlineW then "newline" else "end-of-cell") << " token, discarding: " << u.position << endl;
+	  gettoken(file,true);
+	  return Statement(statementSkipped,errorTree,u));
+     previousLineNumber = lineNumber;
+     if debugLevel == 123 then stderr <<  "-- ordinary token, ready to parse: " << u.position << endl;
+     parsed := parse(file,SemicolonW.parse.precedence,true);
+     if parsed == errorTree then return Statement(statementParseError,errorTree,u);
+     if debugLevel == 123 then (
+	  stderr
+	  << "-- parsing successful" << newline
+	  << "-- parse tree size: " << size(parsed) << endl;
+	  );
+     -- { [ (
+     -- get the token that terminated the parsing of the expression
+     -- it has parsing precedence at most that of the semicolon
+     -- so it is end of file, end of cell, newline, semicolon, or one of the right parentheses : ) ] }
+     -- that explains the statementUnmatched case
+     s := gettoken(file,true);
+     if s.word == SemicolonW || s.word == NewlineW || s.word == wordEOC || s.word == wordEOF
+     then Statement(statementParsed,parsed,s)
+     else (
+	  reportSyntaxError(s.position, "syntax error: unmatched " + s.word.name);
+	  Statement(statementUnmatched,parsed,s)));
+
 readeval4(file:TokenFile,printout:bool,dictionary:Dictionary,returnLastvalue:bool,stopIfBreakReturnContinue:bool,returnIfError:bool):Expr := (
      lastvalue := nullE;
      mode := topLevelMode;
@@ -103,11 +151,9 @@ readeval4(file:TokenFile,printout:bool,dictionary:Dictionary,returnLastvalue:boo
 	       if c == int('\n') then stderr << "NEWLINE" else if c >= 0 then stderr << char(c) else stderr << c;
 	       stderr << endl;
 	       );
-	  clearSyntaxError();
-	  u := peektoken(file,true);
+	  stmt := readStatement(file);
 	  interruptPending = false; determineExceptionFlag();
-	  if u == errorToken || test(interruptedFlag) then (
-	       gettoken(file,true);
+	  if stmt.kind == statementTokenError then (
 	       if test(interruptedFlag) then (
 		    if debugLevel == 123 then stderr <<  "-- token read interrupted" << endl;
 		    clearFileError(file);
@@ -127,25 +173,15 @@ readeval4(file:TokenFile,printout:bool,dictionary:Dictionary,returnLastvalue:boo
 		    )
 	       )
 	  else (
-	       t := u.word;
-	       if t == wordEOF then (
-		    if debugLevel == 123 then stderr <<  "-- EOF token, returning: " << u.position << endl;
+	       if stmt.kind == statementEOF then (
 		    return if returnLastvalue then lastvalue else nullE;
 		    )
-	       else if t == NewlineW then (
-		    if debugLevel == 123 then stderr <<  "-- newline token, discarding: " << u.position << endl;
-		    gettoken(file,true);
-		    )
-	       else if t == wordEOC then (
-		    if debugLevel == 123 then stderr <<  "-- end-of-cell token, discarding: " << u.position << endl;
-		    gettoken(file,true);
+	       else if stmt.kind == statementSkipped then (
+		    nothing
 		    )
 	       else (
-	  	    previousLineNumber = lineNumber;
 		    promptWanted = true;
-		    if debugLevel == 123 then stderr <<  "-- ordinary token, ready to parse: " << u.position << endl;
-		    parsed := parse(file,SemicolonW.parse.precedence,true);
-		    if parsed == errorTree then (
+		    if stmt.kind == statementParseError then (
 			 if test(interruptedFlag) then (
 		    	      if debugLevel == 123 then stderr <<  "-- parsing interrupted" << endl;
 		    	      clearFileError(file);
@@ -163,21 +199,11 @@ readeval4(file:TokenFile,printout:bool,dictionary:Dictionary,returnLastvalue:boo
 			      );
 			 )
 		    else (
-			 if debugLevel == 123 then (
-			      stderr
-			      << "-- parsing successful" << newline
-			      << "-- parse tree size: " << size(parsed) << endl;
-			      );
      	       	    	 bumpLineNumber = true;
-			 -- { [ (
-			 -- get the token that terminated the parsing of the expression
-			 -- it has parsing precedence at most that of the semicolon
-			 -- so it is end of file, end of cell, newline, semicolon, or one of the right parentheses : ) ] } 
-			 -- that explains the next error message
-			 s := gettoken(file,true);
-			 if !(s.word == SemicolonW || s.word == NewlineW || s.word == wordEOC || s.word == wordEOF)
+			 parsed := stmt.tree;
+			 s := stmt.terminator;
+			 if stmt.kind == statementUnmatched
 			 then (
-			      reportSyntaxError(s.position, "syntax error: unmatched " + s.word.name);
 			      if stopIfError || returnIfError then return takeSyntaxError();
 			      )
 			 else (
@@ -603,47 +629,45 @@ capture(e:Expr):Expr := (
      else WrongArg(1,"a string"));
 setupfun("capture", capture).Protected = false; -- will be overloaded in m2/examples.m2
 
+ParseTreeSequence := tarray(ParseTree);
+
+-- parse the statements in a string the way the interpreter would
+-- returns null after a syntax error, which takeSyntaxError() then returns
+parseTrees(code:string):(null or ParseTreeSequence) := (
+    numParsed := 0;
+    capacity := 4;
+    result := new ParseTreeSequence len capacity do provide errorTree;
+    stringFile := stringTokenFile("currentString", code);
+    stringFile.posFile.file.fulllines = stdIO.fulllines; -- for TeXmacs mode
+    while true do (
+	stmt := readStatement(stringFile);
+	if stmt.kind == statementEOF then break
+	else if stmt.kind == statementSkipped then nothing
+	else if stmt.kind != statementParsed then return NULL
+	else (
+	    numParsed = numParsed + 1;
+	    -- ran out of space -- time to grow our sequence
+	    if numParsed > capacity then (
+		capacity = 2 * capacity;
+		newResult := new ParseTreeSequence len capacity do (
+		    foreach x in result do provide x;
+		    while true do provide errorTree);
+		result = newResult);
+	    result.(numParsed - 1) = stmt.tree));
+    (null or ParseTreeSequence)(
+	if numParsed == capacity then result
+	else new ParseTreeSequence len numParsed do (
+	    foreach x in result do provide x)));
+
 parse(e:Expr):Expr := (
     when e
     is code:stringCell do (
-	numParsed := 0;
-	capacity := 4;
-	result := Sequence(nullE, nullE, nullE, nullE);
-	clearSyntaxError();
-	stringFile := stringTokenFile("currentString", code.v);
-	stringFile.posFile.file.fulllines = stdIO.fulllines; -- for TeXmacs mode
-        while true do (
-            -- mimic the interpreter
-            t := peektoken(stringFile, true).word;
-            if t == wordEOF then break -- end of string
-            else if t ==  NewlineW || t == wordEOC then (
-                gettoken(stringFile, true);
-                nothing)
-            else (
-                p := parse(stringFile, SemicolonW.parse.precedence, true);
-                if p == errorTree
-                then return takeSyntaxError();
-                s := gettoken(stringFile, true);
-                if !(s.word == SemicolonW || s.word == NewlineW ||
-                    s.word == wordEOC || s.word == wordEOF)
-                then (
-                    reportSyntaxError(s.position,
-                        "syntax error: unmatched " + s.word.name);
-                    return takeSyntaxError())
-                else (
-                    numParsed = numParsed + 1;
-                    -- ran out of space -- time to grow our sequence
-                    if numParsed > capacity then (
-                        capacity = 2 * capacity;
-                        newResult := new Sequence len capacity do (
-                            foreach x in result do provide x;
-                            while true do provide nullE);
-                        result = newResult);
-                    result.(numParsed - 1) = toExpr(p))));
-        if numParsed == 0 then emptyList
-        else if numParsed == capacity then list(result)
-        else list(new Sequence len numParsed do (
-                foreach x in result do provide x)))
+	when parseTrees(code.v)
+	is trees:ParseTreeSequence do (
+	    if length(trees) == 0 then emptyList
+	    else list(new Sequence len length(trees) do (
+		    foreach p in trees do provide toExpr(p))))
+	is null do takeSyntaxError())
     else WrongArgString());
 setupfun("parse", parse);
 
