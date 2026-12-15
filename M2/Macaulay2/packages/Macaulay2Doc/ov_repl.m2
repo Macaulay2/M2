@@ -989,38 +989,42 @@ document { Key => {Pseudocode, PseudocodeClosure},
      SeeAlso => { "disassemble" },
      Subnodes => { TO (value, Pseudocode) },
      }
-document { Key => pseudocode,
-     Headline => "produce the pseudocode for a function",
-     Usage => "pseudocode f",
-     Inputs => { "f" => FunctionClosure },
-     Outputs => { PseudocodeClosure => { "the pseudocode of the function ", TT "f"} },
-     SeeAlso => { disassemble },
-     EXAMPLE lines ///
-	  pseudocode(() -> 2+4*3)
-	  disassemble oo
-	  pseudocode functionBody(() -> 2+4*3)
-	  disassemble oo
-     ///,
-     PARA {
-	  "One can look at specific part of the code by using ", TT "_",":"
-	  },
-     EXAMPLE lines ///
-	  pseudocode resolution
-          oo_4_1_1_0
-	  value oo
-     ///,
-     PARA {
-	  "It may be useful to look at code during debugging, as in the following demonstration."
-	  },
-     EXAMPLE lines ///
-     load "Macaulay2Doc/demos/demo1.m2"
-     code g
-     g 2
-     code current
-     current
-     disassemble current
-     ///
-     }
+doc ///
+  Key
+    pseudocode
+  Headline
+    produce the pseudocode for a function
+  Usage
+    pseudocode f
+  Inputs
+    f:FunctionClosure
+  Outputs
+    :PseudocodeClosure -- the pseudocode of the function @VAR "f"@
+  Description
+    Example
+      pseudocode(() -> 2+4*3)
+      disassemble oo
+      pseudocode functionBody(() -> 2+4*3)
+      disassemble oo
+    Text
+      One can look at specific part of the code by using @CODE "_"@:
+    Example
+      pseudocode resolution
+      oo_4_1_1_0
+      value oo
+    Text
+      It may be useful to look at code during debugging, as in the following
+      demonstration.
+    Example
+      load "Macaulay2Doc/demos/demo1.m2"
+      code g
+      g 2
+      code current
+      current
+      disassemble current
+  SeeAlso
+    disassemble
+///
 document {
     Key => {
 	 disassemble,
