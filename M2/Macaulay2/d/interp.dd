@@ -177,9 +177,8 @@ readeval4(file:TokenFile,printout:bool,dictionary:Dictionary,returnLastvalue:boo
 			 s := gettoken(file,true);
 			 if !(s.word == SemicolonW || s.word == NewlineW || s.word == wordEOC || s.word == wordEOF)
 			 then (
-			      msg := "syntax error: unmatched " + s.word.name;
-			      printErrorMessage(s,msg);
-			      if stopIfError || returnIfError then return Expr(Error(s.position,msg,nullE,false,dummyFrame));
+			      reportSyntaxError(s.position, "syntax error: unmatched " + s.word.name);
+			      if stopIfError || returnIfError then return takeSyntaxError();
 			      )
 			 else (
 			      if localBind(parsed,dictionary) -- assign scopes to tokens, look up symbols; returns false iff an error occurred
@@ -624,11 +623,13 @@ parse(e:Expr):Expr := (
                 p := parse(stringFile, SemicolonW.parse.precedence, true);
                 if p == errorTree
                 then return takeSyntaxError();
-                t = gettoken(stringFile, true).word;
-                if !(t == SemicolonW || t == NewlineW || t == wordEOC ||
-                    t == wordEOF)
-                then return buildErrorPacket("syntax error: unmatched "
-                    + t.name)
+                s := gettoken(stringFile, true);
+                if !(s.word == SemicolonW || s.word == NewlineW ||
+                    s.word == wordEOC || s.word == wordEOF)
+                then (
+                    reportSyntaxError(s.position,
+                        "syntax error: unmatched " + s.word.name);
+                    return takeSyntaxError())
                 else (
                     numParsed = numParsed + 1;
                     -- ran out of space -- time to grow our sequence
