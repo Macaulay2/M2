@@ -76,3 +76,13 @@ assert( last (value \ pseudocode "a := 2; b := a + 1; a * b") == 6 )
 assert( (try pseudocode ";" then false else true) )
 pseudocode "pseudocodeTestSymbol"
 assert not isGlobalSymbol "pseudocodeTestSymbol"
+
+-- pseudocode(File)
+fn = temporaryFileName() | ".m2"
+fn << "a := 2\nb := a + 1\na * b" << endl << close
+c = pseudocode openIn fn
+assert( #c == 3 )
+assert( last (value \ c) == 6 )
+assert( (toSequence locate c#1)_{0, 1} === (fn, 2) )
+assert( (try pseudocode stdout then false else true) )
+removeFile fn

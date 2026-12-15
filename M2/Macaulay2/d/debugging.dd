@@ -12,10 +12,10 @@ dummydebugger(f:Frame,c:Code):Expr := (
 export debuggerpointer := dummydebugger;
 
 -- likewise, the parser is not available until interp.dd
-dummypseudocodeString(s:string):Expr := (
-    Ccode(void, "(void)", s);
+dummypseudocodeSource(e:Expr):Expr := (
+    Ccode(void, "(void)", e);
     nullE);
-export pseudocodeStringPointer := dummypseudocodeString;
+export pseudocodeSourcePointer := dummypseudocodeSource;
 
 
 
@@ -200,8 +200,10 @@ pseudocode(e:Expr):Expr := (
     -- this makes pseudocode(new X from (a -> 2*a)) work
     is s:SpecialExpr     do pseudocode(s.e)
     -- # typical value: pseudocode, String, List
-    is s:stringCell      do pseudocodeStringPointer(s.v)
-    else WrongArg("a string or a function derived from Macaulay2 code"));
+    is s:stringCell      do pseudocodeSourcePointer(e)
+    -- # typical value: pseudocode, File, List
+    is f:file            do pseudocodeSourcePointer(e)
+    else WrongArg("a string, an input file, or a function derived from Macaulay2 code"));
 setupfun("pseudocode", pseudocode);
 
 export filePositionClass := newHashTableWithHash(typeClass, basicListClass);

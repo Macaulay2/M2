@@ -631,16 +631,14 @@ setupfun("capture", capture).Protected = false; -- will be overloaded in m2/exam
 
 ParseTreeSequence := tarray(ParseTree);
 
--- parse the statements in a string the way the interpreter would
+-- parse the statements in a file the way the interpreter would
 -- returns null after a syntax error, which takeSyntaxError() then returns
-parseTrees(code:string):(null or ParseTreeSequence) := (
+parseTrees(file:TokenFile):(null or ParseTreeSequence) := (
     numParsed := 0;
     capacity := 4;
     result := new ParseTreeSequence len capacity do provide errorTree;
-    stringFile := stringTokenFile("currentString", code);
-    stringFile.posFile.file.fulllines = stdIO.fulllines; -- for TeXmacs mode
     while true do (
-	stmt := readStatement(stringFile);
+	stmt := readStatement(file);
 	if stmt.kind == statementEOF then break
 	else if stmt.kind == statementSkipped then nothing
 	else if stmt.kind != statementParsed then return NULL
@@ -658,6 +656,10 @@ parseTrees(code:string):(null or ParseTreeSequence) := (
 	if numParsed == capacity then result
 	else new ParseTreeSequence len numParsed do (
 	    foreach x in result do provide x)));
+parseTrees(code:string):(null or ParseTreeSequence) := (
+    stringFile := stringTokenFile("currentString", code);
+    stringFile.posFile.file.fulllines = stdIO.fulllines; -- for TeXmacs mode
+    parseTrees(stringFile));
 
 parse(e:Expr):Expr := (
     when e
@@ -671,8 +673,8 @@ parse(e:Expr):Expr := (
     else WrongArgString());
 setupfun("parse", parse);
 
-pseudocodeString(code:string):Expr := (
-    when parseTrees(code)
+pseudocodeTrees(parsed:(null or ParseTreeSequence)):Expr := (
+    when parsed
     is trees:ParseTreeSequence do (
 	dc := newStaticLocalDictionaryClosure();
 	result := new Sequence len length(trees) do provide nullE;
@@ -692,7 +694,14 @@ pseudocodeString(code:string):Expr := (
 	globalDictionary = saveGlobalDictionary;
 	if ok then list(result) else takeSyntaxError())
     is null do takeSyntaxError());
-pseudocodeStringPointer = pseudocodeString;
+pseudocodeSource(e:Expr):Expr := (
+    when e
+    is s:stringCell do pseudocodeTrees(parseTrees(s.v))
+    is f:file do (
+	if f.input then pseudocodeTrees(parseTrees(TokenFile(makePosFile(f),NULL)))
+	else WrongArg("an input file"))
+    else WrongArg("a string or an input file"));
+pseudocodeSourcePointer = pseudocodeSource;
 
 normalExit := 0;
 errorExit := 1;
