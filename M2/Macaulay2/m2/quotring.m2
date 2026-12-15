@@ -55,7 +55,15 @@ expression QuotientRing := S -> (
     if hasAttribute(S, ReverseDictionary)
     then expression getAttribute(S, ReverseDictionary)
     else new Divide from { unhold expression ambient S, unhold expression printRels S })
--- TODO: add AfterPrint for QuotientRing
+QuotientRing#AfterPrint = R -> (
+    M := monoid R;
+    (
+        class R,
+        if #M.Options.SkewCommutative > 0 then (", ", #M.Options.SkewCommutative, " skew commutative variable(s)"),
+        if #M.Options.WeylAlgebra > 0 then (", ", #M.Options.WeylAlgebra, " differential variable(s)"),
+        if R.?homogenize then (" and one homogenizing variable")
+    )
+)
 
 -----------------------------------------------------------------------------
 
