@@ -1051,15 +1051,30 @@ document {
 	(disassemble, FunctionClosure),
 	(disassemble, Pseudocode),
 	(disassemble, PseudocodeClosure),
+	(disassemble, String),
+	(disassemble, File),
     },
-     Headline => "disassemble a pseudocode or function",
-     Usage => "disassemble c",
-     Inputs => { "c" => ofClass{Function, Pseudocode} },
-     Outputs => { String => {"the disassembled form of ", TT "c"} },
+     Headline => "disassemble a pseudocode, a function, or Macaulay2 code",
+     Usage => "disassemble c\ndisassemble s",
+     Inputs => {
+	  "c" => ofClass{Function, Pseudocode},
+	  "s" => {"a string or an input file containing Macaulay2 code"}
+	  },
+     Outputs => {
+	  String => {"the disassembled form of ", TT "c"},
+	  List => {"the disassembled form of each statement in ", VAR "s"}
+	  },
      SeeAlso => { pseudocode },
      EXAMPLE lines ///
      disassemble (() -> 1/(1-1))
      disassemble functionBody (() -> 1/(1-1))
+     ///,
+     PARA {
+	  "Given a string or an input file ", VAR "s", " containing Macaulay2 code, ", CODE "disassemble",
+	  " returns a list with the disassembled form of each statement, as produced by ", TO "pseudocode", "."
+	  },
+     EXAMPLE lines ///
+     disassemble "a := 2; a + 1"
      ///,
      PARA {
 	  "It may be useful to disassemble code during debugging, as in the following demonstration."

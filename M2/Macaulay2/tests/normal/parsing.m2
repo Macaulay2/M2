@@ -76,8 +76,9 @@ assert( last (value \ pseudocode "a := 2; b := a + 1; a * b") == 6 )
 assert( (try pseudocode ";" then false else true) )
 pseudocode "pseudocodeTestSymbol"
 assert not isGlobalSymbol "pseudocodeTestSymbol"
+assert( disassemble "a := 2; a + 1" === disassemble \ pseudocode "a := 2; a + 1" )
 
--- pseudocode(File) and parse(File)
+-- pseudocode(File), disassemble(File), and parse(File)
 fn = temporaryFileName() | ".m2"
 fn << "a := 2\nb := a + 1\na * b" << endl << close
 c = pseudocode openIn fn
@@ -85,6 +86,7 @@ assert( #c == 3 )
 assert( last (value \ c) == 6 )
 assert( (toSequence locate c#1)_{0, 1} === (fn, 2) )
 assert( (try pseudocode stdout then false else true) )
+assert( disassemble openIn fn === disassemble \ c )
 t = parse openIn fn
 assert( #t == 3 )
 assert( (toSequence last t#1)_{0, 1} === (fn, 2) )

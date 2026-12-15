@@ -174,6 +174,16 @@ export toList(c:Code):Expr := (
     --
     else toExpr(tostring(c)));
 
+-- the disassembled statements of a string or an input file
+disassembleSource(e:Expr):Expr := (
+    r := pseudocodeSourcePointer(e);
+    when r
+    is l:List do list(new Sequence len length(l.v) do (
+	    foreach x in l.v do
+	    when x is c:PseudocodeClosure do provide toExpr(tostring(c.code))
+	    else provide x))
+    else r);
+
 disassemble(e:Expr):Expr := (
     when e
     -- # typical value: disassemble, PseudocodeClosure, String
@@ -187,7 +197,11 @@ disassemble(e:Expr):Expr := (
     -- e.g. if X = new Type of FunctionClosure is defined,
     -- this makes disassemble(new X from (a -> 2*a)) work
     is s:SpecialExpr       do disassemble(s.e)
-    else WrongArg("a pseudocode or function closure derived from Macaulay2 code"));
+    -- # typical value: disassemble, String, List
+    is s:stringCell        do disassembleSource(e)
+    -- # typical value: disassemble, File, List
+    is f:file              do disassembleSource(e)
+    else WrongArg("a string, an input file, or a pseudocode or function closure derived from Macaulay2 code"));
 setupfun("disassemble", disassemble);
 
 pseudocode(e:Expr):Expr := (
