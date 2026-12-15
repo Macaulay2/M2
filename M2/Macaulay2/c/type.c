@@ -662,12 +662,12 @@ bool istaggedobjecttype(node e){
 
 bool israwpointertype(node e) {
   assert(istype(e));
-  return !!(e->body.type.flags & (raw_pointer_type_F | raw_atomic_pointer_type_F));
+  return e->body.type.flags & (raw_pointer_type_F | raw_atomic_pointer_type_F);
 }
 
 bool israwtype(node e) {
   assert(istype(e));
-  return !!(e->body.type.flags & (raw_type_F | raw_atomic_type_F));
+  return e->body.type.flags & (raw_type_F | raw_atomic_type_F);
 }
 
 bool ispointertype(node e) {

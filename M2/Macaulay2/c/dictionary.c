@@ -175,7 +175,7 @@ void checkfordeferredsymbols(void){
 	  node s = CAR(p);
 	  assertpos(s->tag == symbol_tag,s);
 	  if (s->body.symbol.flags & errmsg_given_F) continue;
-	  bool def = !!(s->body.symbol.flags & (defined_F|import_F));
+	  bool def = s->body.symbol.flags & (defined_F|import_F);
 	  bool dec = type(s) != deferred__T;
 	  if (!def && !dec)
 	       errorpos(s,"symbol never defined nor declared");
