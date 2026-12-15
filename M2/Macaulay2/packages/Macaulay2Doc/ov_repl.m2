@@ -993,13 +993,16 @@ doc ///
   Key
     pseudocode
   Headline
-    produce the pseudocode for a function
+    produce the pseudocode for a function or for Macaulay2 code
   Usage
     pseudocode f
+    pseudocode s
   Inputs
     f:FunctionClosure
+    s:{String,File} -- a string or an input file containing Macaulay2 code
   Outputs
     :PseudocodeClosure -- the pseudocode of the function @VAR "f"@
+    :List -- the pseudocode of each statement in @VAR "s"@
   Description
     Example
       pseudocode(() -> 2+4*3)
@@ -1007,6 +1010,21 @@ doc ///
       pseudocode functionBody(() -> 2+4*3)
       disassemble oo
     Text
+      Given a string or an input file @VAR "s"@ containing Macaulay2 code,
+      @CODE "pseudocode"@ reads its statements as the interpreter would, and
+      returns a list with the pseudocode of each one.  Evaluating them in turn
+      with @TO "value"@ runs the code.
+    Example
+      c = pseudocode "a := 2; a + 1"
+      disassemble \ c
+      value \ c
+    Text
+      All the statements are bound to symbols before any of them is evaluated,
+      so symbols that an earlier statement would make available, for example by
+      loading a package, are not seen by later ones.  Symbols that are not
+      already defined are created in a private dictionary rather than in
+      @TO "User"@, so that inspecting code does not change the session.
+
       One can look at specific part of the code by using @CODE "_"@:
     Example
       pseudocode resolution
@@ -1024,6 +1042,7 @@ doc ///
       disassemble current
   SeeAlso
     disassemble
+    parse
 ///
 document {
     Key => {
