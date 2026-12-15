@@ -79,7 +79,7 @@ M2_arrayint IM2_FreeModule_get_degrees(const FreeModule *F);
 const Matrix *IM2_FreeModule_get_schreyer(const FreeModule *F);
 /* drg: connected rawGetSchreyer*/
 
-M2_bool IM2_FreeModule_is_equal(const FreeModule *F, const FreeModule *G);
+bool IM2_FreeModule_is_equal(const FreeModule *F, const FreeModule *G);
 /* drg: connected === */
 /* Determines if F and G are the same graded module.  If one has a
  * Schreyer order and one does not, but their ranks and degrees are the

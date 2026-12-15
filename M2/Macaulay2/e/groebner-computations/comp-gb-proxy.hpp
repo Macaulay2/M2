@@ -92,9 +92,9 @@ class GBProxy : public GBComputation
     return G->matrix_remainder(m);
   }
 
-  virtual M2_bool matrix_lift(const Matrix *m,
-                              const Matrix /* or null */ **result_remainder,
-                              const Matrix /* or null */ **result_quotient)
+  virtual bool matrix_lift(const Matrix *m,
+                           const Matrix /* or null */ **result_remainder,
+                           const Matrix /* or null */ **result_quotient)
   {
     return G->matrix_lift(m, result_remainder, result_quotient);
   }

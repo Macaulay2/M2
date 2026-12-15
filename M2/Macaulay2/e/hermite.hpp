@@ -83,9 +83,9 @@ class HermiteComputation : public GBComputation
 
   virtual const Matrix /* or null */ *matrix_remainder(const Matrix *m);
 
-  virtual M2_bool matrix_lift(const Matrix *m,
-                              const Matrix /* or null */ **result_remainder,
-                              const Matrix /* or null */ **result_quotient);
+  virtual bool matrix_lift(const Matrix *m,
+                           const Matrix /* or null */ **result_remainder,
+                           const Matrix /* or null */ **result_quotient);
 
   virtual int contains(const Matrix *m);
 

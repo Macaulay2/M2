@@ -379,7 +379,7 @@ M2_string system_errfmt(M2_string filename, int lineno, int colno, int loaddepth
 #endif
 #endif
 
-M2_bool system_fileExists(M2_string name) {
+bool system_fileExists(M2_string name) {
   char *cname = M2_tocharstar(name);
   struct stat buf;
   int r = stat(cname,&buf);
@@ -388,7 +388,7 @@ M2_bool system_fileExists(M2_string name) {
   return r != ERROR;
 }
 
-M2_bool system_fileReadable(M2_string name) {
+bool system_fileReadable(M2_string name) {
   char *cname = M2_tocharstar(name);
   int r = access(cname,R_OK);
   errno = 0;
@@ -396,7 +396,7 @@ M2_bool system_fileReadable(M2_string name) {
   return r != ERROR;
 }
 
-M2_bool system_fileWritable(M2_string name) {
+bool system_fileWritable(M2_string name) {
   char *cname = M2_tocharstar(name);
   int r = access(cname,W_OK);
   errno = 0;
@@ -404,7 +404,7 @@ M2_bool system_fileWritable(M2_string name) {
   return r != ERROR;
 }
 
-M2_bool system_fileExecutable(M2_string name) {
+bool system_fileExecutable(M2_string name) {
   char *cname = M2_tocharstar(name);
   int r = access(cname,X_OK);
   errno = 0;

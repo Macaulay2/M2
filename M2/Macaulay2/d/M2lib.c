@@ -20,7 +20,7 @@ extern void oursignal(int sig, void (*handler)(int));
 int have_arg_no_int = 0;
 
 // TODO: remove this from actors5.d and system.d?
-void system_handleInterruptsSetup(M2_bool handleInterrupts) {
+void system_handleInterruptsSetup(bool handleInterrupts) {
   if (!have_arg_no_int) {
     oursignal(SIGINT,handleInterrupts ? interrupt_handler : SIG_DFL);
   }

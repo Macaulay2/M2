@@ -15,7 +15,7 @@
 
 #include "error.h"
 
-M2_bool rawZZisPrime(gmp_ZZ a)
+bool rawZZisPrime(gmp_ZZ a)
 {
   fmpz_t n;
   fmpz_init(n);
@@ -29,7 +29,7 @@ M2_bool rawZZisPrime(gmp_ZZ a)
   return ret;
 }
 
-M2_bool rawZZisProbablePrime(gmp_ZZ a)
+bool rawZZisProbablePrime(gmp_ZZ a)
 {
   fmpz_t n;
   fmpz_init(n);

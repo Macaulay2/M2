@@ -152,9 +152,9 @@ const Matrix /* or null */ *ReducedGB::matrix_remainder(const Matrix *m)
   return red.to_matrix();
 }
 
-M2_bool ReducedGB::matrix_lift(const Matrix *m,
-                               const Matrix /* or null */ **result_remainder,
-                               const Matrix /* or null */ **result_quotient)
+bool ReducedGB::matrix_lift(const Matrix *m,
+                            const Matrix /* or null */ **result_remainder,
+                            const Matrix /* or null */ **result_quotient)
 {
   if (m->get_ring() != originalR)
     {

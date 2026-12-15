@@ -212,7 +212,7 @@ const Matrix /* or null */ *IM2_Matrix_make_sparse2(
   return Matrix::make_sparse(target, source, deg, rows, cols, entries);
 }
 
-M2_bool IM2_Matrix_is_implemented_as_dense(const Matrix *M)
+bool IM2_Matrix_is_implemented_as_dense(const Matrix *M)
 /* Is the matrix M implemented as dense? */
 {
   (void) M;
@@ -306,7 +306,7 @@ const Matrix* /* or null */ rawMatrixReadMsolveFile(const Ring* R, M2_string fil
 }
 
 /////////////////////////////////////////////////////////////////////
-M2_bool IM2_Matrix_is_zero(const Matrix *M) { return M->is_zero(); }
+bool IM2_Matrix_is_zero(const Matrix *M) { return M->is_zero(); }
 int  // 1 = true, 0 = false, -1 = error
     IM2_Matrix_is_equal(const Matrix *M, const Matrix *N)
 {
@@ -324,7 +324,7 @@ int  // 1 = true, 0 = false, -1 = error
   }
 }
 
-M2_bool IM2_Matrix_is_graded(const Matrix *M) { return M->is_homogeneous(); }
+bool IM2_Matrix_is_graded(const Matrix *M) { return M->is_homogeneous(); }
 const Matrix /* or null */ *IM2_Matrix_concat(const engine_RawMatrixArray Ms)
 {
   try
@@ -658,7 +658,7 @@ const Matrix /* or null */ *rawBasis(
     M2_arrayint hi_degree,
     M2_arrayint wt,
     M2_arrayint vars,
-    M2_bool do_truncation,
+    bool do_truncation,
     int limit)
 {
   return M->Matrix::basis(lo_degree, hi_degree, wt, vars, do_truncation, limit);
@@ -721,7 +721,7 @@ engine_RawMatrixAndInt IM2_Matrix_divide_by_var(const Matrix *M,
 const Matrix *rawMatrixCompress(const Matrix *M) { return M->compress(); }
 
 const Matrix *rawRemoveMonomialFactors(const Matrix *m,
-                                       M2_bool make_squarefree_only)
+                                       bool make_squarefree_only)
 {
   return m->remove_monomial_factors(make_squarefree_only);
 }
@@ -840,16 +840,16 @@ M2Homotopy /* or null */ *rawHomotopy(M2SLEvaluator *Hx,
   }
 }
 
-M2_bool rawHomotopyTrack(M2Homotopy *H,
-                         const MutableMatrix *inputs,
-                         MutableMatrix *outputs,
-                         MutableMatrix *output_extras,
-                         gmp_RR init_dt,
-                         gmp_RR min_dt,
-                         gmp_RR epsilon,  // o.CorrectorTolerance,
-                         int max_corr_steps,
-                         gmp_RR infinity_threshold,
-                         M2_bool checkPrecision)
+bool rawHomotopyTrack(M2Homotopy *H,
+                      const MutableMatrix *inputs,
+                      MutableMatrix *outputs,
+                      MutableMatrix *output_extras,
+                      gmp_RR init_dt,
+                      gmp_RR min_dt,
+                      gmp_RR epsilon,  // o.CorrectorTolerance,
+                      int max_corr_steps,
+                      gmp_RR infinity_threshold,
+                      bool checkPrecision)
 {
   try {
     return H->value().track(inputs,
@@ -903,9 +903,9 @@ M2SLEvaluator /* or null */ *rawSLEvaluatorSpecialize(
   }
 }
 
-M2_bool rawSLEvaluatorEvaluate(M2SLEvaluator *sle,
-                               const MutableMatrix *inputs,
-                               MutableMatrix *outputs)
+bool rawSLEvaluatorEvaluate(M2SLEvaluator *sle,
+                            const MutableMatrix *inputs,
+                            MutableMatrix *outputs)
 {
   try {
     return sle->value().evaluate(inputs, outputs);

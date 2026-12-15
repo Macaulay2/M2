@@ -45,25 +45,25 @@ M2SLEvaluator /* or null */ *rawSLEvaluatorSpecialize(
     const MutableMatrix *parameters);
 M2SLProgram /* or null */ *rawSLProgram(unsigned long nConstantsAndInputs);
 M2_string rawSLEvaluatorToString(M2SLEvaluator *); /* connected */
-M2_bool rawSLEvaluatorEvaluate(M2SLEvaluator *sle,
-                               const MutableMatrix *inputs,
-                               MutableMatrix *outputs);
+bool rawSLEvaluatorEvaluate(M2SLEvaluator *sle,
+                            const MutableMatrix *inputs,
+                            MutableMatrix *outputs);
 M2_string rawHomotopyToString(M2Homotopy *);      /* connected */
 M2_string rawSLProgramToString(M2SLProgram *);    /* connected */
 unsigned int rawSLEvaluatorHash(M2SLEvaluator *); /* connected */
 unsigned int rawHomotopyHash(M2Homotopy *);       /* connected */
 unsigned int rawSLProgramHash(M2SLProgram *);     /* connected */
 
-M2_bool rawHomotopyTrack(M2Homotopy *H,
-                         const MutableMatrix *inputs,
-                         MutableMatrix *outputs,
-                         MutableMatrix *output_extras,
-                         gmp_RR init_dt,
-                         gmp_RR min_dt,
-                         gmp_RR epsilon,  // o.CorrectorTolerance,
-                         int max_corr_steps,
-                         gmp_RR infinity_threshold,
-                         M2_bool checkPrecision);
+bool rawHomotopyTrack(M2Homotopy *H,
+                      const MutableMatrix *inputs,
+                      MutableMatrix *outputs,
+                      MutableMatrix *output_extras,
+                      gmp_RR init_dt,
+                      gmp_RR min_dt,
+                      gmp_RR epsilon,  // o.CorrectorTolerance,
+                      int max_corr_steps,
+                      gmp_RR infinity_threshold,
+                      bool checkPrecision);
 
 gmp_ZZ rawSLPInputGate(M2SLProgram *S);
 gmp_ZZ rawSLPSumGate(M2SLProgram *S, M2_arrayint a);
@@ -81,7 +81,7 @@ unsigned int rawStraightLineProgramHash(StraightLineProgram *);  /* connected */
 const Matrix /* or null */ *rawTrackPaths(StraightLineProgram *slp_pred,
                                           StraightLineProgram *slp_corr,
                                           const Matrix *start_sols,
-                                          M2_bool is_projective,
+                                          bool is_projective,
                                           gmp_RR init_dt,
                                           gmp_RR min_dt,
                                           gmp_RR max_dt,
@@ -102,7 +102,7 @@ PathTracker /* or null */ *rawPathTrackerProjective(const Matrix *,
 M2_string rawPathTrackerToString(PathTracker *); /* connected */
 unsigned int rawPathTrackerHash(PathTracker *);  /* connected */
 void rawSetParametersPT(PathTracker *PT,
-                        M2_bool is_projective,
+                        bool is_projective,
                         gmp_RR init_dt,
                         gmp_RR min_dt,
                         gmp_RR dt_increase_factor,

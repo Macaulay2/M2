@@ -62,9 +62,9 @@ const RingElement *rawMultiplicativeGenerator(const Ring *R);
 
 const RingElement /* or null */ *IM2_RingElement_make_var(const Ring *R, int v);
 
-M2_bool IM2_RingElement_is_zero(const RingElement *a);
+bool IM2_RingElement_is_zero(const RingElement *a);
 
-M2_bool IM2_RingElement_is_equal(const RingElement *a, const RingElement *b);
+bool IM2_RingElement_is_equal(const RingElement *a, const RingElement *b);
 
 engine_RawRingElementPair IM2_RingElement_divmod(const RingElement *a,
                                                  const RingElement *b);
@@ -93,7 +93,7 @@ const RingElement /* or null */ *IM2_RingElement_lift(int *success_return,
    S, and maps it into 'this', while lift goes the other way.
 */
 
-M2_bool IM2_RingElement_is_graded(const RingElement *a);
+bool IM2_RingElement_is_graded(const RingElement *a);
 
 M2_arrayint IM2_RingElement_multidegree(const RingElement *a);
 
@@ -175,8 +175,8 @@ engine_RawRingElementArrayOrNull rawConvolve(engine_RawRingElementArray H,
 
 const RingElement /* or null */ *rawGetPart(const M2_arrayint wts,
                                             const RingElement *f,
-                                            M2_bool lobound_given,
-                                            M2_bool hibound_given,
+                                            bool lobound_given,
+                                            bool hibound_given,
                                             long lobound,
                                             long hibound);
 /* Return the sum of all of the terms t of f, which satisfy: lobound <= wt.t <=
@@ -251,7 +251,7 @@ const RingElement /* or null */ *rawPowerMod(const RingElement *f,
 /**** polynomial ring element routines ************/
 /**************************************************/
 
-M2_bool IM2_RingElement_is_graded(
+bool IM2_RingElement_is_graded(
     const RingElement *a); /* drg: connected rawIsHomogeneous*/
 
 M2_arrayintOrNull IM2_RingElement_multidegree(
@@ -347,8 +347,8 @@ engine_RawRingElementArray rawGetParts(const M2_arrayint wts,
 
 const RingElement /* or null */ *rawGetPart(const M2_arrayint wts,
                                             const RingElement *f,
-                                            M2_bool lobound_given,
-                                            M2_bool hibound_given,
+                                            bool lobound_given,
+                                            bool hibound_given,
                                             long lobound,
                                             long hibound);
 /* Return the sum of all of the terms t of f, which satisfy: lobound <= wt.t <=
