@@ -32,7 +32,7 @@ assert( (parseTree "") === {} );
 assert( (parseTree "x;y\nz") === {{"Token","x"},{"Token","y"},{"Token","z"}} );
 
 -- #4516
-assertParseError = s -> assert match("parse error",
+assertParseError = s -> assert match("syntax error",
     try parse s then "" except err do toString err)
 assertParseError ";"
 assertParseError ";;"

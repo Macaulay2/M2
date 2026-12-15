@@ -9,8 +9,6 @@ use profiler;
 
 import dirname(s:string):string;
 
-dummyError := Error(dummyPosition,"dummy error message",nullE,false,dummyFrame);
-
 export setupargv():void := (
      setupconst("commandLine",toExpr(argv));
      setupconst("environment",toExpr(envp));
@@ -105,6 +103,7 @@ readeval4(file:TokenFile,printout:bool,dictionary:Dictionary,returnLastvalue:boo
 	       if c == int('\n') then stderr << "NEWLINE" else if c >= 0 then stderr << char(c) else stderr << c;
 	       stderr << endl;
 	       );
+	  clearSyntaxError();
 	  u := peektoken(file,true);
 	  interruptPending = false; determineExceptionFlag();
 	  if u == errorToken || test(interruptedFlag) then (
@@ -121,7 +120,7 @@ readeval4(file:TokenFile,printout:bool,dictionary:Dictionary,returnLastvalue:boo
 		    if debugLevel == 123 then stderr <<  "-- token read error" << endl;
 		    promptWanted = true;
 	       	    if fileError(file) then return buildErrorPacket(fileErrorMessage(file));
-	       	    if stopIfError || returnIfError then return buildErrorPacket("--backtrace: token read error--");
+	       	    if stopIfError || returnIfError then return takeSyntaxError();
 		    if isatty(file) || file.posFile.file.fulllines then flushToken(file);
 		    file.posFile.line = file.posFile.line + 1;
 		    file.posFile.column = ushort(0);
@@ -158,7 +157,7 @@ readeval4(file:TokenFile,printout:bool,dictionary:Dictionary,returnLastvalue:boo
 			 else (
 		    	      if debugLevel == 123 then stderr <<  "-- error during parsing" << endl;
 			      if fileError(file) then return buildErrorPacket(fileErrorMessage(file));
-			      if stopIfError || returnIfError then return buildErrorPacket("--backtrace: parse error--");
+			      if stopIfError || returnIfError then return takeSyntaxError();
 			      file.posFile.line = file.posFile.line + 1;
 			      file.posFile.column = ushort(0);
 			      );
@@ -270,7 +269,7 @@ readeval4(file:TokenFile,printout:bool,dictionary:Dictionary,returnLastvalue:boo
 				   else return (
 					if lasterrmsg != dummyError
 					then Expr(lasterrmsg)
-					else buildErrorPacket("error occurred in parsing")))))))));
+					else takeSyntaxError()))))))));
 
 interpreterDepthS := setupvar("interpreterDepth",zeroE);
 export setInterpreterDepth(n:int):void := (
@@ -611,6 +610,7 @@ parse(e:Expr):Expr := (
 	numParsed := 0;
 	capacity := 4;
 	result := Sequence(nullE, nullE, nullE, nullE);
+	clearSyntaxError();
 	stringFile := stringTokenFile("currentString", code.v);
 	stringFile.posFile.file.fulllines = stdIO.fulllines; -- for TeXmacs mode
         while true do (
@@ -623,7 +623,7 @@ parse(e:Expr):Expr := (
             else (
                 p := parse(stringFile, SemicolonW.parse.precedence, true);
                 if p == errorTree
-                then return buildErrorPacket("--backtrace: parse error--");
+                then return takeSyntaxError();
                 t = gettoken(stringFile, true).word;
                 if !(t == SemicolonW || t == NewlineW || t == wordEOC ||
                     t == wordEOF)
