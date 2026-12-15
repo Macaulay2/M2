@@ -273,9 +273,6 @@ AC_SUBST(GCC)			# gets set to yes or no by AC_PROG_CC
 
 AC_PROG_CXX()
 AC_SUBST(GXX)			# gets set to yes or no by AC_PROG_CXX
-
-dnl Fix standards, apply everywhere
-CXXFLAGS="-std=gnu++17 $CXXFLAGS"
 AX_CXX_COMPILE_STDCXX([17], [], [mandatory])
 
 AC_PROG_YACC()
