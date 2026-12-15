@@ -15,7 +15,8 @@ doc ///
       returns a list representing the corresponding concrete syntax tree.
       Each element of the list corresponds a statement.  Except for very simple
       code, they will have a nested structure.  The first element is a tag
-      representing the type of node and later elements are its children.
+      representing the type of node, later elements are its children, and the
+      last element is its location, a @TO FilePosition@.
 
       Consider the following:
     Example
