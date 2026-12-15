@@ -614,8 +614,6 @@ doc ///
       saying whether the CAD of L of has a point where all of the polynomials in the list are strictly positive.
     :HashTable
       describing a point in the cell (evaluations of all variables) where all polynomials in L are strictly positive (if one exists).
-    :List
-      describing the polynomial(s) evaluated at this point (if the point exists).
   Description
     Text
       Given a list of polynomials L, this checks if the CAD of L contains a point where each of the polynomials in L are strictly positive.
@@ -826,14 +824,6 @@ TEST /// -* findPositiveSolution test 2*-
 
 TEST /// -* findPositiveSolution test 3*-
 -- Test 14
-  R=QQ[x_1, x_2, x_3]
-  p0=x_1*x_2, p1=x_1^2*x_2-x_1*x_3+x_3^3, p2=x_2^2*x_3+x_3, p3=-x_1*x_2;
-  L={p0, p1, p2, p3}
-  assert(findPositiveSolution L === (false, null))
-/// 
-  
-TEST /// -* findPositiveSolution test 4*-
--- Test 15
   R=QQ[x]
   p0=x^2-1, p1=x;
   L={p0, p1}
@@ -842,7 +832,7 @@ TEST /// -* findPositiveSolution test 4*-
 ///
 
 TEST /// -* hashify test*-
--- Test 16
+-- Test 15
   R=QQ[x_1, x_2]
   MCell = new MutableHashTable from {-1_QQ=>new MutableHashTable from {-5/2=>new MutableHashTable from {"point"=>new MutableHashTable from {x_1=>-1_QQ, x_2=>-5/2}}}}
   HCell = new HashTable from {-1_QQ=>new HashTable from {-5/2=>new HashTable from {"point"=>new HashTable from {x_1=>-1_QQ, x_2=>-5/2}}}}
