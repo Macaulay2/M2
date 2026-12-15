@@ -630,10 +630,11 @@ capture(e:Expr):Expr := (
 setupfun("capture", capture).Protected = false; -- will be overloaded in m2/examples.m2
 
 ParseTreeSequence := tarray(ParseTree);
+ParseTreeSequenceOrNull := null or ParseTreeSequence;
 
 -- parse the statements in a file the way the interpreter would
 -- returns null after a syntax error, which takeSyntaxError() then returns
-parseTrees(file:TokenFile):(null or ParseTreeSequence) := (
+parseTrees(file:TokenFile):ParseTreeSequenceOrNull := (
     numParsed := 0;
     capacity := 4;
     result := new ParseTreeSequence len capacity do provide errorTree;
@@ -652,28 +653,35 @@ parseTrees(file:TokenFile):(null or ParseTreeSequence) := (
 		    while true do provide errorTree);
 		result = newResult);
 	    result.(numParsed - 1) = stmt.tree));
-    (null or ParseTreeSequence)(
+    ParseTreeSequenceOrNull(
 	if numParsed == capacity then result
 	else new ParseTreeSequence len numParsed do (
 	    foreach x in result do provide x)));
-parseTrees(code:string):(null or ParseTreeSequence) := (
+parseTrees(code:string):ParseTreeSequenceOrNull := (
     stringFile := stringTokenFile("currentString", code);
     stringFile.posFile.file.fulllines = stdIO.fulllines; -- for TeXmacs mode
     parseTrees(stringFile));
 
-parse(e:Expr):Expr := (
+-- apply f to the statements of a string or an input file
+withParseTrees(e:Expr, f:function(ParseTreeSequenceOrNull):Expr):Expr := (
     when e
-    is code:stringCell do (
-	when parseTrees(code.v)
-	is trees:ParseTreeSequence do (
-	    if length(trees) == 0 then emptyList
-	    else list(new Sequence len length(trees) do (
-		    foreach p in trees do provide toExpr(p))))
-	is null do takeSyntaxError())
-    else WrongArgString());
+    is s:stringCell do f(parseTrees(s.v))
+    is o:file do (
+	if o.input then f(parseTrees(TokenFile(makePosFile(o),NULL)))
+	else WrongArg("an input file"))
+    else WrongArg("a string or an input file"));
+
+parseToExpr(parsed:ParseTreeSequenceOrNull):Expr := (
+    when parsed
+    is trees:ParseTreeSequence do (
+	if length(trees) == 0 then emptyList
+	else list(new Sequence len length(trees) do (
+		foreach p in trees do provide toExpr(p))))
+    is null do takeSyntaxError());
+parse(e:Expr):Expr := withParseTrees(e, parseToExpr);
 setupfun("parse", parse);
 
-pseudocodeTrees(parsed:(null or ParseTreeSequence)):Expr := (
+pseudocodeTrees(parsed:ParseTreeSequenceOrNull):Expr := (
     when parsed
     is trees:ParseTreeSequence do (
 	dc := newStaticLocalDictionaryClosure();
@@ -694,13 +702,7 @@ pseudocodeTrees(parsed:(null or ParseTreeSequence)):Expr := (
 	globalDictionary = saveGlobalDictionary;
 	if ok then list(result) else takeSyntaxError())
     is null do takeSyntaxError());
-pseudocodeSource(e:Expr):Expr := (
-    when e
-    is s:stringCell do pseudocodeTrees(parseTrees(s.v))
-    is f:file do (
-	if f.input then pseudocodeTrees(parseTrees(TokenFile(makePosFile(f),NULL)))
-	else WrongArg("an input file"))
-    else WrongArg("a string or an input file"));
+pseudocodeSource(e:Expr):Expr := withParseTrees(e, pseudocodeTrees);
 pseudocodeSourcePointer = pseudocodeSource;
 
 normalExit := 0;
