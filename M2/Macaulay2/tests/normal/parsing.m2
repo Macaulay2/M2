@@ -56,3 +56,11 @@ assert( (locations "x;y\nz") === {("currentString",1,0,1,1,1,0),("currentString"
 assert( toSequence last (first parse "x + y")#3 === ("currentString",1,4,1,5,1,4) );
 assert( class last first parse "x" === FilePosition );
 assert( (first parse "for x from y do z")#2 === {"dummy",null} );
+
+-- errors
+(x, err) = trap parse "1+";
+assert( toString err == "syntax error at '-*end of file*-'" );
+assert( toSequence locate err === ("currentString",1,2,1,2,1,2) );
+(x, err) = trap parse "1)";
+assert( toString err == "syntax error: unmatched )" );
+assert( toSequence locate err === ("currentString",1,1,1,2,1,1) );
