@@ -671,6 +671,29 @@ parse(e:Expr):Expr := (
     else WrongArgString());
 setupfun("parse", parse);
 
+pseudocodeString(code:string):Expr := (
+    when parseTrees(code)
+    is trees:ParseTreeSequence do (
+	dc := newStaticLocalDictionaryClosure();
+	result := new Sequence len length(trees) do provide nullE;
+	-- so that new local symbols enlarge dc.frame
+	saveLocalFrame := localFrame;
+	localFrame = dc.frame;
+	-- so that new global symbols don't end up in the user's dictionaries
+	saveGlobalDictionary := globalDictionary;
+	globalDictionary = newGlobalDictionary();
+	globalDictionary.outerDictionary = saveGlobalDictionary;
+	ok := true;
+	foreach p at i in trees do if ok then (
+	    if localBind(p, dc.dictionary)
+	    then result.i = Expr(PseudocodeClosure(dc.frame, convert(p)))
+	    else ok = false);
+	localFrame = saveLocalFrame;
+	globalDictionary = saveGlobalDictionary;
+	if ok then list(result) else takeSyntaxError())
+    is null do takeSyntaxError());
+pseudocodeStringPointer = pseudocodeString;
+
 normalExit := 0;
 errorExit := 1;
 interruptExit := 2;					    -- see also M2lib.c

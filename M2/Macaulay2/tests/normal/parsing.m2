@@ -69,3 +69,10 @@ assert( toString err == "syntax error at ')'" );
 (x, err) = trap parse "\"abc";
 assert( toString err == "EOF in string beginning here" );
 
+-- pseudocode(String)
+assert( (pseudocode "") === {} )
+assert( class \ pseudocode "x;y\nz" === {PseudocodeClosure, PseudocodeClosure, PseudocodeClosure} )
+assert( last (value \ pseudocode "a := 2; b := a + 1; a * b") == 6 )
+assert( (try pseudocode ";" then false else true) )
+pseudocode "pseudocodeTestSymbol"
+assert not isGlobalSymbol "pseudocodeTestSymbol"

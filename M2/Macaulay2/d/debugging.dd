@@ -11,6 +11,12 @@ dummydebugger(f:Frame,c:Code):Expr := (
     nullE);
 export debuggerpointer := dummydebugger;
 
+-- likewise, the parser is not available until interp.dd
+dummypseudocodeString(s:string):Expr := (
+    Ccode(void, "(void)", s);
+    nullE);
+export pseudocodeStringPointer := dummypseudocodeString;
+
 
 
 export tostring(c:Code):string := (
@@ -193,7 +199,9 @@ pseudocode(e:Expr):Expr := (
     -- e.g. if X = new Type of FunctionClosure is defined,
     -- this makes pseudocode(new X from (a -> 2*a)) work
     is s:SpecialExpr     do pseudocode(s.e)
-    else WrongArg("a function derived from Macaulay2 code"));
+    -- # typical value: pseudocode, String, List
+    is s:stringCell      do pseudocodeStringPointer(s.v)
+    else WrongArg("a string or a function derived from Macaulay2 code"));
 setupfun("pseudocode", pseudocode);
 
 export filePositionClass := newHashTableWithHash(typeClass, basicListClass);
