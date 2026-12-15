@@ -53,9 +53,9 @@ static void undefine(node s){
 
 void init_dictionary(scope v){
      unsigned int i;
-     keyword_T = newtype(NULL,NULL,TRUE);
+     keyword_T = newtype(NULL,NULL,true);
      interntype(keyword_T);
-     type__T = newtype(NULL,NULL,TRUE);
+     type__T = newtype(NULL,NULL,true);
      interntype(type__T);
      #define register_keyword(name,S,K) {			\
 	  node sym = newsymbol(S = UniqueString(name),		\
@@ -298,7 +298,7 @@ char *totoken(char *s){
 	       case '}': laydown("rbrace",&p); break;
 	       case '.': laydown("period",&p); break;
 	       case ',': laydown("comma",&p); break;
-	       default : assert(FALSE);
+	       default : assert(false);
 	       }
 	  assert(p < buf + sizeof(buf));
 	  }
