@@ -2,6 +2,7 @@
 
 needs "methods.m2"
 needs "remember.m2"
+needs "set.m2"
 
 -- This version of 'run' doesn't handle pipes or redirection, of course
 -- but it's an advantage to have this facility without depending on an outside shell.
@@ -205,11 +206,16 @@ searchPrefixPath = mapper -> (
 -- { prefix => { "package table" => { pkgname => < result of makePackageInfo > } } } *-
 installedPackagesByPrefix = new MutableHashTable
 
-allPackages = () -> unique sort join(
-    separate(" ", version#"packages"),
-    flatten for prefix in
-    keys installedPackagesByPrefix list
-    keys installedPackagesByPrefix#prefix#"package table")
+distributedPackages := set separate(" ", version#"packages")
+
+allPackages = () -> (
+    pkgs := distributedPackages;
+    scan(values installedPackagesByPrefix, entry ->
+	pkgs = merge(pkgs, entry#"package table", last));
+    sort keys pkgs)
+
+isPackageName = name -> distributedPackages#?name or any(
+    values installedPackagesByPrefix, entry -> entry#"package table"#?name)
 
 getDBkeys := dbfn -> (
      dbkeys := new MutableHashTable;
