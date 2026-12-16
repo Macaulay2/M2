@@ -14,6 +14,7 @@ response = fromJSON handleRequest(server, makeRequest("textDocument/completion",
 completions = response#"result"
 assert BinaryOperation(symbol >, #response#"result", 0)
 assert all(response#"result", completion -> match("^ring", completion#"label"))
+assert all(response#"result", completion -> completion#"data" == completion#"label")
 
 -- after textDocument/didChange
 handleRequest(server, makeRequest("textDocument/didChange",
@@ -63,3 +64,19 @@ scan(#kindTests, i -> (
         kinds := hashTable apply(response#"result",
             completion -> completion#"label" => completion#"kind");
         assert Equation(kinds#(kindTests#i#0), kindTests#i#1)))
+
+-- completionItem/resolve adds the headline and documentation
+response = fromJSON handleRequest(server, makeRequest("completionItem/resolve",
+        hashTable {"label" => "ideal", "kind" => 3, "data" => "ideal"}, 3))
+assert Equation(response#"result"#"label", "ideal")
+assert Equation(response#"result"#"kind", 3)
+assert Equation(response#"result"#"data", "ideal")
+assert Equation(response#"result"#"detail", "make an ideal")
+assert Equation(response#"result"#"documentation"#"kind", "markdown")
+
+-- items with no headline or documentation are returned unchanged
+response = fromJSON handleRequest(server, makeRequest("completionItem/resolve",
+        hashTable {"label" => "notAGlobalSymbol", "kind" => 6}, 4))
+assert(response#"result" === hashTable {
+        "label" => "notAGlobalSymbol", "kind" => 6})
+assert not isGlobalSymbol "notAGlobalSymbol"

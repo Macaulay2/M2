@@ -55,6 +55,7 @@ export {
     }
 
 importFrom(Core, {
+        "headline",
         "htmlFilename",
         "isPackageLoaded",
         "markdown",
@@ -110,6 +111,13 @@ getWord = (server, txtdoc, pos) -> (
     substring(line, start, stop - start + 1))
 
 getValue = word -> if isGlobalSymbol word then value getGlobalSymbol word
+
+-- the brief documentation of word as an LSP MarkupContent object
+getDocumentation = word -> (
+    doc := ??(? getValue word);
+    if doc =!= null then hashTable {
+        "kind" => "markdown",
+        "value" => markdown doc})
 
 toLocation = method()
 toLocation FilePosition := pos -> hashTable {
@@ -190,12 +198,8 @@ LSPmethods = server -> hashTable {
     "textDocument/hover" => (
         {"textDocument", "position"},
         (txtdoc, pos) -> (
-            word := getWord(server, txtdoc, pos);
-            hoverdoc := ??(? getValue word);
-            if hoverdoc =!= null then hashTable {
-                "contents" => hashTable {
-                    "kind" => "markdown",
-                    "value" => markdown hoverdoc}})),
+            doc := getDocumentation getWord(server, txtdoc, pos);
+            if doc =!= null then hashTable {"contents" => doc})),
     "textDocument/definition" => (
         {"textDocument", "position"},
         (txtdoc, pos) -> (
@@ -209,7 +213,21 @@ LSPmethods = server -> hashTable {
             if #completions > 0 then apply(completions,
                 completion -> hashTable {
                     "label" => completion,
-                    "kind" => kind value completion}))),
+                    "kind" => kind value completion,
+                    -- some clients (e.g., eglot) only resolve items with data
+                    "data" => completion}))),
+    -- headlines and documentation are slow to look up, so they're only added
+    -- to the items the client asks about
+    "completionItem/resolve" => (
+        {"label", "kind", "data"},
+        (label, k, data) -> hashTable select({
+                "label" => label,
+                "kind" => k,
+                "data" => data,
+                "detail" => if isGlobalSymbol label
+                then headline getGlobalSymbol label,
+                "documentation" => getDocumentation label},
+            item -> item#1 =!= null)),
     }
 
 ---------------------
@@ -245,7 +263,8 @@ new LSPServer := T -> (
                         "save" => true},
                     "hoverProvider" => true,
                     "definitionProvider" => true,
-                    "completionProvider" => hashTable {},
+                    "completionProvider" => hashTable {
+                        "resolveProvider" => true},
                     },
                 "serverInfo" => hashTable {
                     "name" => "Macaulay2 Language Server",
