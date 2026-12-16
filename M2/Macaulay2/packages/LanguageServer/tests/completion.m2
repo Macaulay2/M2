@@ -65,6 +65,33 @@ scan(#kindTests, i -> (
             completion -> completion#"label" => completion#"kind");
         assert Equation(kinds#(kindTests#i#0), kindTests#i#1)))
 
+-- packages that aren't loaded are offered too, without creating symbols
+pkg = first select(separate(" ", version#"packages"), p -> not isGlobalSymbol p)
+handleRequest(server, makeRequest("textDocument/didChange",
+        hashTable {
+            "textDocument" => hashTable {"uri" => uri},
+            "contentChanges" => {hashTable {
+                    "text" => substring(pkg, 0, #pkg - 1) | newline}}}))
+response = fromJSON handleRequest(server, makeRequest("textDocument/completion",
+        hashTable {
+            "textDocument" => hashTable {"uri" => uri},
+            "position" => hashTable {"line" => 0, "character" => 0}}, 20))
+kinds = hashTable apply(response#"result",
+    completion -> completion#"label" => completion#"kind")
+assert Equation(kinds#pkg, 9)
+assert not isGlobalSymbol pkg
+
+-- loaded packages are listed once
+handleRequest(server, makeRequest("textDocument/didChange",
+        hashTable {
+            "textDocument" => hashTable {"uri" => uri},
+            "contentChanges" => {hashTable {"text" => "Cor\n"}}}))
+response = fromJSON handleRequest(server, makeRequest("textDocument/completion",
+        hashTable {
+            "textDocument" => hashTable {"uri" => uri},
+            "position" => hashTable {"line" => 0, "character" => 1}}, 21))
+assert Equation(#select(response#"result", item -> item#"label" == "Core"), 1)
+
 -- completionItem/resolve adds the headline and documentation
 response = fromJSON handleRequest(server, makeRequest("completionItem/resolve",
         hashTable {"label" => "ideal", "kind" => 3, "data" => "ideal"}, 3))

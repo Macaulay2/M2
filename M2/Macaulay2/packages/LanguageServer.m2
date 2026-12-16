@@ -55,6 +55,7 @@ export {
     }
 
 importFrom(Core, {
+        "allPackages",
         "headline",
         "htmlFilename",
         "isPackageLoaded",
@@ -208,12 +209,17 @@ LSPmethods = server -> hashTable {
     "textDocument/completion" => (
         {"textDocument", "position"},
         (txtdoc, pos) -> (
-            word := getWord(server, txtdoc, pos);
-            completions := apropos("^" | regexQuote word);
+            pattern := "^" | regexQuote getWord(server, txtdoc, pos);
+            completions := unique join(toString \ apropos pattern,
+                select(allPackages(), pkg -> match(pattern, pkg)));
             if #completions > 0 then apply(completions,
                 completion -> hashTable {
                     "label" => completion,
-                    "kind" => kind value completion,
+                    "kind" => (
+                        if isGlobalSymbol completion
+                        then kind getValue completion
+                        -- the only non-symbols are packages that aren't loaded
+                        else kind Core),
                     -- some clients (e.g., eglot) only resolve items with data
                     "data" => completion}))),
     -- headlines and documentation are slow to look up, so they're only added
