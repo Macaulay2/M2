@@ -399,10 +399,13 @@ fetchAnyRawDocumentation = method()
 fetchAnyRawDocumentation DocumentTag := tag  -> (
     rawdoc := fetchRawDocumentation getPrimaryTag tag;
     if rawdoc =!= null then rawdoc else fetchAnyRawDocumentation format tag)
--- TODO: if Package$Core was the same as Macaulay2Doc, this would not be necessary
-fetchAnyRawDocumentation String      := fkey -> scan(prepend("Macaulay2Doc", loadedPackages), pkg -> (
-	rawdoc := fetchRawDocumentation getPrimaryTag makeDocumentTag(fkey, Package => pkg);
-	if rawdoc =!= null then break rawdoc))
+fetchAnyRawDocumentation String      := fkey -> (
+    fkey = format makeDocumentTag(fkey, Package => "Macaulay2Doc");
+    scan(prepend("Macaulay2Doc", loadedPackages), pkg -> (
+	    rawdoc := fetchRawDocumentation(toString pkg, fkey);
+	    if rawdoc =!= null and rawdoc#?PrimaryTag
+	    then rawdoc = fetchRawDocumentation rawdoc#PrimaryTag;
+	    if rawdoc =!= null then break rawdoc)))
 
 -----------------------------------------------------------------------------
 -- store and fetch Processed Documentation
