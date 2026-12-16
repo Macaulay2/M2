@@ -168,9 +168,9 @@ polarizedK3surface VerraFourfold := o -> X -> (
 );
 
 restoreLatticePolarization = X -> (
-    S := surface X;
-    if not (instance(X,VerraFourfold) and X.cache#?(S,"LatticePolarizationData") and computationStatus X == 2) then return;
-    (C,M) := X.cache#(S,"LatticePolarizationData");
+    k := if instance(X,VerraFourfold) then (surface X,"LatticePolarizationData") else if instance(X,DoublySpecialCubicFourfold) then append(surfaces X,"LatticePolarizationData") else return;
+    if not (X.cache#?k and computationStatus X == 2) then return;
+    (C,M) := X.cache#k;
     E := polarizedK3surface X;
     Utilde := underlyingK3 E;
     if not (ring ambient C === ring ambient Utilde and isSubset(C,Utilde)) then return;

@@ -847,7 +847,7 @@ runExampleTest = (i,charK,degS,gS,dX,degU,gU,chiOU,ambW,degW,gW,degL,degC,gK3,M)
     assert(f === null or (dim target f == gK3 and f#"image" =!= null and sectionalGenus image f == gK3));
     assert(f === null or ideal projectiveVariety E === ideal image f);
     assert instance(projectiveVariety E, SurfaceAssociatedToRationalFourfold);
-    assert(isFanoMapStandard X and fanoMapDSCF X === mu);
+    assert(isFanoMapStandard X and fanoRationalMap X === mu);
     assert(E#"LatticePolarization" === null);
     polarizedK3surface(X,Verbose=>true);
     assert(E#"LatticePolarization" =!= null);

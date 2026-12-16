@@ -737,7 +737,7 @@ toExternalString HodgeSpecialFourfold := X -> (
     local mu;
     if instance(X,DoublySpecialCubicFourfold) then (
         if not (S.cache#?("FanoMapDSCF",T) and isFanoMapStandard X) then return s | "X))()";
-        mu = fanoMapDSCF X;
+        mu = fanoRationalMap X;
     ) else (
         if not S.cache#?("fanoMap",V) then return s | "X))()";
         mu = fanoMap X;
@@ -812,9 +812,9 @@ toExternalString HodgeSpecialFourfold := X -> (
             s = s | ///U.cache#"MapToMinimalK3Surface" = (Hom(U,projectiveVariety ringAmbientUtilde)) /// | toRingAmbientW Psi | ";" | newline;
             s = s | ///forceImage(U.cache#"MapToMinimalK3Surface",/// | toRingAmbientUtilde image Psi | ");" | newline;
         );
-        if instance(X,VerraFourfold) and computationStatus X == 4 then (
-            pol := latticePolarization X.cache#(S,"polarizedK3surface");
-            s = s | ///X.cache#(S,"LatticePolarizationData") = (/// | toRingAmbientUtilde pol#"specialCurve" | "," | toString latticeMatrix pol | ");" | newline;
+        if (instance(X,VerraFourfold) or instance(X,DoublySpecialCubicFourfold)) and computationStatus X == 4 then (
+            pol := latticePolarization polarizedK3surface X;
+            s = s | ///X.cache#/// | (if instance(X,VerraFourfold) then ///(S,"LatticePolarizationData")/// else ///(S,T,"LatticePolarizationData")///) | /// = (/// | toRingAmbientUtilde pol#"specialCurve" | "," | toString latticeMatrix pol | ");" | newline;
         );
     );
     s | "X))()"

@@ -110,6 +110,9 @@ fanoMap (HodgeSpecialFourfold,ZZ,ZZ) := o -> (X,e,sat) -> (
     return mu;
 );
 
+fanoRationalMap = method(Options => {Verbose => false});
+fanoRationalMap HodgeSpecialFourfold := o -> X -> rationalMap fanoMap(X,Verbose=>o.Verbose);
+
 fanoMapUsingSingular = method(Options => {Verbose => false});
 fanoMapUsingSingular (HodgeSpecialFourfold,ZZ,ZZ) := o -> (X,e,sat) -> (
     Singular := findProgram("Singular", "Singular --help");
@@ -167,15 +170,14 @@ fanoMapUsingSingular (HodgeSpecialFourfold,ZZ,ZZ) := o -> (X,e,sat) -> (
 ------------------- Fano maps for D. S. C. F. --------------------------
 ------------------------------------------------------------------------
 
-fanoMapDSCF = method(Options => {Verify => true, Verbose => true});
-fanoMapDSCF DoublySpecialCubicFourfold := o -> X -> (
+fanoRationalMap DoublySpecialCubicFourfold := o -> X -> (
     (S,T) := surfaces X;
     if S.cache#?("FanoMapDSCF",T) then return S.cache#("FanoMapDSCF",T);
-    if isFanoMapStandard X then return S.cache#("FanoMapDSCF",T) = fanoMapDSCFstandard(X,Verify=>o.Verify,Verbose=>o.Verbose);
-    if isFanoMapToP2xP2 X then return S.cache#("FanoMapDSCF",T) = fanoMapDSCFtoP2xP2(X,Verify=>o.Verify,Verbose=>o.Verbose);
+    if isFanoMapStandard X then return S.cache#("FanoMapDSCF",T) = fanoMapDSCFstandard(X,Verify=>true,Verbose=>o.Verbose);
+    if isFanoMapToP2xP2 X then return S.cache#("FanoMapDSCF",T) = fanoMapDSCFtoP2xP2(X,Verify=>true,Verbose=>o.Verbose);
     -- error "no Fano map type detected";
     setFanoMapToBeStandard(X,Verbose=>o.Verbose);
-    fanoMapDSCF(X,Verify=>o.Verify,Verbose=>o.Verbose)
+    fanoRationalMap(X,Verbose=>o.Verbose)
 );
 
 fanoMapDSCFstandard = method(Options => {Verify => true, Verbose => true});
@@ -465,7 +467,7 @@ getCachedFanoMapIfCompatible (DoublySpecialCubicFourfold,Thing) := (X,FanoMapTyp
     );
 );
 
-fanoMap DoublySpecialCubicFourfold := o -> X -> toLegacyRationalMap fanoMapDSCF(X,Verify=>o.RaiseError,Verbose=>o.Verbose); -- for compatibility
+fanoMap DoublySpecialCubicFourfold := o -> X -> toLegacyRationalMap fanoRationalMap(X,Verbose=>o.Verbose); -- for compatibility
 
 ------------------------------------------------------------------------
 ------------------- Fano maps for Verra fourfolds ----------------------
@@ -486,8 +488,7 @@ configureStandardFanoMap (VerraFourfold,ZZ) := o -> (X,d) -> (
 
 -- D meets each PP^3 spanned by a fiber of the quadric fibration with section in a plane, where the hypersurfaces of degree d with
 -- multiplicity d-1 along D containing S restrict to the projection from the point of S: the generic fiber is expected to be a line
-fanoMapVerra = method(Options => {Verbose => false});
-fanoMapVerra VerraFourfold := o -> X -> (
+fanoRationalMap VerraFourfold := o -> X -> (
     S := surface X;
     V := ambientFivefold X;
     if S.cache#?("fanoMap",V) then return rationalMap S.cache#("fanoMap",V);
@@ -517,7 +518,7 @@ fanoMapVerra VerraFourfold := o -> X -> (
     mu
 );
 
-fanoMap VerraFourfold := o -> X -> toLegacyRationalMap fanoMapVerra(X,Verbose=>o.Verbose); -- for compatibility
+fanoMap VerraFourfold := o -> X -> toLegacyRationalMap fanoRationalMap(X,Verbose=>o.Verbose); -- for compatibility
 
 isFanoMapStandard VerraFourfold := X -> true; -- only the standard Fano map is currently available for Verra fourfolds
 isFanoMapToP2xP2 VerraFourfold := X -> false;

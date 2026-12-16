@@ -415,7 +415,7 @@ describeMirrorFourfoldAndK3 = method();
 describeMirrorFourfoldAndK3 HodgeSpecialFourfold := X -> (
     s := computationStatus X;
     if s <= 0 then return ("","");
-    mu := if instance(X,DoublySpecialCubicFourfold) then fanoMapDSCF(X,Verbose=>true) else rationalMap fanoMap(X,Verbose=>true); -- already in cache
+    mu := fanoRationalMap(X,Verbose=>true); -- already in cache
     W := target mu;
     U := surfaceDeterminingInverseOfFanoMap(X,Verbose=>true); -- already in cache
     (netW,texW) := if isDeformationP2P2 W then (

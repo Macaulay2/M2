@@ -327,7 +327,7 @@ assert(degree U == 19 and sectionalGenus U == 15 and euler hilbertPolynomial U =
 W = target mu;
 assert(W == mirrorFourfold X);
 assert isDeformationP2P2 mirrorFourfold X
-assert(isFanoMapToP2xP2 X and fanoMapDSCF X === mu);
+assert(isFanoMapToP2xP2 X and fanoRationalMap X === mu);
 assert(E#"LatticePolarization" === null);
 polarizedK3surface(X,Verbose=>true);
 assert(E#"LatticePolarization" =!= null);
@@ -342,7 +342,7 @@ E' = polarizedK3surface(X,Verbose=>true,Strategy=>("Inverse","MapFromW-Virtual")
 W' = mirrorFourfold X;
 U' = (building E')_1;
 assert(not isDeformationP2P2 W');
-assert(isFanoMapStandard X and fanoMapDSCF X === first building E');
+assert(isFanoMapStandard X and fanoRationalMap X === first building E');
 assert(E'#"LatticePolarization" === null);
 polarizedK3surface(X,Verbose=>true);
 assert(E'#"LatticePolarization" =!= null);
@@ -576,7 +576,7 @@ TEST /// -- test 38 -- Fano map, associated K3 surface, and storage of Verra fou
 debug SpecialFanoFourfolds;
 K = ZZ/65521;
 X = verraFourfold surface({[1,2]},K);
-mu = fanoMapVerra(X,Verbose=>true);
+mu = fanoRationalMap(X,Verbose=>true);
 assert(dim ambient target mu == 5 and degree image mu == 3 and rationalMap fanoMap X === mu)
 E = polarizedK3surface(X,Verbose=>true);
 assert(computationStatus X == 3)
@@ -589,7 +589,7 @@ assert(instance(W,CubicFourfold) and surface W === U and mirrorFourfold W === X 
 X' = value toExternalString X;
 assert(det latticeMatrix polarizedK3surface polarizedK3surface X' == -48 and degree associatedK3surface X' == 8)
 Y = verraFourfold random({{1,1},{1,0}},0_(PP_K^{2,2}));
-assert(quadricFibration Y === last quadricFibrations Y and degree image fanoMapVerra Y == 11)
+assert(quadricFibration Y === last quadricFibrations Y and degree image fanoRationalMap Y == 11)
 ///
 
 TEST /// -- test 39 -- rational surfaces with listed base points, in PP^n and in PP^n x PP^m

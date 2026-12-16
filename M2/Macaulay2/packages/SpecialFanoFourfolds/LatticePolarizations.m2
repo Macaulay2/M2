@@ -495,7 +495,7 @@ mapFromWtoP2xP2 = method(Options => {Verbose => true});
 mapFromWtoP2xP2 DoublySpecialCubicFourfold := o -> X -> (
     local mu;
     if isFanoMapToP2xP2 X then (
-        mu = fanoMapDSCF(X,Verbose=>o.Verbose);
+        mu = fanoRationalMap(X,Verbose=>o.Verbose);
         s := last mu.cache#"FactorsViaSegreEmbedding";
         if s#"inverse" =!= null then return inverse s;
         if o.Verbose then << "-- computing inverse of Segre embedding PP^2 x PP^2 -> W ⊂ PP^8" << endl;

@@ -39,8 +39,7 @@ texTableRaw = method(Options => {Verbose => true,
                                 "IncludeK3Info" => true,
                                 "RowColor" => null,
                                 "ExampleID" => null,
-                                "NoetherLefschetzLocus" => null,
-                                "PolarizationDataOnK3" => null});
+                                "NoetherLefschetzLocus" => null});
 texTableRaw List := o -> L -> (
     if #L == 0 then error "expected a non-empty list";
     if not all(L, X -> instance(X,HodgeSpecialFourfold)) then error "expected a list of Hodge-special fourfolds";
@@ -71,18 +70,9 @@ texTableRaw List := o -> L -> (
             L = L';
         );
     );
-    polarizationDataOnK3 := o#"PolarizationDataOnK3";
-    if polarizationDataOnK3 === null then polarizationDataOnK3 = (X -> (
-        if computationStatus X < 2 then return (null," - ");
-        polDat := knownDataForPolarizedK3AssociatedToDSCF X;
-        if polDat === null then return (null," - ");
-        if instance(last polDat,String) then return (null,last polDat);
-        (matrix first polDat,if last polDat then "virt." else "yes")
-    ));
     rowColor := o#"RowColor";
     if rowColor === null then rowColor = (X -> (
-        if o#"IncludeK3Info" and instance(X,DoublySpecialCubicFourfold) and member(fourfoldID X,{5,14,16,27}) then return ///\rowcolor{yellow!10} ///;
-        -- if o#"IncludeK3Info" and instance(X,VerraFourfold) and member(fourfoldID X,{10,17,30}) then return ///\rowcolor{yellow!10} ///;
+        if o#"IncludeK3Info" and (instance(X,DoublySpecialCubicFourfold) or instance(X,VerraFourfold)) and computationStatus X < 4 then return ///\rowcolor{yellow!10} ///;
         if instance(X,DoublySpecialCubicFourfold) and eulerCharacteristic surface X =!= 3 + (sum toList drop(first (surface X).cache#"ConstructionParameters",1)) - 6*(numberNodes surface X) then return ///\rowcolor{blue!10} ///;
         if instance(X,DoublySpecialCubicFourfold) and X.cache#?(append(surfaces X,"parameterCount")) and first X.cache#(append(surfaces X,"parameterCount")) === 1 then return ///\rowcolor{green!7} ///;
         if (not instance(X,DoublySpecialCubicFourfold)) and X.cache#?(surface X,"parameterCount") and first X.cache#(surface X,"parameterCount") === 1 then return ///\rowcolor{green!7} ///;
@@ -128,9 +118,11 @@ texTableRaw List := o -> L -> (
         X = L_(i-1);
         tableRows = tableRows | ///\\/// | newline | ///\hline/// | newline | (rowColor X) | (toString i) | " & ";
         if exampleID =!= false then tableRows = tableRows | (exampleID X) | " & ";
-        tableRows = tableRows | (tableRowFourfoldInfoTex X) | " & " | (noetherLefschetzLocus X) | " & " | (parameterCountTex X);
+        tableRows = tableRows | (tableRowFourfoldInfoTex X) | " & ";
+        if not instance(X,VerraFourfold) then tableRows = tableRows | (noetherLefschetzLocus X) | " & ";
+        tableRows = tableRows | (parameterCountTex X);
         if o#"IncludeK3Info" then (
-            tableRows = tableRows | " & " | (associatedK3Tex X) | " & " | minimalK3Tex(X,"PolarizationDataOnK3"=>polarizationDataOnK3);
+            tableRows = tableRows | " & " | (associatedK3Tex X) | " & " | minimalK3Tex X;
             tableRows = tableRows | " & " | (toString i);
         ) else (
             if DSCFcase then tableRows = tableRows | " & " | (tex X.cache#(append(surfaces X,"numberOfResidualPointsInGenericQuadricFiber")));
@@ -242,7 +234,7 @@ parameterCountTex HodgeSpecialFourfold := X -> (
 associatedK3Tex = method();
 associatedK3Tex HodgeSpecialFourfold := X -> (
     if computationStatus X == -1 then return " - & - & - & - ";
-    mu := if instance(X,DoublySpecialCubicFourfold) then fanoMapDSCF X else rationalMap fanoMap X;
+    mu := fanoRationalMap X;
     W := target mu;
     row := ///$ d_1(\mu) = /// | (toString degreeOfDefiningForms mu) | " $ & ";
     row = row | (if codim W == 0 then /// $W=\mathbb{P}^4$ /// else (/// $\begin{array}{c} W\subset\mathbb{P}^{/// | (toString dim ambient W) | ///} \\ \deg(W)=/// | (toString degree W) | ", g(W)=" | (toString sectionalGenus W) | /// \\ \operatorname{gens\,id.}: /// | (generatorDegreesTex W) | /// \end{array} $ ///));
@@ -255,37 +247,16 @@ associatedK3Tex HodgeSpecialFourfold := X -> (
     row
 );
 
-minimalK3Tex = method(Options => {"PolarizationDataOnK3" => null});
-minimalK3Tex DoublySpecialCubicFourfold := o -> X -> (
-    (M,s) := (o#"PolarizationDataOnK3") X;
-    g := null;
-    row := " - & - & " | s;
-    if member(s,{" - ","heavy","no"}) then return row;
-    if M =!= null then g = lift((M_(0,0) + 2)/2,ZZ);
-    if computationStatus X >= 3 then (
-        Utilde := projectiveVariety (fanoMapDSCF X).cache#("LatticePolarizedK3SurfaceFromFourfold",X);
-        if g === null then g = sectionalGenus Utilde;
-        if g =!= sectionalGenus Utilde then error "inconsistent sectional genus values encountered while constructing the table";
-    );
-    if g === null then return row;
-    row = /// $\begin{array}{c} g(\widetilde{U}) = /// | (toString g) | /// \\ \deg(\widetilde{U})= /// | (toString(2*g-2)) | /// \end{array} $ ///;
-    detMatr := A -> (
-        str := /// $\det /// | (texMath A) | /// = /// | (toString det A) | /// $ ///;
-        if det A + det latticeIntersectionMatrix3x3 X == 0 then str = str | /// \checkmark ///;
-        str
-    );
-    if computationStatus X >= 4 then (
-        row = row | " & " | (detMatr latticeMatrix polarizedK3surface X) | " & yes ";
-        return row;
-    );
-    if M =!= null then (
-        row = row | " & " | detMatr M;
-    ) else (
-        row = row | " & - ";
-    );
-    row | " & " | s
+minimalK3Tex = method();
+minimalK3Tex DoublySpecialCubicFourfold := X -> (
+    if computationStatus X < 3 then return " - & - ";
+    g := sectionalGenus projectiveVariety (fanoRationalMap X).cache#("LatticePolarizedK3SurfaceFromFourfold",X);
+    row := /// $\begin{array}{c} g(\widetilde{U}) = /// | (toString g) | /// \\ \deg(\widetilde{U})= /// | (toString(2*g-2)) | /// \end{array} $ ///;
+    if computationStatus X < 4 then return (row | " & - ");
+    A := latticeMatrix polarizedK3surface X;
+    row | " & " | /// $\det /// | (texMath A) | /// = /// | (toString det A) | /// $ /// | (if det A + det latticeIntersectionMatrix3x3 X == 0 then /// \checkmark /// else "")
 );
-minimalK3Tex HodgeSpecialFourfold := o -> X -> (
+minimalK3Tex HodgeSpecialFourfold := X -> (
     row := " - ";
     if computationStatus X < 3 then return row;
     U := X.cache#(surface X,"AssociatedSurfaceCompleteData");
@@ -293,8 +264,8 @@ minimalK3Tex HodgeSpecialFourfold := o -> X -> (
     assert(dim U == 2);
     /// $\begin{array}{c} g(\widetilde{U}) = /// | (toString sectionalGenus U) | /// \\ \deg(\widetilde{U})= /// | (toString degree U) | /// \end{array} $ ///
 );
-minimalK3Tex VerraFourfold := o -> X -> (
-    row := ((lookup(minimalK3Tex,HodgeSpecialFourfold)) o) X;
+minimalK3Tex VerraFourfold := X -> (
+    row := (lookup(minimalK3Tex,HodgeSpecialFourfold)) X;
     if computationStatus X < 4 then return (row | " & - ");
     A := latticeMatrix polarizedK3surface X;
     row | " & " | /// $\det /// | (texMath A) | /// = /// | (toString det A) | /// $ /// | (if det A + discriminant X == 0 then /// \checkmark /// else "")
@@ -322,11 +293,11 @@ latexTableHeaderK3(DoublySpecialCubicFourfold,Boolean) := (X,WithExampleID) -> (
     T := ///
 \begin{tabular}{|c///;
     if WithExampleID then T = T | "|c";
-    T = T | ///||c|c|l|c||l|c|c|c|c||c|c|c|c|c|r|c||c|}
+    T = T | ///||c|c|l|c||l|c|c|c|c||c|c|c|c|c|r||c|}
 \hline
 $i$ & ///;
     if WithExampleID then T = T | "ID & ";
-    T = T | ///surface $S\subset X\subset \mathbb{P}^5$ & $S, C=S\cap P$ & & & parameter count &(\textdagger) & (\textdaggerdbl) & (\textsection) & (\textasteriskcentered) & $\mu:\mathbb{P}^5\dashrightarrow W$ & $W$ & $U$ & exc. curves & $\widetilde{U}$ & & K3 & $i$ \\
+    T = T | ///surface $S\subset X\subset \mathbb{P}^5$ & $S, C=S\cap P$ & & & parameter count &(\textdagger) & (\textdaggerdbl) & (\textsection) & (\textasteriskcentered) & $\mu:\mathbb{P}^5\dashrightarrow W$ & $W$ & $U$ & exc. curves & $\widetilde{U}$ & & $i$ \\
 \hline
 ///;
     T
@@ -348,11 +319,11 @@ latexTableHeaderK3(VerraFourfold,Boolean) := (X,WithExampleID) -> (
     T := ///
 \begin{tabular}{|c///;
     if WithExampleID then T = T | "|c";
-    T = T | ///||c|c|l|c||l|c|c|c||c|c|c|c|c|r||c|}
+    T = T | ///||c|c|l||l|c|c|c||c|c|c|c|c|r||c|}
 \hline
 $i$ & ///;
     if WithExampleID then T = T | "ID & ";
-    T = T | ///surface $S\subset X$ & & & & parameter count &(\textdagger) & (\textdaggerdbl) & (\textsection) & $\mu$ & $W$ & $U$ & exc. curves & $\widetilde{U}$ & & $i$ \\
+    T = T | ///surface $S\subset X$ & & & parameter count &(\textdagger) & (\textdaggerdbl) & (\textsection) & $\mu$ & $W$ & $U$ & exc. curves & $\widetilde{U}$ & & $i$ \\
 \hline
 ///;
     T
@@ -382,6 +353,19 @@ latexTableHeaderAll(HodgeSpecialFourfold,Boolean) := (X,WithExampleID) -> (
 $i$ & ///;
     if WithExampleID then T = T | "ID & ";
     T = T | ///surface $S\subset X$ & & & & parameter count & (\textdagger) & (\textdaggerdbl) & (\textsection) \\
+\hline
+///;
+    T
+);
+latexTableHeaderAll(VerraFourfold,Boolean) := (X,WithExampleID) -> (
+    T := ///
+\begin{tabular}{|c///;
+    if WithExampleID then T = T | "|c";
+    T = T | ///||c|c|c|l|c|c|c|}
+\hline
+$i$ & ///;
+    if WithExampleID then T = T | "ID & ";
+    T = T | ///surface $S\subset X$ & & & parameter count & (\textdagger) & (\textdaggerdbl) & (\textsection) \\
 \hline
 ///;
     T
@@ -419,50 +403,3 @@ latexTableEnding HodgeSpecialFourfold := X -> ///
 \end{comment}
 \end{document}
 ///;
-
-knownDataForPolarizedK3AssociatedToDSCF = X -> (
-    if not instance(X,DoublySpecialCubicFourfold) then return;
-    if substring(0,8,recognize X) =!= "DSCF-V1-" then return;
-    i := value substring(8,recognize X);
-    if not instance(i,ZZ) then return;
-    if i == 1 then return({{26,9},{9,2}},true);
-    if i == 2 then return({{26,9},{9,2}},false);
-    if i == 3 then return({{30,9},{9,2}},false);
-    if i == 4 then return({{26,9},{9,2}},false);
-    if i == 5 then return({{50,11},{11,2}},"no");
-    if i == 6 then return({{6,7},{7,2}},false);
-    if i == 7 then return({{22,9},{9,2}},false);
-    if i == 8 then return({{18,9},{9,2}},true);
-    if i == 9 then return({{22,9},{9,2}},false);
-    if i == 10 then return({{22,9},{9,2}},true);
-    if i == 11 then return({{22,9},{9,2}},true);
-    if i == 12 then return({{26,9},{9,2}},false);
-    if i == 13 then return({{34,11},{11,2}},true);
-    if i == 14 then return({{46,11},{11,2}},"no");
-    if i == 15 then return({{14,9},{9,2}},true);
-    if i == 16 then return({{34,11},{11,2}},"no");
-    if i == 17 then return({{18,9},{9,2}},false);
-    if i == 18 then return({{26,11},{11,2}},true);
-    if i == 19 then return({{38,11},{11,2}},true);
-    if i == 20 then return({{26,11},{11,2}},true);
-    if i == 21 then return({{18,9},{9,2}},false);
-    if i == 22 then return({{38,11},{11,2}},false);
-    if i == 23 then return({{18,9},{9,2}},true);
-    if i == 24 then return({{30,11},{11,2}},true);
-    if i == 25 then return({{30,11},{11,2}},true);
-    if i == 26 then return({{22,9},{9,2}},false);
-    if i == 27 then return(null,"heavy");
-    if i == 28 then return({{30,11},{11,2}},true);
-    if i == 29 then return({{22,11},{11,2}},true);
-    if i == 30 then return({{14,9},{9,2}},false);
-    if i == 31 then return({{34,23},{23,14}},true);
-    if i == 32 then return({{26,11},{11,2}},true);
-    if i == 33 then return({{14,9},{9,2}},false);
-    if i == 34 then return({{34,11},{11,2}},false);
-    if i == 35 then return({{34,11},{11,2}},true);
-    if i == 36 then return({{18,9},{9,2}},false);
-    if i == 37 then return({{26,11},{11,2}},true);
-    if i == 38 then return({{30,11},{11,2}},true);
-    if i == 39 then return({{10,9},{9,2}},false);
-    if i == 40 then return({{34,11},{11,2}},false);
-);

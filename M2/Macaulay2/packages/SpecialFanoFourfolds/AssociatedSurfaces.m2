@@ -106,7 +106,7 @@ associatedK3surface CubicFourfold := associatedK3surface GushelMukaiFourfold := 
     if instance(X,VerraFourfold) then Str = setStrategyForUnderlyingK3(X,Str);
     (L,C) := exceptionalCurves(X,Verbose=>o.Verbose,Strategy=>Str);
     U := ambientVariety L;
-    mu := rationalMap fanoMap X;
+    mu := fanoRationalMap X;
     f := contractionMap(U,X,Verbose=>o.Verbose,Strategy=>Str,"ForceNormalization"=>false);
     Utilde := makeSurfaceAssociated(X,mu,U,{L,C},f);
     if o.Verbose then printFinalLog Utilde;
@@ -131,7 +131,7 @@ associatedUnderlyingK3Raw DoublySpecialCubicFourfold := o -> X -> (
     if mu === null then (
         if o.FanoMapType === "Standard" then setFanoMapToBeStandard(X,Verbose=>o.Verbose);
         if o.FanoMapType === "P2xP2" then setFanoMapToBeMapFromP5toP2xP2(X,Verbose=>o.Verbose);
-        mu = fanoMapDSCF(X,Verbose=>o.Verbose);
+        mu = fanoRationalMap(X,Verbose=>o.Verbose);
     );
     if mu.cache#?("AssociatedUnderlyingK3",X) then return mu.cache#("AssociatedUnderlyingK3",X);
     if (not isPlaneInP5 last surfaces X) and X.cache#?"fusedVersion" and (surface fuse X).cache#?("fanoMap",ambientFivefold fuse X) then (

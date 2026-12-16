@@ -54,7 +54,7 @@ surfaceDeterminingInverseOfFanoMap HodgeSpecialFourfold := o -> X -> (
 );
 
 surfaceDeterminingInverseOfFanoMap DoublySpecialCubicFourfold := o -> X -> (
-    mu := fanoMapDSCF(X,Verbose=>o.Verbose);
+    mu := fanoRationalMap(X,Verbose=>o.Verbose);
     if mu.cache#?("surfaceDeterminingInverseOfFanoMap",X) then return mu.cache#("surfaceDeterminingInverseOfFanoMap",X);
     if o.Verbose then << "-- restricting Fano map to the cubic fourfold" << endl;
     U := surfaceFromBaseLocusOfInverseFanoMap(X,mu,o.Strategy,o.Verbose);
@@ -63,7 +63,7 @@ surfaceDeterminingInverseOfFanoMap DoublySpecialCubicFourfold := o -> X -> (
 
 surfaceDeterminingInverseOfFanoMap VerraFourfold := o -> X -> (
     if (surface X).cache#?("surfaceDeterminingInverseOfFanoMap",ideal X) then return (surface X).cache#("surfaceDeterminingInverseOfFanoMap",ideal X);
-    mu := fanoMapVerra(X,Verbose=>o.Verbose);
+    mu := fanoRationalMap(X,Verbose=>o.Verbose);
     if o.Verbose then << "-- restricting Fano map to the Verra fourfold" << endl;
     U := surfaceFromBaseLocusOfInverseFanoMap(X,mu,o.Strategy,o.Verbose);
     (surface X).cache#("surfaceDeterminingInverseOfFanoMap",ideal X) = U
@@ -190,7 +190,7 @@ getInverseFanoMap SurfaceAssociatedToRationalFourfold := Utilde -> (
 getInverseFanoMap DoublySpecialCubicFourfold := X -> (
     (S,P) := surfaces X;
     if not S.cache#?("FanoMapDSCF",P) then error "Fano map not found in cache; polarizedK3surface or mirrorFourfold must be called first";
-    mu := fanoMapDSCF(X,Verbose=>false);
+    mu := fanoRationalMap X;
     if not mu.cache#?("surfaceDeterminingInverseOfFanoMap",X) then error "inverse of Fano map not found in cache; polarizedK3surface or mirrorFourfold must be called first";
     U := surfaceDeterminingInverseOfFanoMap(X,Verbose=>false);
     if not U.cache#?"birational maps from X to W and from W to X" then error "birational maps between fourfolds X and W not found in cache; polarizedK3surface may have been computed using an unsuitable strategy";
@@ -218,7 +218,7 @@ mirrorFourfold CubicFourfold := mirrorFourfold GushelMukaiFourfold := mirrorFour
 );
 
 mirrorFourfold DoublySpecialCubicFourfold := o -> X -> (
-    mu := fanoMapDSCF(X,Verbose=>o.Verbose);
+    mu := fanoRationalMap(X,Verbose=>o.Verbose);
     if mu.cache#?("mirrorFourfold",X) then return mu.cache#("mirrorFourfold",X);
     U := surfaceDeterminingInverseOfFanoMap(X,Verbose=>o.Verbose,Strategy=>o.Strategy);
     W := specialFourfold(U,target mu,InputCheck=>0);
