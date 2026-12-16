@@ -233,9 +233,11 @@ percentEncoding =  new MutableHashTable from toList apply(
 
 urlEncode = method()
 urlEncode Nothing := identity
-urlEncode String := s -> concatenate apply(s, c -> (
+urlEncode String := s -> (
+    if not match("[^A-Za-z0-9._~/:#-]", s) then s
+    else concatenate apply(s, c -> (
 	if percentEncoding#?c then percentEncoding#c
 	else (
 	    a := first ascii c;
 	    percentEncoding#c = concatenate("%", if a < 0x10 then "0" else "",
-		toUpper changeBase(a, 16)))))
+		toUpper changeBase(a, 16))))))
