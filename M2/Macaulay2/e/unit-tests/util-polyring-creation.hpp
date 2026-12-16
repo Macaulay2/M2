@@ -1,6 +1,7 @@
 #ifndef M2_UNIT_TESTS_UTIL_POLYRING_CREATION_HPP
 #define M2_UNIT_TESTS_UTIL_POLYRING_CREATION_HPP
 
+#include <string>
 #include <iostream>
 #include <memory>
 #include <gtest/gtest.h>
@@ -19,15 +20,19 @@ const Monoid* degreeMonoid(const std::vector<std::string>& names);
 
 const PolynomialRing* degreeRing(const std::vector<std::string>& names);
 
-const PolynomialRing* degreeRing(int ndegrees);// TODO: currently requires ndegrees is 1!
+// This overload currently supports only a single grading.
+const PolynomialRing* degreeRing(int ndegrees);
 
 // This create a polynomial ring with all degrees 1.
-const PolynomialRing* simplePolynomialRing(const Ring* kk,
-                                           const std::vector<std::string>& names,
-                                           MonomialOrdering* monorder);
+const PolynomialRing* simplePolynomialRing(
+    const Ring* kk,
+    const std::vector<std::string>& names,
+    MonomialOrdering* monorder);
 
 // This create a polynomial ring with all degrees 1, and with GRevLex order
-const PolynomialRing* simplePolynomialRing(int p, const std::vector<std::string>& names);
+const PolynomialRing* simplePolynomialRing(
+    int p,
+    const std::vector<std::string>& names);
 
 // Creates a skew commutative ring, with degree rank one, GRevLex monomial
 // order.  skewvars lists the indices of the anti-commuting variables.
