@@ -206,7 +206,7 @@ searchPrefixPath = mapper -> (
 -- { prefix => { "package table" => { pkgname => < result of makePackageInfo > } } } *-
 installedPackagesByPrefix = new MutableHashTable
 
-distributedPackages := set separate(" ", version#"packages")
+distributedPackages = set separate(" ", version#"packages")
 
 allPackages = () -> (
     pkgs := distributedPackages;
