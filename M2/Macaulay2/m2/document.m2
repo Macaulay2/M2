@@ -369,18 +369,22 @@ storeRawDocumentation := (tag, rawdoc) -> (
 getpkgdocs = pkgname -> getpkgNoLoad pkgname ?? openPackageDatabase pkgname
 
 fetchRawDocumentation = method(Options => { LoadDocumentation => true })
-fetchRawDocumentation DocumentTag      := opts ->  tag        -> fetchRawDocumentation(tag.Package, tag.Format, opts)
-fetchRawDocumentation(String,  String) := opts -> (pkg, fkey) -> fetchRawDocumentation(getpkgdocs pkg, fkey) ?? (
-    if opts.LoadDocumentation then fetchRawDocumentation(getpkg pkg,   fkey))
-fetchRawDocumentation(Package, String) := opts -> (pkg, fkey) -> fetchRawDocumentation(pkg#rawKey, fkey) ?? (
-    if pkg#?rawKeyDB          then fetchRawDocumentation(pkg#rawKeyDB, fkey))
+fetchRawDocumentation DocumentTag     := opts ->  tag        -> fetchRawDocumentation'(tag.Package, tag.Format, opts.LoadDocumentation)
+fetchRawDocumentation(String, String) := opts -> (pkg, fkey) -> fetchRawDocumentation'(pkg,         fkey,       opts.LoadDocumentation)
 
-fetchRawDocumentation(Nothing,   Thing)  := opts -> (null,   fkey) -> null
-fetchRawDocumentation(HashTable, String) := opts -> (rawdoc, fkey) -> if rawdoc#?fkey then rawdoc#fkey
+-- no options here: processing them costs more than fetching cached docs
+fetchRawDocumentation' = method()
+fetchRawDocumentation'(String, String, Boolean) := (pkg, fkey, load) -> fetchRawDocumentation'(getpkgdocs pkg, fkey) ?? (
+    if load then fetchRawDocumentation'(getpkg pkg, fkey))
+fetchRawDocumentation'(Package, String) := (pkg, fkey) -> fetchRawDocumentation'(pkg#rawKey, fkey) ?? (
+    if pkg#?rawKeyDB then fetchRawDocumentation'(pkg#rawKeyDB, fkey))
+
+fetchRawDocumentation'(Nothing,   Thing)  := (null,   fkey) -> null
+fetchRawDocumentation'(HashTable, String) := (rawdoc, fkey) -> if rawdoc#?fkey then rawdoc#fkey
 -- reading raw documentation from a database means evaluating it, and the
 -- same keys are fetched many times while rendering, so keep what we've read
 fetchedRawDocumentation = new MutableHashTable
-fetchRawDocumentation(Database,  String) := opts -> (rawdb,  fkey) -> if isOpen rawdb then (
+fetchRawDocumentation'(Database,  String) := (rawdb,  fkey) -> if isOpen rawdb then (
     fetched := fetchedRawDocumentation#rawdb ??= new MutableHashTable;
     fetched#fkey ??= if rawdb#?fkey then (
 	evaluateWithPackage(getpkg "Text", rawdb#fkey, value)))
