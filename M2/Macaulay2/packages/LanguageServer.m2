@@ -56,6 +56,7 @@ export {
 
 importFrom(Core, {
         "htmlFilename",
+        "isPackageLoaded",
         "markdown",
         "nonnull",
         "toURL",
@@ -156,11 +157,15 @@ usedPackages = text -> unique join(
 -- completion know about them
 -- note: stdout is the channel to the client, so anything a package prints
 -- while loading corrupts it
-loadDocument = (server, uri) -> scan(
+-- on changes, packages already loaded are skipped, since needsPackage checks
+-- the times of all their files, and failures are logged only at level 1,
+-- since names typed partway are expected to fail
+loadDocument = (server, uri, changed) -> scan(
     usedPackages demark(newline, server#"open documents"#uri),
-    name -> (
+    name -> if not changed or not isPackageLoaded name then (
         (pkg, err) := trap needsPackage name;
-        if err =!= null then logMessage(server#"JSON-RPC server", 0,
+        if err =!= null then logMessage(server#"JSON-RPC server",
+            if changed then 1 else 0,
             ("failed to load package \"", name, "\": ", toString err))))
 
 LSPmethods = server -> hashTable {
@@ -168,18 +173,20 @@ LSPmethods = server -> hashTable {
         {"textDocument"},
         txtdoc -> (
             server#"open documents"#(txtdoc#"uri") = lines txtdoc#"text";
-            loadDocument(server, txtdoc#"uri");)),
+            loadDocument(server, txtdoc#"uri", false);)),
     "textDocument/didSave" => (
         {"textDocument"},
-        txtdoc -> (loadDocument(server, txtdoc#"uri");)),
+        txtdoc -> (loadDocument(server, txtdoc#"uri", false);)),
     "textDocument/didClose" => (
         {"textDocument"},
         txtdoc -> (remove(server#"open documents", txtdoc#"uri");)),
     -- TODO: use incremental changes
     "textDocument/didChange" => (
         {"textDocument", "contentChanges"},
-        (txtdoc, changes) -> scan(changes, change ->
-            server#"open documents"#(txtdoc#"uri") = lines change#"text")) ,
+        (txtdoc, changes) -> (
+            scan(changes, change ->
+                server#"open documents"#(txtdoc#"uri") = lines change#"text");
+            loadDocument(server, txtdoc#"uri", true);)),
     "textDocument/hover" => (
         {"textDocument", "position"},
         (txtdoc, pos) -> (

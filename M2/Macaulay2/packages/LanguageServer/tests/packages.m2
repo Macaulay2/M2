@@ -30,3 +30,20 @@ handleRequest(server, makeRequest("textDocument/didOpen",
                 "uri" => "typo.m2",
                 "text" => "needsPackage \"NoSuchPackage\"\n"}}))
 assert match("failed to load package \"NoSuchPackage\": ", logstr)
+
+-- a change loads new packages, and logs failures only at level 1
+assert not isMember("PackageTemplate", toString \ loadedPackages)
+logstr = ""
+handleRequest(server, makeRequest("textDocument/didChange",
+        hashTable {
+            "textDocument" => hashTable {"uri" => "typo.m2"},
+            "contentChanges" => {hashTable {
+                    "text" => "needsPackage \"PackageTemplate\"\nneedsPackage \"NoSuch\"\n"}}}))
+assert isMember("PackageTemplate", toString \ loadedPackages)
+assert not match("failed to load", logstr)
+setLogger(server, x -> logstr |= x | newline, Verbosity => 1)
+handleRequest(server, makeRequest("textDocument/didChange",
+        hashTable {
+            "textDocument" => hashTable {"uri" => "typo.m2"},
+            "contentChanges" => {hashTable {"text" => "needsPackage \"NoSuch\"\n"}}}))
+assert match("failed to load package \"NoSuch\": ", logstr)
