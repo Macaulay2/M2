@@ -55,11 +55,21 @@ Description
         homomorphism H_2
         homomorphism H_3
     Text
-        Note that in this non-commutative case, one can get nonsensical results without pushing-forward.
+        Note that in non-commutative cases, computing Hom out of a one-sided module gives an error. In this case, Hom is not an R-module!
     Example
-        h = homomorphism' id_M
-        -- id_M should not correspond to the zero element
-        assert(h == 0)
+        R = kk[a..d, SkewCommutative => true]
+        M = module ideal {a*b + c}
+        isBimodule M
+        assert(isBimodule M == false);
+        (H, err) = trap(Hom(M, M));
+        assert(H == null)
+        err
+    Text
+        We can pushforward though since Hom is still a module over the commutative coefficient ring.
+    Example
+        f = pullbackDegrees map(R, kk)
+        H = Hom(f, M, M)
+        homomorphism'(f, id_M)
     Text
         While it's main utility is in computing Hom over a non-commutative
         ring such as an exterior algebra, this method can be used in the
