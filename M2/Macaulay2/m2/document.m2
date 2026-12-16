@@ -377,8 +377,13 @@ fetchRawDocumentation(Package, String) := opts -> (pkg, fkey) -> fetchRawDocumen
 
 fetchRawDocumentation(Nothing,   Thing)  := opts -> (null,   fkey) -> null
 fetchRawDocumentation(HashTable, String) := opts -> (rawdoc, fkey) -> if rawdoc#?fkey then rawdoc#fkey
-fetchRawDocumentation(Database,  String) := opts -> (rawdb,  fkey) -> if isOpen rawdb and rawdb#?fkey then (
-    evaluateWithPackage(getpkg "Text", rawdb#fkey, value))
+-- reading raw documentation from a database means evaluating it, and the
+-- same keys are fetched many times while rendering, so keep what we've read
+fetchedRawDocumentation = new MutableHashTable
+fetchRawDocumentation(Database,  String) := opts -> (rawdb,  fkey) -> if isOpen rawdb then (
+    fetched := fetchedRawDocumentation#rawdb ??= new MutableHashTable;
+    fetched#fkey ??= if rawdb#?fkey then (
+	evaluateWithPackage(getpkg "Text", rawdb#fkey, value)))
 
 -----------------------------------------------------------------------------
 -- getPrimaryTag, fetchAnyRawDocumentation
