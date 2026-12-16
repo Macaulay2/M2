@@ -7,6 +7,7 @@ use actors3;
 use struct;
 use pthread;
 use regex;
+use strings;
 
 header "// required for toString routines
 #include <engine.h>                         // for IM2_GB_to_string, rawMuta... // TODO: remove this one
@@ -471,47 +472,10 @@ errucheck():Expr := buildErrorPacket("string ended unexpectedly during utf-8 che
 errbcheck():Expr := buildErrorPacket("unexpected byte encountered in utf-8 checking");
 utf8check(y:Expr):Expr := (
      when y is ss:stringCell do (
-	  s := ss.v;
-	  n := length(s);
-	  i := 0;
-	  while i < n do (
-	       c := int(uchar(s.i));
-	       if (c & 0x80) == 0 then (
-		    i = i+1;
-		    )
-	       else if (c & 0xe0) == 0xc0 then (
-		    if i+1 < n then (
-		    	 d := int(uchar(s.(i+1)));
-			 if (d & 0xc0) != 0x80 then return errbcheck();
-			 i = i+2;
-	       		 )
-		    else return errucheck();
-		    )
-	       else if (c & 0xf0) == 0xe0 then (
-		    if i+2 < n then (
-		    	 d := int(uchar(s.(i+1)));
-			 if (d & 0xc0) != 0x80 then return errbcheck();
-		    	 e := int(uchar(s.(i+2)));
-			 if (e & 0xc0) != 0x80 then return errbcheck();
-			 i = i+3;
-			 )
-		    else return errucheck();
-		    )
-	       else if (c & 0xf8) == 0xf0 then (
-		    if i+3 < n then (
-		    	 d := int(uchar(s.(i+1)));
-			 if (d & 0xc0) != 0x80 then return errbcheck();
-		    	 e := int(uchar(s.(i+2)));
-			 if (e & 0xc0) != 0x80 then return errbcheck();
-		    	 f := int(uchar(s.(i+3)));
-			 if (f & 0xc0) != 0x80 then return errbcheck();
-			 i = i+4;
-			 )
-		    else return errucheck();
-		    )
-	       else return errbcheck();
-	       );
-     	  nullE)
+	  status := checkUTF8(ss.v);
+	  if status == UTF8_VALID then nullE
+	  else if status == UTF8_TRUNCATED then errucheck()
+	  else errbcheck())
      else buildErrorPacket("expects a string"));
 setupfun("utf8check",utf8check);
 

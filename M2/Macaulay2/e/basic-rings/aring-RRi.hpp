@@ -30,7 +30,7 @@ class ARingRRi : public SimpleARing<ARingRRi>
   typedef __mpfi_struct elem;
   typedef elem ElementType;
 
-  ARingRRi(unsigned long precision) : mPrecision(checkPrecision(precision)) {}
+  ARingRRi(unsigned long precision = 53) : mPrecision(checkPrecision(precision)) {}
 
   // ring informational
   size_t characteristic() const { return 0; }
@@ -148,7 +148,13 @@ class ARingRRi : public SimpleARing<ARingRRi>
     mpfi_set_d(&result, a);
     return true;
   }
-    
+
+  bool set_from_doubles(ElementType &result, double left, double right) const
+  {
+    mpfi_interv_d(&result, left, right);
+    return true;
+  }
+
   bool set_from_BigReal(ElementType &result, gmp_RR a) const
   {
     mpfi_set_fr(&result, a);
@@ -159,6 +165,90 @@ class ARingRRi : public SimpleARing<ARingRRi>
   {
     mpfi_set(&result, a);
     return true;
+  }
+
+  bool set_left(ElementType &result, ARingRRR::ElementType &a) const
+  {
+      mpfr_set(&(result.left),&a,MPFR_RNDD);
+      return true;
+  }
+
+  bool set_left(ElementType &result, long a) const
+  {
+      mpfr_set_si(&(result.left),a,MPFR_RNDD);
+      return true;
+  }
+
+  bool set_left(ElementType &result, int a) const
+  {
+      set_left(result,(long)a);
+      return true;
+  }
+
+  bool set_left(ElementType &result, mpz_srcptr a) const
+  {
+      mpfr_set_z(&(result.left),a,MPFR_RNDD);
+      return true;
+  }
+
+  bool set_left(ElementType &result, mpq_srcptr a) const
+  {
+      mpfr_set_q(&(result.left),a,MPFR_RNDD);
+      return true;
+  }
+
+  bool set_left(ElementType &result, double a) const
+  {
+      mpfr_set_d(&(result.left),a,MPFR_RNDD);
+      return true;
+  }
+
+  bool set_left(ElementType &result, gmp_RR a) const
+  {
+      mpfr_set(&(result.left),a,MPFR_RNDD);
+      return true;
+  }
+
+  bool set_right(ElementType &result, ARingRRR::ElementType &a) const
+  {
+      mpfr_set(&(result.right),&a,MPFR_RNDU);
+      return true;
+  }
+
+  bool set_right(ElementType &result, long a) const
+  {
+      mpfr_set_si(&(result.right),a,MPFR_RNDU);
+      return true;
+  }
+
+  bool set_right(ElementType &result, int a) const
+  {
+      set_right(result,(long)a);
+      return true;
+  }
+
+  bool set_right(ElementType &result, mpz_srcptr a) const
+  {
+      mpfr_set_z(&(result.right),a,MPFR_RNDU);
+      return true;
+  }
+
+  bool set_right(ElementType &result, mpq_srcptr a) const
+  {
+      mpfr_set_q(&(result.right),a,MPFR_RNDU);
+      return true;
+  }
+
+  bool set_right(ElementType &result, double a) const
+  {
+      mpfr_set_d(&(result.right),a,MPFR_RNDU);
+      return true;
+  }
+
+  bool set_right(ElementType &result, gmp_RR a) const
+  {
+      mpfr_set(&(result.right),a,MPFR_RNDU);
+      return true;
   }
 
   // arithmetic

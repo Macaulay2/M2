@@ -678,13 +678,7 @@ isNormal(Ring) := Boolean => (R) -> (
 --------------------------------------------------------------------
 -- MES TODO: don't require homogeneous!!
 conductor = method()
-conductor RingMap := Ideal => phi -> (
-    -- 3/25/26 TODO: do we want to cache the results?
-    M := pushFwd phi;
-    assert((pushFwdGens M)_0 == 1);
-    pmod := M_{0};
-    ann coker pmod
-    )
+conductor RingMap := Ideal => phi -> phi.cache.conductor ??= ann coker pushforward(phi, 1_(target phi))
 conductor Ring := Ideal => R -> conductor icMap R
 
 icMap = method()

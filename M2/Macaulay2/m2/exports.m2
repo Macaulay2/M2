@@ -720,6 +720,7 @@ export {
 	"fraction",
 	"frames",
 	"from",
+	"fromListForm",
 	"functionBody",
 	"gb",
 	"gbRemove",

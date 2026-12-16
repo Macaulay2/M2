@@ -294,6 +294,9 @@ export errorToken := Token(Word("-*error token*-",TCnone,hash_t(0),newParseinfo(
      dummySymbol,false);
 
 gettoken1(file:PosFile,sawNewline:bool):Token := (
+     -- Only the lexer at a line boundary can distinguish requests from literal bytes.
+     if (file.lastchar == int('\n') || file.lastchar == 0 && file.column == ushort(0))
+     && handleCompletionRequests(file.file) == ERROR then return errorToken;
      -- warning : tokenbuf is static
      while true do (
 	  rc := skipwhite(file);

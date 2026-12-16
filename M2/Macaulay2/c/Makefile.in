@@ -18,8 +18,7 @@ VPATH = @srcdir@
 ############################################################
 YFLAGS := -vdlt
 
-# we don't include @LIBS@ here because including -llapack would make it also
-# necessary to link with the fortran support libraries:
+# we don't include @LIBS@ here, since we need only a few of those libraries:
 LOADLIBES += -lgdbm -lm
 
 CNAMES := scc1.c readfile.c error.c dictionary.c list.c cprint.c type.c chk.c compat.c debugging.c
