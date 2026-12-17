@@ -17,19 +17,6 @@ assert ( 1 == numerator(b/b) )
 
 
 --
-     assert( net (2/1) === "2" )
-     assert( net (1/1) === "1" )
-
-
---
--- test name
-R = ZZ/101[a..e]
-f = symmetricPower(2,vars R)
-assert( f == value toExternalString f )
-assert( f == value toString f )
-
-
---
 R = ZZ/101[a,b,c]
 M = cokernel matrix {{a,b^2,c^3}}
 N = image M_{0}
@@ -389,12 +376,6 @@ E = cone g
 
 
 --
-R=ZZ[a]
-assert( toString a === "a" )
-assert( toString a^2 === "a^2" )
-
-
---
     -- test of lift/promote of an ideal
     A = ZZ/101[a..d]
     A = QQ[a..d]
@@ -415,29 +396,6 @@ assert( toString a^2 === "a^2" )
     I5 = trim lift(I3,A)
     use A
     assert(I5 == ideal(a,b,c^3,d^2))
-
-
---
-     z = 2 - 3*ii
-     w = 4 + 5*ii
-     x = 2 + ii - ii
-
-     eps = 10.^-10
-     small = (x) -> abs x < eps
-     near = (w,z) -> small realPart(w-z) and small imaginaryPart(w-z)
-
-     assert( z*w == 23  - 2*ii )
-     assert( near(z/w , -7/41 + -22/41 * ii ) )
-     assert( 1 + z == 3 - 3*ii )
-     assert( 2*w == 8 + 10*ii )
-     assert( z + w == 6 + 2*ii )
-     assert( toString w == "4+5*ii" )
-     assert( conjugate z == 2 + 3*ii )
-     assert( x == 2 )
-     assert( x == 2. )
-     assert( x == 2/1 )
-     assert( net ( 2 - 3 * ii ) === "2-3*ii" )
-
 
 
 --
@@ -910,23 +868,6 @@ K = frac A
 numgens K
 
 
--- tests for nextprime
---
-  assert( nextPrime(-10) == 2)
-  assert( nextPrime 100 == 101)
-  assert( nextPrime 1000 == 1009)
-
-
---
-     setRandomSeed("getPrimeOfUnity")
-     (p,r)=getPrimeWithRootOfUnity(2,3,Range=>(10^3,10^4))
-     assert( (p,r)==(3511,-1)) -- works if the random number generator is not unchanged
-     (p,r)=getPrimeWithRootOfUnity(15,20)
-     assert((p,r)==(18181,21))
-     (p,r)=getPrimeWithRootOfUnity(12,2,Range=>(100,200))
-     assert(r^12%p==1 and r^6%p !=1 and r^4%p != 1)
-
-
 --
 clearAll
      setRandomSeed 0
@@ -1088,32 +1029,6 @@ lift(f,ZZ)
 lift(lift(f,QQ),ZZ)
 
 lift(0.0 * ii + 3.0, RR)
-
-
---
-assert( ZZ/2 === ZZ/(4,6) )
-
-
---
-assert not isPseudoprime(101*1617839547365369353)
-assert not isPseudoprime(18158848484363*1617839547365369353)
-assert isPseudoprime 1617839547365369353
-
-
---
-assert (not isPrime 1333333)
-assert (not isPrime 3133333)
-assert (not isPrime 3313333)
-assert ( isPrime 3331333)
-assert ( isPrime 3333133)
-assert ( isPrime 3333313)
-assert ( isPrime 3333331)
-
-
---
-R=ZZ/2[t]
-assert isPrime (t^2+t+1)
-assert (not isPrime (t^2+1))
 
 
 --

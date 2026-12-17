@@ -15,3 +15,6 @@ use R
 R_0
 assert(p_(1,1,1,1) == R_0)
 
+R=ZZ[a]
+assert( toString a === "a" )
+assert( toString a^2 === "a^2" )

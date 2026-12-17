@@ -90,6 +90,30 @@ assert(legendreSymbol(4, 2) == 0)
 -- Shouldn't work if the second argument isn't prime
 assert try (legendreSymbol(2, 15); false) else true
 
+assert( nextPrime(-10) == 2)
+assert( nextPrime 100 == 101)
+assert( nextPrime 1000 == 1009)
+
+setRandomSeed("getPrimeOfUnity")
+(p,r)=getPrimeWithRootOfUnity(2,3,Range=>(10^3,10^4))
+assert( (p,r)==(3511,-1)) -- works if the random number generator is not unchanged
+(p,r)=getPrimeWithRootOfUnity(15,20)
+assert((p,r)==(18181,21))
+(p,r)=getPrimeWithRootOfUnity(12,2,Range=>(100,200))
+assert(r^12%p==1 and r^6%p !=1 and r^4%p != 1)
+
+assert not isPseudoprime(101*1617839547365369353)
+assert not isPseudoprime(18158848484363*1617839547365369353)
+assert isPseudoprime 1617839547365369353
+
+assert (not isPrime 1333333)
+assert (not isPrime 3133333)
+assert (not isPrime 3313333)
+assert ( isPrime 3331333)
+assert ( isPrime 3333133)
+assert ( isPrime 3333313)
+assert ( isPrime 3333331)
+
 end
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/packages/Macaulay2Doc/test integer.out"

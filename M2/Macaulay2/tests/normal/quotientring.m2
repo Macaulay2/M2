@@ -21,6 +21,8 @@ assert(sqrt(5_R)^2 == 5_R)
 assert Equation(#unique apply(20,i->promote(i,ZZ/4)), 4)
 assert Equation(#unique apply(20,i->promote(i,ZZ/5)), 5)
 
+assert( ZZ/2 === ZZ/(4,6) )
+
 end
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/packages/Macaulay2Doc/test quotientring.out"
