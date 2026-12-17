@@ -20,3 +20,12 @@ kk = ZZ/101
 kk[x, DegreeRank=>0]
 f = x^2-1
 assert isHomogeneous f
+
+isHomogeneous (ZZ/7)
+isHomogeneous (ZZ/7[x])
+isHomogeneous (ZZ/7[x]/(x^2-1))
+isHomogeneous ZZ
+A = QQ[a,b,c]
+B = A[x,y]
+isHomogeneous B
+isHomogeneous ideal(a*x+y,y^3-b*x^2*y)

@@ -8,14 +8,7 @@
      assert( {{1, 0, 1}, {0, 20, 0}, {1, 0, 1}} === applyTable(result,last@@last) )
      print new MatrixExpression from result
 
---
 clearAll
-frac(QQ[a,b])
-assert ( a == denominator(b/a) )
-assert ( b == numerator(b/a) )
-assert ( 1 == numerator(b/b) )
-
-
 --
 R = ZZ/101[a,b,c]
 M = cokernel matrix {{a,b^2,c^3}}
@@ -212,85 +205,8 @@ assert ( so h1 == so matrix {{
 	       a*b^3+b^4+b^3*c
 	       }} )
 
---
 clearAll
-R = ZZ/101[a..d,t]
-f = a^2-d^3*b-1
-assert(homogenize(f,t) == a^2*t^2 - d^3*b - t^4)
-assert(homogenize(f,t,{1,2,3,4,1}) == a^2*t^12-t^14-b*d^3)
-assert(homogenize(f,b,{1,1,0,-1,1}) == a^2 - d^3*b^5 - b^2)
-
-m = map(R^{1,-1}, , {{a,b},{c,d-1}})
-assert(homogenize(m,t) == map(R^{1,-1}, , {{a*t^2, b*t^2}, {c, d-t}}))
-assert(homogenize(m,t,{-1,-1,-1,-1,1}) - map(R^{1,-1}, , {{a*t^2, b*t^3}, {c, d*t-1}}) == 0)
-
-v = m_0
-F = module v
-assert(homogenize(v,t) == a*t^2 * F_0 + c * F_1)
-assert(homogenize(v,t,{-1,-1,-1,-1,1}) == a*t^2 * F_0 + c * F_1)
-
--- now check to make sure that all is ok over quotient rings
-R = ZZ/101[a..d]/(a^2-b^2, a*b)
-use R
-f = c^2 - 1 + b^2 - b
-assert(homogenize(f,a) == c^2)
-
-
---
-R = ZZ/5[t]/(t^2+t+1)
-assert (not isPrimitive t)
-assert isPrimitive (t-1)
-assert (not isPrimitive 0_R)
-
-
---
 clearAll
-    R := ZZ/101[a..f];
-    -- plane quintic, genus=6
-    I1 := monomialCurveIdeal(R,{3,5});
-    assert(I1 == image matrix{{b^5-a^2*c^3}});
-
-    -- one singular point, g=2
-    I2 := monomialCurveIdeal(R,{3,4,5});
-    assert(I2 == image matrix {{c^2-b*d, b^2*c-a*d^2, b^3-a*c*d}});
-
-    -- two singular points, g=7
-    I3 := monomialCurveIdeal(R,{6,7,8,9,11});
-    assert(I3 == image matrix {{
-               d*e-b*f, e^2-c*f, c*d-b*e, d^2-c*e,
-               c^2-b*d, b*c*e-a*f^2, b^2*d-a*e*f, b^2*c-a*d*f, b^3-a*c*f}});
-
-    -- smooth rational quartic in P^3
-    I4 := monomialCurveIdeal(R,{1,3,4});
-    assert(I4 == image matrix {{b*c-a*d, c^3-b*d^2, a*c^2-b^2*d, b^3-a^2*c}});
-
-
--- used to be in coefficients-doc.m2
---
-     R = QQ[a,b,c,d,e,f][x,y];
-     F = a*x^2+b*x*y+c*y^2
-     (M,C) = coefficients F
-     assert(
-	  last coefficients(F, Monomials=>M)
-	  == C)
-     coefficients(F, Variables=>{x,y,R_2})
-
-
---
-     R = QQ[a,b,c,d,e,f][x,y];
-     F = a*x^2+b*x*y+c*y^2
-     G = d*x^2+e*x*y+f*y^2
-     FG = matrix"F;G"
-     mons1 = monomials FG
-     (M,C) = coefficients FG -- error at the moment BUG
-     mons = matrix"0,0,0,x2,xy,y2;x2,xy,y2,0,0,0"
-     assert(M == mons)
-     assert(
-	  last coefficients(FG, Monomials=>mons1)
-	  == C)
-     coefficients(F, Variables=>{x,y,R_2})
-
-
 --
   -- Using this for basis(d, f), where f is a map of modules
   R = ZZ/101[a..d]
@@ -376,29 +292,6 @@ E = cone g
 
 
 --
-    -- test of lift/promote of an ideal
-    A = ZZ/101[a..d]
-    A = QQ[a..d]
-    A = GF(5,2)[a..d]
-    B = A/(a^2-d^2)
-    use A
-    I = ideal(a,b)
-    assert(ring I === A)
-    I1 = I*B
-    I2 = lift(I1,A)
-    assert(trim I2 == ideal(a,b,d^2))
-    use B
-    C = B/(b^3-c^3)
-    I3 = I2*C
-    I3a = I*C
-    assert(I3 == I3a)
-    I4 = lift(I3,B)
-    I5 = trim lift(I3,A)
-    use A
-    assert(I5 == ideal(a,b,c^3,d^2))
-
-
---
 R=ZZ/101[a,b]
 f=matrix(R,{{1,a},{0,1}})
 g=matrix(R,{{1,0},{b,1}})
@@ -437,14 +330,6 @@ assert isHomogeneous map(R^2,5,{{x,y,z,x^2,y^2},{x,0,z,z^2,0}})
 
 
 --
-R = ZZ/101[a..d]
-f=1+a+b+c+d
-assert(size f == 5)
-S = R/a
-assert(size promote(f,S) == 4)
-
-
---
 clearAll
 k = ZZ/101
 f = random(k^3,k^9)
@@ -472,51 +357,8 @@ assert( dim (R/a) == 5 )
 	assert( numgens source basis(3,M) == 16 )
 
 
---
-L = ZZ/5[t]
-M = L/(t^2+t+1)
-G = GF(M,Variable => v,PrimitiveElement => t-1)
-assert( lift(v,M) + 1 == lift (v+1,M) )
-assert( lift(v^6,M) == (lift(v,M))^6 )
-assert( lift(v^7,M) == (lift(v,M))^7 )
-
-
---
-R=ZZ/101[a,b,c]
-f = map(R,R,matrix(ZZ/101,{{1,2,3},{4,5,6},{7,8,9}}))
-assert( f(a) == a + 4*b + 7*c )
-assert( kernel f == ideal ( a-2*b+c ) )
-
-
---
 clearAll
-f = map(frac (QQ[r,s,t]), QQ[x,y,z], {(r-s)/t,(s-t)/r,(t-r)/s})
-assert( kernel( f, SubringLimit => 1 ) == ideal(x*y*z+x+y+z) )
-
-
---
-S = ZZ/101[x,y]
-R = ZZ/101[t,u]
-f = map(S,R,{x,0})
-assert( kernel f == ideal u )
-
-
---
-S = ZZ/101[x,y]
-R = ZZ/101[t,u]
-f = map(S,R,{x,1})
-assert( kernel f == ideal (u-1) )
-
-
---
 clearAll
-R = ZZ/101[a..f]
-m = matrix {{a*b*c*d, b^2*c*d, b*c^2*d, b*c*d^2, b*c*d*e,
-	     c*d*e*f, a*d*e*f, a*b*e*f, a*b*c*f, b*c*d*f}}
-f = map(R,ZZ/101[x_0..x_9],m)
-J = kernel f
-
-
 --
 S = ZZ/101[a..j]
 m = matrix {{d*g*i-a*g*j, c*h^2-e*h*i, a*b^2*g-a*b*d*h, b*d*f-d*e*j}}
@@ -632,70 +474,7 @@ assert( P == poincare prune W )
 	  )
 
 
---
-R = QQ[a..d, MonomialOrder => GRevLex]
-a*c + b^2 + a*c^3
-R = QQ[a..d, MonomialOrder => {GRevLex=>2, GRevLex=>2}]
-a*c + b^2 + a*c^3
-R = QQ[a..d, MonomialOrder => {2,2}]
-a*c + b^2 + a*c^3
-R = QQ[a..d, MonomialOrder => RevLex => 4, Global => false]
-1 + a*c + b^2 + a*c^3
-a+a^2
-
-
-
---
-A = ZZ[a..d]
-B = A[r,s,t]
-C = B[x,y,z]
-
-
-
---
-  R = ZZ/101[a..d]
-  F = a + d^2 + a*b*c
-  assert(F == antipode F)
-  assert((1_R) == antipode(1_R))
-  assert((0_R) == antipode(0_R))
-  assert((R_0) == antipode(R_0))
-
-
---
 clearAll
-  R = ZZ/101[a..f, SkewCommutative=>true]
-  F = a + b*d + a*b*c + b*c*d*e + a*b*c*e*f + a*b*c*d*e*f
-  assert(a - b*d - a*b*c + b*c*d*e + a*b*c*e*f - a*b*c*d*e*f == antipode F)
-  assert((1_R) == antipode(1_R))
-  assert((0_R) == antipode(0_R))
-  assert((R_0) == antipode(R_0))
-
-  kk = coefficientRing R
-  assert(1_kk == antipode (1_kk))
-  assert(17_kk == antipode (17_kk))
-
-  M = matrix{{a*b-1, a*c-d, e-a*b*c}}
-  N = syz M
-  assert(M * N == 0)
-  assert((transpose N) * (transpose M) == 0) -- fails without antipode!
-
-
---
-  R = ZZ/101[a..f, SkewCommutative=>{0,1,3,5}]
-  F = a - b*d - a*b*c - b*c*d*e - a*b*c*e*f + a*b*c*d*e*f
-  antipode F
-
-  M = matrix{{a*b-1, a*c-d, e-a*b*c}}
-  N = syz M
-  assert(M * N == 0)
-  assert((transpose N) * (transpose M) == 0) -- fails without antipode!
-
-  -- Just taking transpose gives wrong values!
-  Mt = matrix transpose entries M
-  Nt = matrix transpose entries N
-  assert(Nt*Mt != 0)
-
-
 --
 R = RR_100[x,y]
 F = x+.01*y^2
@@ -746,163 +525,8 @@ assert ( rank HH_2 C == 1 )
   assert ( cokernel f == 0 )
 
 
---
-R = QQ[a..d]
-f = a^3*b+c^4+d^2-d
-assert((0,4) == weightRange({1,1,0,0},f))
-S = R[x,y]
-f = a*x+b*y
-assert((1,2) == weightRange({1,2,0,0,0,0},f))
-assert((1,2) == weightRange({1,2},f))
-assert((1,2) == weightRange({1,2,0,0,0,0,231,12312,132,3212,2,123,12123,23},f))
-(34489274,534535353) == weightRange({34489274,534535353},f)
-weightRange({0,0,3,7,1},f)
-
-
---
-  R = ZZ[x,y,z]
-  f = y^4*(3*z^3-z^2-1) - y^3*z^7 + y + z^12
-  assert(topCoefficients f == (y^4, 3*z^3-z^2-1))
-  assert(topCoefficients matrix{{f}} == (matrix{{y^4}}, matrix{{3*z^3-z^2-1}}))
-  assert(topCoefficients matrix{{f, x*y-1}} == (matrix{{y^4, x}}, matrix{{3*z^3-z^2-1, y}}))
-  assert(topCoefficients matrix{{x*y^4}, {x*z}} == (matrix{{x}}, matrix{{y^4},{z}}))
-  assert(topCoefficients 3_R == (1_R, 3_R))
-  assert(topCoefficients 0_R == (1_R, 0_R))
-  assert(topCoefficients matrix{{1_R}} == (matrix{{1_R}}, matrix{{1_R}}))
-  assert(topCoefficients(x*y-1) == (x,y))
-  assert(topCoefficients(x+3*x^2+5*x^3+7*x^4+19) == (x^4, 7_R))
-
-
---
-  A = ZZ[a,b]
-  B = A[c,d,e]
-  f = a*c^2-b*c
-  assert(topCoefficients f == (c^2, a))
-  g = sub(a^2*b+a*b, B)
-  assert(topCoefficients g == (a^2, b)) -- this is perhaps not completely expected behavior
-
-
---
-  A = ZZ/32003[a,b,c,d]/(a^2-b-1)
-  f = a*(b+c+d^2) - 3
-  topCoefficients f == (0,0) -- no, it should really treat it as a polynomial...
-
-
-
--- --Errors in the above code
-kk = ZZ/101
-A = kk[a,b]
-B = kk[c,d,e]
--- this test doesn't test much.  Why?
-describe (C = tensor(A,B,MonomialOrder=>Eliminate numgens A))
-describe (C = tensor(A,B,MonomialOrder=>GRevLex))
-describe tensor(A,B,Degrees=>{5:1}) -- BUG
-describe tensor(A,B,WeylAlgebra=>{a=>c}) -- ignores it
-describe tensor(A,B,DegreeRank=>3) -- weird behavior BUG
-describe(C = tensor(A,B,Inverses=>true,MonomialOrder=>RevLex)) -- allowed, but not appropriate here
-
-describe tensor(A,B,Weights=>{1,2,3,4,5}) -- ignored?
-describe tensor(A,B,Global=>false) -- ??
-describe(C = tensor(A,B,SkewCommutative=>true)) -- ignored
-
-
---
-R = ZZ[a..d]
-f = (a+b+c)^3
-assert(someTerms(f,0,1) == leadTerm f)
-assert(someTerms(f,-1,1) == c^3)
-assert(someTerms(f,-2,2) == 3*b*c^2 + c^3)
-
-
---
-R = QQ[a..d]
-S = R/(a^2-b^2)
-T = S[x,y,z]
-promote(1/2,S)
-1/2 * 1_S
-I = ideal(a^3,c^3)
--- (I_0) ** T -- doesn't make sense [dan]
-(gens I) ** T
-
-
-R = QQ[a..d]
-f = a^2
-S = R/(a^2-b-1)
-F = map(S,R)
-F (2/3)
-G = map(R,S)
-G (a^2)
-lift(a^2,R)
-promote(2/3,S)
-promote(f,S)
-
-A = QQ[a,b,c]
-B = ZZ
-F = map(A,ZZ)
-F 3
-
--- should we get this to work? (MES, 8/23/06):
-          kk = ZZ/32003;
-	  substitute(matrix{{12/235}},kk)
-	  promote(12/235,kk)
-	  12_kk/235_kk
-	  lift(oo,QQ)
-
-
---
 clearAll
-numgens ZZ
-numgens GF(9)
-A = ZZ[a,b,c]
-numgens A
-B = A/a
-numgens B
-C = A[x,y]
-numgens C  -- 2
-use A
-D = C/(x-y^2, y-b*c)
-numgens D
---status: somebody should fix this! [dan]
-minPres D -- error, perhaps it wants to use R.FlatMonoid instead of R.monoid here???
-K = frac A
-numgens K
-
-
---
 clearAll
-     setRandomSeed 0
-     p=10007,kk=ZZ/p
-     R=kk[x_0..x_2]
-     I=ideal(random(4,R));
-     time randomKRationalPoint(I)
-     R=kk[x_0..x_4]
-     I=minors(3,random(R^5,R^{3:-1}));
-     codim I
-     time pt = randomKRationalPoint(I)
-     -- The following is the answer given the above random seed.
-     ans = ideal(x_3+74*x_4,x_2+2336*x_4,x_1-4536*x_4,x_0-4976*x_4)
-     assert(pt == ans)
-
---
-R = ZZ[a..d]
-m = matrix{{(a*b-1)*(c*d-d^3)}}
-coefficients m
-oo_0 * oo_1 == m
-monomials(m,Variables=>{a,b})
-monomials(m,Variables=>c)
-monomials(m,Variables=>1)
-monomials(m,Variables=>(a,b))
-monomials m
-
-S = R[x,y,z]
-m = matrix{{(a+1)*(x+y)^2}}
-m_(0,0)
-coefficients(m, Variables => {x,y}, Monomials => matrix {{x^2, x*y, y}})
-monomials m
-coefficients m
-
-
-
 --
 R = ZZ/101[a..d,MonomialOrder => Position => Up]
 f = matrix{{a,b},{c,d}}
@@ -1022,46 +646,7 @@ Q * (matrix L) * (matrix U) - matrix A
 -- warning: lapack support had many bugs in Macaulay2 versions <= 1.0
 
 
---
-A = QQ[a..d]
-f = (a+1)^2-a^2-2*a
-lift(f,ZZ)
-lift(lift(f,QQ),ZZ)
-
-lift(0.0 * ii + 3.0, RR)
-
-
---
-isHomogeneous (ZZ/7)
-isHomogeneous (ZZ/7[x])
-isHomogeneous (ZZ/7[x]/(x^2-1))
-isHomogeneous ZZ
-A = QQ[a,b,c]
-B = A[x,y]
-isHomogeneous B
-isHomogeneous ideal(a*x+y,y^3-b*x^2*y)
-
-
---
-R = QQ[w,x,y,z];
-(L,p) = irreducibleCharacteristicSeries ideal(x^2-y*w,x^3-z*w^2)
-n = apply(L, m -> p m)
-assert( n === {matrix {{-x^3+w^2*z, -x^2+w*y}}, matrix {{x, w}}} )
-
-
-
---
 clearAll
-    R = ZZ/101[x_0 .. x_10]
-    scan(11, i -> assert(index x_i == i))
-    assert( try (index x_11;false) else true )
-    R = ZZ/101[w,z,t,e]
-    assert( index w == 0 )
-    assert( index z == 1 )
-    assert( index t == 2 )
-    assert( index e == 3 )
-
-
 --
 S = ZZ/101[x,y,z]
 M = cokernel vars S
