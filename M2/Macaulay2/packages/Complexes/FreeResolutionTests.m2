@@ -929,3 +929,40 @@ TEST ///
         {-2, -4} => 8}
   assert ( t === u )
 ///
+
+TEST ///
+  R = ZZ/101[a .. r]
+  M = cokernel genericMatrix(R,a,3,6)
+  time C = resolution M
+  assert(regularity C === 2)
+///
+
+TEST ///
+  R = ZZ/101[a .. d,Degrees=>{1,2,3,5}]
+  f = vars R
+  C = resolution cokernel f
+  assert(regularity C === 7)
+///
+
+TEST ///
+  R = ZZ/101[x,y]
+  M = cokernel matrix {{x^2+y^4, y^2 + x*y^3 + 11, 1 + x*y^2}}
+  C = res M
+  assert (HH_-1 C == 0)
+  assert (HH_0 C == M)
+  assert (HH_1 C == 0)
+  assert (HH_2 C == 0)
+  assert (HH_3 C == 0)
+  assert (HH_4 C == 0)
+///
+
+TEST ///
+  S = ZZ/101[x,y,z]
+  M = cokernel vars S
+  assert ( 0 == HH_-1 res M )
+  assert ( M == HH_0 res M )
+  assert ( 0 == HH_1 res M )
+  assert ( 0 == HH_2 res M )
+  assert ( 0 == HH_3 res M )
+  assert ( 0 == HH_4 res M )
+///
