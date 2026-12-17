@@ -69,6 +69,16 @@ changesHelper List := opt -> pkgnames -> (
 	    << ".\" },"
 	    << endl)))
 
+-- helper code for the markdown version of a changelog, e.g., for the release
+-- notes on GitHub, with links pointing to the documentation on the website
+-- usage: changesMarkdown "1.26.11"
+
+markdown := value Core#"private dictionary"#"markdown"
+changesMarkdown := ver -> << replace(
+    "\\]\\([^ )]*share/doc/Macaulay2/",
+    "](https://www.macaulay2.com/doc/Macaulay2-" | ver | "/share/doc/Macaulay2/",
+    markdown help("changes, " | ver)) << endl
+
 document {
     Key => "changes, 1.26.11",
     UL {
