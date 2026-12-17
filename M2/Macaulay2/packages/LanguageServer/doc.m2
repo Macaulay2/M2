@@ -44,6 +44,7 @@ doc ///
   Subnodes
     start
     (setLogger, LSPServer, Function)
+    useWebLinks
 ///
 
 doc ///
@@ -67,6 +68,7 @@ doc ///
 doc ///
   Key
     (setLogger, LSPServer, Function)
+    [setLogger, Verbosity]
   Headline
     set up logging for an LSP server
   Usage
@@ -74,12 +76,31 @@ doc ///
   Inputs
     server:LSPServer
     f:Function
+    Verbosity => ZZ -- how much to log
   Description
     Text
       Sets a custom logging function for @CODE "server"@.  The function
-      @CODE "f"@ should accept a single string.  For example, to log
-      to standard error:
+      @CODE "f"@ should accept a single string.  The @M2CODE "Verbosity"@
+      option sets how much is logged, as for
+      @TO (setLogger, JSONRPCServer, Function)@.  For example, to log
+      one line for each message to standard error:
     Example
       server = new LSPServer
-      setLogger(server, printerr)
+      setLogger(server, printerr, Verbosity => 1)
+///
+
+doc ///
+  Key
+    useWebLinks
+  Headline
+    link to documentation on the Macaulay2 website
+  Usage
+    useWebLinks()
+  Description
+    Text
+      Makes links in documentation, such as the help shown on hover, point to
+      the documentation on @HREF "https://www.macaulay2.com/"@ instead of
+      local files, which works better with many editors.  This lasts for the
+      rest of the session.  The
+      @CODE "M2-language-server"@ script calls it before starting the server.
 ///

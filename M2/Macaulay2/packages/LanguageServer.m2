@@ -16,21 +16,40 @@
 
 newPackage("LanguageServer",
     Headline => "language server",
-    Version => "0.2",
-    Date => "November 20, 2026",
+    Version => "0.3",
+    Date => "December 16, 2026",
     Authors => {{
             Name => "Doug Torrance",
             Email => "dtorrance9@gatech.edu",
             HomePage => "https://d-torrance.github.io"}},
     AuxiliaryFiles => true,
     Keywords => {"System"},
-    PackageImports => {"JSONRPC", "Parsing"})
+    PackageExports => {"JSONRPC"})
 
 ---------------
 -- ChangeLog --
 ---------------
 
 -*
+
+0.3 (2026-12-16, M2 1.27.01)
+* load the packages that open documents use, on open, save, and change
+* request didSave notifications
+* add completion item kinds
+* add headlines and documentation to completion items on resolve
+* offer the names of packages that aren't loaded in completion
+* don't create symbols when looking up words for hover and definition
+* add hover for keywords
+* hover is much faster, especially for types (via changes in Core)
+* add useWebLinks; M2-language-server always links to documentation on
+  macaulay2.com
+* add --log-level and --log-file options to M2-language-server
+* log packages that fail to load
+* keep open documents and exit code on each LSPServer, so several servers
+  can run in one session
+* speed up parsing of incoming messages
+* export all of JSONRPC (via PackageExports), fixing ambiguous setLogger
+  warnings when installing
 
 0.2 (2026-11-20, M2 1.26.11)
 * add --help and --version options to M2-language-server
@@ -49,11 +68,16 @@ export {
 
     -- methods
     "start",
+
+    -- functions
+    "useWebLinks",
     }
 
-exportFrom(JSONRPC, "setLogger")
-
 importFrom(Core, {
+        "allPackages",
+        "headline",
+        "htmlFilename",
+        "isPackageLoaded",
         "markdown",
         "nonnull",
         "toURL",
@@ -71,38 +95,49 @@ addHeader = msg -> concatenate(
 -- remove (and extract content length) header from incoming message --
 ----------------------------------------------------------------------
 
--- parse using http grammar from
--- https://www.rfc-editor.org/rfc/rfc7230#section-3.2
-owsP = *orP(" ", "\t")
-fieldVCharP = Parser(c -> if c === null then null else (
-        x := first ascii c;
-        if x < 0x21 or x == 0x7f then null
-        else terminalParser c))
-fieldValueP = *andP(fieldVCharP, optP(+orP(" ", "\t") @ fieldVCharP))
+parseLSP = stream -> (
+    (head, body) := splitWWW stream;
+    m := regex("Content-Length:\\s*(\\d+)", head);
+    if m === null then error "could not extract Content-Length";
+    (changeBase(substring(m#1, head), 10), body))
 
-headerP = (-* extract content length *- x -> x#2) % andP(
-    "Content-Length:", owsP, NNParser, owsP, "\r\n",
-    optP(andP("Content-Type:", owsP, fieldValueP, owsP)),"\r\n")
+---------------
+-- web links --
+---------------
 
-contentP = concatenate % *Parser(c ->
-    if c === null then null else terminalParser c)
+-- point links in hover to the website, for clients that can't open local
+-- files
+oldHtmlFilename = lookup(htmlFilename, DocumentTag)
+oldToURL = lookup(toURL, String)
+webDocDirectory = "https://macaulay2.com/doc/Macaulay2-" | version#"VERSION" | "/"
 
-parseLSP = (headerP @ contentP) : charAnalyzer
+useWebLinks = () -> (
+    htmlFilename DocumentTag := t -> (
+        webDocDirectory,
+        replace("^common/", "", last oldHtmlFilename t));
+    toURL String := url -> replace(
+        "^(?:common/)?share/",
+        webDocDirectory | "share/", oldToURL url);)
 
 -----------------
 -- LSP methods --
 -----------------
 
--- mutable hash table containing text of open files
--- keys: uri, values: list of strings (lines of text in file)
-openDocuments = new MutableHashTable
-
-getWord = (txtdoc, pos) -> (
-    line := openDocuments#(txtdoc#"uri")#(pos#"line");
+getWord = (server, txtdoc, pos) -> (
+    line := server#"open documents"#(txtdoc#"uri")#(pos#"line");
     start := stop := pos#"character";
     while start > 0 and match("\\w", line#(start - 1)) do start -= 1;
     while stop < #line - 1 and match("\\w", line#(stop + 1)) do stop += 1;
     substring(line, start, stop - start + 1))
+
+getValue = word -> if isGlobalSymbol word then value getGlobalSymbol word
+
+-- the brief documentation of word as an LSP MarkupContent object
+getDocumentation = word -> (
+    doc := ??(? getValue word);
+    if doc =!= null then hashTable {
+        "kind" => "markdown",
+        "value" => markdown doc})
 
 toLocation = method()
 toLocation FilePosition := pos -> hashTable {
@@ -127,40 +162,97 @@ getLocation MethodFunctionSingle      :=
 getLocation MethodFunctionWithOptions := f -> (
     toLocation unique nonnull locate methods f)
 
-LSPmethods = hashTable {
+kind = method()
+kind Command         :=
+kind Function        :=
+kind Manipulator     :=
+kind ScriptedFunctor := x -> 3  -- function
+kind Thing           := x -> 6  -- variable
+kind Type            := x -> 7  -- class
+kind Package         := x -> 9  -- module
+kind Symbol          := x -> 10 -- property
+kind Keyword         := x -> 14 -- keyword
+
+-- names of the packages that text loads or, if it's a package, imports
+usedPackages = text -> unique join(
+    select("(?:needs|load)Package\\s*\\(?\\s*\"(\\w+)\"", "\\1", text),
+    flatten apply(
+        select("Package(?:Imports|Exports)\\s*=>\\s*\\{([^}]*)\\}", "\\1",
+            text),
+        names -> select("\"(\\w+)\"", "\\1", names)))
+
+-- load the packages a document uses, so that hover, definition, and
+-- completion know about them
+-- note: stdout is the channel to the client, so anything a package prints
+-- while loading corrupts it
+-- on changes, packages already loaded are skipped, since needsPackage checks
+-- the times of all their files, and failures are logged only at level 1,
+-- since names typed partway are expected to fail
+loadDocument = (server, uri, changed) -> scan(
+    usedPackages demark(newline, server#"open documents"#uri),
+    name -> if not changed or not isPackageLoaded name then (
+        (pkg, err) := trap needsPackage name;
+        if err =!= null then logMessage(server#"JSON-RPC server",
+            if changed then 1 else 0,
+            ("failed to load package \"", name, "\": ", toString err))))
+
+LSPmethods = server -> hashTable {
     "textDocument/didOpen" => (
         {"textDocument"},
         txtdoc -> (
-            openDocuments#(txtdoc#"uri") = lines txtdoc#"text";)),
+            server#"open documents"#(txtdoc#"uri") = lines txtdoc#"text";
+            loadDocument(server, txtdoc#"uri", false);)),
+    "textDocument/didSave" => (
+        {"textDocument"},
+        txtdoc -> (loadDocument(server, txtdoc#"uri", false);)),
     "textDocument/didClose" => (
         {"textDocument"},
-        txtdoc -> (remove(openDocuments, txtdoc#"uri");)),
+        txtdoc -> (remove(server#"open documents", txtdoc#"uri");)),
     -- TODO: use incremental changes
     "textDocument/didChange" => (
         {"textDocument", "contentChanges"},
-        (txtdoc, changes) -> scan(changes, change ->
-            openDocuments#(txtdoc#"uri") = lines change#"text")) ,
+        (txtdoc, changes) -> (
+            scan(changes, change ->
+                server#"open documents"#(txtdoc#"uri") = lines change#"text");
+            loadDocument(server, txtdoc#"uri", true);)),
     "textDocument/hover" => (
         {"textDocument", "position"},
         (txtdoc, pos) -> (
-            word := getWord(txtdoc, pos);
-            hoverdoc := ??(? value word);
-            if hoverdoc =!= null then hashTable {
-                "contents" => hashTable {
-                    "kind" => "markdown",
-                    "value" => markdown hoverdoc}})),
+            doc := getDocumentation getWord(server, txtdoc, pos);
+            if doc =!= null then hashTable {"contents" => doc})),
     "textDocument/definition" => (
         {"textDocument", "position"},
         (txtdoc, pos) -> (
-            word := getWord(txtdoc, pos);
-            ??(getLocation value word))),
+            word := getWord(server, txtdoc, pos);
+            ??(getLocation getValue word))),
     "textDocument/completion" => (
         {"textDocument", "position"},
         (txtdoc, pos) -> (
-            word := getWord(txtdoc, pos);
-            completions := apropos("^" | regexQuote word);
+            pattern := "^" | regexQuote getWord(server, txtdoc, pos);
+            completions := unique join(toString \ apropos pattern,
+                select(allPackages(), pkg -> match(pattern, pkg)));
             if #completions > 0 then apply(completions,
-                completion -> hashTable {"label" => completion}))),
+                completion -> hashTable {
+                    "label" => completion,
+                    "kind" => (
+                        if isGlobalSymbol completion
+                        then kind getValue completion
+                        -- the only non-symbols are packages that aren't loaded
+                        else kind Core),
+                    -- some clients (e.g., eglot) only resolve items with data
+                    "data" => completion}))),
+    -- headlines and documentation are slow to look up, so they're only added
+    -- to the items the client asks about
+    "completionItem/resolve" => (
+        {"label", "kind", "data"},
+        (label, k, data) -> hashTable select({
+                "label" => label,
+                "kind" => k,
+                "data" => data,
+                "detail" => if isGlobalSymbol label
+                then headline getGlobalSymbol label,
+                "documentation" => getDocumentation label},
+            item -> item#1 =!= null)),
     }
 
 ---------------------
@@ -171,64 +263,69 @@ LSPServer = new Type of MutableHashTable
 LSPServer.synonym = "LSP server"
 globalAssignment LSPServer
 
-exitCode = 1
 new LSPServer := T -> (
     jserver := new JSONRPCServer;
+    server := new T from {
+        "JSON-RPC server" => jserver,
+        -- mutable hash table containing text of open files
+        -- keys: uri, values: list of strings (lines of text in file)
+        "open documents" => new MutableHashTable,
+        "exit code" => 1};
+    lspMethods := LSPmethods server;
     -- install dummy methods
-    scanKeys(LSPmethods, key ->
+    scanKeys(lspMethods, key ->
         registerMethod(jserver, key,
             x -> JSONRPCError(-32002, "Server Not Initialized")));
     registerMethod(jserver, "initialize", () -> (
             -- now install actual methods
-            scanPairs(LSPmethods, (key, val) ->
+            scanPairs(lspMethods, (key, val) ->
                 registerMethod(jserver, key, val#0, val#1));
             hashTable {
                 "capabilities" => hashTable {
-                    "textDocumentSync" => 1,
+                    "textDocumentSync" => hashTable {
+                        "openClose" => true,
+                        "change" => 1,
+                        "save" => true},
                     "hoverProvider" => true,
                     "definitionProvider" => true,
-                    "completionProvider" => hashTable {},
+                    "completionProvider" => hashTable {
+                        "resolveProvider" => true},
                     },
                 "serverInfo" => hashTable {
                     "name" => "Macaulay2 Language Server",
                     "version" => LanguageServer.Options.Version}}));
     registerMethod(jserver, "shutdown", () -> (
             invalidRequest := x -> JSONRPCError(-32600, "Invalid Request");
-            scanKeys(LSPmethods,
+            scanKeys(lspMethods,
                 key -> registerMethod(jserver, key, invalidRequest));
             registerMethod(jserver, "shutdown", invalidRequest);
-            exitCode = 0;));
-    registerMethod(jserver, "exit", () -> exit exitCode);
-    new T from {
-        "JSON-RPC server" => jserver,
-        "logger" => x -> null})
+            server#"exit code" = 0;));
+    registerMethod(jserver, "exit", () -> exit server#"exit code");
+    server)
 
-setLogger(LSPServer, Function) := (server, logger) -> (
-    setLogger(server#"JSON-RPC server", logger);
-    server#"logger" = logger)
+setLogger(LSPServer, Function) := o -> (server, logger) -> (
+    setLogger(server#"JSON-RPC server", logger, o))
 
 start = method()
 start LSPServer := server -> (
-    server#"logger" "starting server";
+    logMessage(server#"JSON-RPC server", 1, "starting server");
     (len, stream) := (0, "");
     while true do (
         if #stream == 0 then (
             wait stdio;
             stream = read stdio);
         (len, stream) = try parseLSP stream else (
-            server#"logger" "Content-Length missing; exiting";
+            logMessage(server#"JSON-RPC server", 0,
+                "Content-Length missing; exiting");
             exit 1);
         while #stream < len do (
             wait stdio;
             stream |= read stdio);
         request := substring(stream, 0, len);
         stream = substring(stream, len);
-        server#"logger"("client request:" | request);
         response := handleRequest(server#"JSON-RPC server", request);
         if response =!= null then (
-            response = addHeader response;
-            server#"logger"("server response: " | response);
-            stdio << response << flush)))
+            stdio << addHeader response << flush)))
 
 beginDocumentation()
 
