@@ -10,32 +10,6 @@
 
 clearAll
 --
-R = ZZ/101[a,b,c]
-M = cokernel matrix {{a,b^2,c^3}}
-N = image M_{0}
-assert( M == N )
-
-
---
-assert isDirectSum (QQ^1 ++ QQ^2)
-assert isDirectSum (QQ^1 ++ QQ^2)
-
-
---
-clearAll
-R=ZZ/101[a..d]
-f = matrix {{a}}
-assert( isHomogeneous f )
-g = reshape(R^1, R^{-1}, f)
-assert isHomogeneous g
-
-
---
-ZZ[t]
-assert (matrix {{t}} ** matrix {{t}} == matrix{{t^2}})
-
-
---
 R = ZZ/101[x,y,z]
 I = ideal(x,y)
 assert( 1 == dim I )
@@ -51,108 +25,9 @@ assert( 2 == codim I )
      assert( dim singularLocus ideal { a^2 + b^2 + c^2 + d^2, a^2 + 5*b^2 + 3*c^2 + 2*d^2 } === 0 )
 
 --
-R = ZZ/101[a]
-assert isInjective R^2_{0}
-assert not isInjective R^2_{0,0}
-assert isSurjective R^2_{0,0,1}
-assert not isSurjective R^2_{1}
-
-
-
---
 scan(3, n -> scan(-3 .. 3, d -> (
 	       h := projectiveHilbertPolynomial(n,d);
 	       scan(3, i -> assert( h i === binomial(n+d+i,n) )))))
-
---
-r = ZZ/101[a,b]
-assert ( 2 * degree (a * b^2) === {6} )
-M = cokernel matrix (r,{{1}})
-assert ( isFreeModule prune M )
-
---
-clearAll
-R = ZZ/101[a..f]
-M = cokernel matrix (R, {{1},{-1}})
-N = prune M
-p = N.cache.pruningMap
-assert( source p == N )
-assert( target p == M )
-assert( prune kernel p == 0 )
-assert( prune cokernel p == 0 )
-assert isIsomorphism p
-assert isIsomorphism p^-1
-assert ( p * p^-1 == id_M )
-assert ( p^-1 * p == id_N )
-
-
-     --
-	  R = ZZ[x]
-	  m = random(R^2,R^{-1,-2,-3,-4,-5})
-	  F = target m
-	  f = rank F
-	  P = source m
-	  p = rank P
-	  n = random(R^3,R^{-6,-7,-8,-9})
-	  G = target n
-	  g = rank G
-	  Q = source n
-	  q = rank Q
-	  h = contract(m,n)
-	  assert( source h === dual P ** Q )
-	  assert( target h === dual F ** G )
-	  scan(f, i -> scan(g, j -> scan(p, k -> scan(q, l -> assert( h_(g*i+j,q*k+l) === contract(m_(i,k),n_(j,l)))))))
-
-     --
-	  R = ZZ[x]
-	  m = random(R^2,R^{-6,-7,-8,-9})
-	  F = target m
-	  f = rank F
-	  P = source m
-	  p = rank P
-	  n = random(R^3,R^{-1,-2,-3,-4,-5})
-	  G = target n
-	  g = rank G
-	  Q = source n
-	  q = rank Q
-	  h = contract'(m,n)
-	  assert( source h === P ** dual Q )
-	  assert( target h === F ** dual G )
-	  scan(f, i -> scan(g, j -> scan(p, k -> scan(q, l -> assert( h_(g*i+j,q*k+l) === contract(n_(j,l),m_(i,k)))))))
-
-     --
-	  R = ZZ[x]
-	  m = random(R^2,R^{-6,-7,-8,-9})
-	  F = target m
-	  f = rank F
-	  P = source m
-	  p = rank P
-	  n = random(R^3,R^{-1,-2,-3,-4,-5})
-	  G = target n
-	  g = rank G
-	  Q = source n
-	  q = rank Q
-	  h = diff'(m,n)
-	  assert( source h === P ** dual Q )
-	  assert( target h === F ** dual G )
-	  scan(f, i -> scan(g, j -> scan(p, k -> scan(q, l -> assert( h_(g*i+j,q*k+l) === diff(n_(j,l),m_(i,k)))))))
-
-
---
-clearAll
-R=ZZ/101[a..f]
-assert( degrees( R^{1} ++ R^{2} ) == {{-1}, {-2}} )
-assert( degrees (R^{1,2} ** R^{3,5}) == {{-4}, {-6}, {-5}, {-7}} )
-assert( numgens R^6 == 6 )
-assert( rank R^6 == 6 )
-f = vars R
-M = cokernel (transpose f * f)
-assert ( rank M == 5 )
-assert ( rank kernel f == 5 )
-assert ( rank cokernel f == 0 )
-assert(R^{0,0} == R^2)
-assert(R^{0,0} != R^{0,1})
-
 
 --
 R = ZZ/103[a..c]
@@ -166,82 +41,8 @@ f = symmetricPower(2,vars R)
 assert(f%a + a * (f//a) == f)
 
 
---
-R = ZZ/101[a..d]
-A = image matrix {{a}}
-B = image matrix {{b}}
-f = inducedMap((A+B)/A, B/intersect(A,B))
-assert isIsomorphism f
-g = f^-1
-assert( f^-1 === g )			  -- check caching of inverses
-assert( f*g == 1 )
-assert( g*f == 1 )
-assert isWellDefined f
-assert isWellDefined g
-assert not isWellDefined inducedMap(R^1,cokernel matrix {{a}},Verify => false)
-
-
---
-S = ZZ/107[vars ( 0 .. 5 ) ]
-
-g = matrix {{a*b*c - d*e*f, a*d^2 - e^3, a*e^2 - b*c*e}}
-k = syz g
-assert( numgens source k === 4 )
-
-t = (a + b + c)^4
-u = (a + b + c) * b^3
-v = a * t + b * u
-w = c * t - d * u
-x = b * t + f * u
-
-h = matrix {{t,u,v,w,x}}
-h1 = mingens image h
-
-so = m -> m_(sortColumns m)
-
-assert ( so h1 == so matrix {{
-	       a^4+4*a^3*b+6*a^2*b^2-3*b^4+4*a^3*c+12*a^2*b*c+12*a*b^2*c+6*a^2*c^2
-	       +12*a*b*c^2+6*b^2*c^2+4*a*c^3+4*b*c^3+c^4,
-	       a*b^3+b^4+b^3*c
-	       }} )
-
 clearAll
 clearAll
---
-  -- Using this for basis(d, f), where f is a map of modules
-  R = ZZ/101[a..d]
-  M = matrix"a,b;c,d"
-  -- let's compute basis(1,M):
-  G = source M
-  F = target M
-  monsF = basis(1,F)
-  monsG = basis(1,G)
-  last coefficients(M * monsG, Monomials=>monsF) -- this is it!
-
-  -- Another example
-  R = ZZ/101[a..e]
-  I = ideal"ab,bc,cd,de,ea"
-  S = reesAlgebra I
-  T = ambient S
-  L = ideal S
-  describe S
-  C = res L
-  f = C.dd_2
-  f1 = basis(1,target f)
-  f2 = basis(1,source f)
-  last coefficients(f * f2, Monomials=>f1)
-  f * f2
-  f
-  f2
-
-  f = C.dd_1
-  f1 = basis(2,target f)
-  f2 = basis(2,source f)
-  last coefficients(f * f2, Monomials=>f1)
-  f * f2
-
-
-
 --
      R = QQ[x,y,z]
      C = res coker vars R
@@ -264,15 +65,6 @@ assert (HH_3 C == 0)
 assert (HH_4 C == 0)
 
 --
-     assert( (     M = ZZ^2 ++ ZZ^3) === ZZ^5 );
-     assert( (     formation M) === new FunctionApplication from {directSum,(ZZ^2,ZZ^3)} );
-     assert( (     M = directSum(ZZ^2, ZZ^3, ZZ^4)) === ZZ^9 );
-     assert( (     formation M) === new FunctionApplication from {directSum,(ZZ^2,ZZ^3,ZZ^4)} );
-     assert( (     M = ZZ^2 ** ZZ^3) === ZZ^6 );
-     assert( (     formation M) === new FunctionApplication from {tensor,(ZZ^2,ZZ^3)} );
-
-
---
      R=ZZ/101[a..d]
      C=resolution cokernel vars R
      D = C ++ C[1] ++ C[2]
@@ -292,52 +84,6 @@ E = cone g
 
 
 --
-R=ZZ/101[a,b]
-f=matrix(R,{{1,a},{0,1}})
-g=matrix(R,{{1,0},{b,1}})
-h=f*g*f*g
-assert( h * h^-1 == 1 )
-
-
---
-R=ZZ/101[a,b]
-f = matrix {{a}}
-g = matrix {{a^2}}
-assert( source f != target f)
-assert( target f == target f^2 )
-assert( source f != source g )
-assert( f^2 == g )
-assert( f^0 == 1 )
-
---
-R = ZZ/101[a..d]
-F = R^3
-H = subquotient(F_{1,2}, F_{2})
-f = map(H,cover H,id_(cover H))
-assert( cokernel f == 0 )
-assert( kernel f == image R^2_{1} )
-assert( isWellDefined f )
-assert( isSurjective f )
-assert( not isInjective f )
-
-
-
---
-clearAll
-R = ZZ/101[x,y,z]
-assert isHomogeneous map(R^2,2,(i,j)->R_j)
-assert isHomogeneous map(R^2,5,{{x,y,z,x^2,y^2},{x,0,z,z^2,0}})
-
-
---
-clearAll
-k = ZZ/101
-f = random(k^3,k^9)
-R = k[a,b,c]
-g = random(R^4,R^{-2,-2})
-
-
---
 clearAll
 R = ZZ/101[a..f]
 assert( dim image matrix {{a,b}} == 6 )
@@ -347,14 +93,6 @@ assert( dim ideal (a,b) == 4 )
 assert( codim ideal (a,b) == 2 )
 assert( dim R == 6 )
 assert( dim (R/a) == 5 )
-
-
---
-	R = ZZ/101[a..d]
-	f = matrix{{a,b},{c,d}}
-	g = matrix(R,{{1},{0}})
-	M = subquotient(g,f)
-	assert( numgens source basis(3,M) == 16 )
 
 
 clearAll
@@ -476,35 +214,6 @@ assert( P == poincare prune W )
 
 clearAll
 --
-R = RR_100[x,y]
-F = x+.01*y^2
-G = clean(.001,F^3) - (.03p200*x^2*y^2+x^3)
-assert(clean(.001,G) == 0)
-leadCoefficient F
-norm F
-norm(infinity,F)
-size F
-
-printingPrecision = 6
-M = random(RR_200^10,RR_200^10)
-.5 * clean(.5,M)
-clean(.995,M)
-norm M
-
-R = CC[x]
-M = random(R^10,R^10)
-norm M
-apply(flatten entries M, leadCoefficient)
-
--- from git issue #56
-A = mutableMatrix({{1_RR}}, Dense=>true)
-clean(0.1,A) -- works fine
-A = mutableMatrix({{1_RR}}, Dense=>false)
-assert try (clean(0.1,A);false) else true  -- not yet implemented.
-
-
-
---
 needsPackage "SimplicialComplexes"
 R = QQ[a..d]
 D = simplicialComplex {a*b*c,a*b*d,a*c*d,b*c*d}
@@ -512,37 +221,8 @@ C = complex D
 assert ( rank HH_2 C == 1 )
 
 
---
-  R = ZZ[x]
-  M = image map(R^2,,{{2},{0}})
-  f = coverMap M
-  assert isSurjective f
-  assert ( cokernel f == 0 )
-  -- now check it over ZZ, too!
-  M = image matrix {{2},{0}}
-  f = coverMap M
-  assert isSurjective f
-  assert ( cokernel f == 0 )
-
-
 clearAll
 clearAll
---
-R = ZZ/101[a..d,MonomialOrder => Position => Up]
-f = matrix{{a,b},{c,d}}
-h = matrix {{1,0,0},{0,c,d}}
-M = subquotient(h,f)
-assert( mingens M == matrix (R, {{1},{0}}))
-
-
---
-R = ZZ/101[a..d,MonomialOrder => Position => Up]
-f = matrix{{a,b},{c,d}}
-h = matrix {{1,0,0},{0,c,d}}
-M = subquotient(h,f)
-assert( generators trim M == matrix (R, {{1},{0}}))
-
-
 --
 clearAll
 R = ZZ/32003[a..d,x_1..x_4,y_(1,1)..y_(2,2)];
@@ -604,48 +284,6 @@ time poly "a7+21a6b+189a5b2+945a4b3+2835a3b4+5103a2b5+5103ab6+2187b7+35a6d+630a5
      4375d3-21a2-126ab-189b2-210ad-630bd-525d2+7a+21b+35d-1" )
 
 
---
-kk = RR
-A = matrix"1,2,3;4,7,8" ** kk
-(P,L,U) = LUdecomposition A
-Q = mutableMatrix(kk, #P, #P)
-for i from 0 to #P-1 do Q_(P_i,i) = 1.0
-Q = matrix Q
-norm(Q*L*U - A)
-
-kk = RR
-A = matrix"1,2;3,4;7,8" ** kk
-(P,L,U) = LUdecomposition A
-Q = mutableMatrix(kk, #P, #P)
-for i from 0 to #P-1 do Q_(P_i,i) = 1.0
-Q = matrix Q
-norm(Q*L*U - A)
-
-kk = CC
-A = matrix"1,2,3;4,7,8" ** kk
-(P,L,U) = LUdecomposition A
-Q = mutableMatrix(kk, #P, #P)
-for i from 0 to #P-1 do Q_(P_i,i) = 1.0+0.0*ii
-Q = matrix Q
-norm(Q*L*U - A)
-
-kk = CC
-A = matrix"1,2;3,4;7,8" ** kk
-(P,L,U) = LUdecomposition A
-Q = mutableMatrix(kk, #P, #P)
-for i from 0 to #P-1 do Q_(P_i,i) = 1.0+0.0*ii
-Q = matrix Q
-norm(Q*L*U - A)
-
-kk = ZZ/32003
-A = mutableMatrix(kk,5,10, Dense=>true)
-fillMatrix(A, Density=>.5)
-(P,L,U) = LUdecomposition A
-Q = id_(kk^#P) _ P
-Q * (matrix L) * (matrix U) - matrix A
--- warning: lapack support had many bugs in Macaulay2 versions <= 1.0
-
-
 clearAll
 --
 S = ZZ/101[x,y,z]
@@ -656,25 +294,6 @@ assert ( 0 == HH_1 res M )
 assert ( 0 == HH_2 res M )
 assert ( 0 == HH_3 res M )
 assert ( 0 == HH_4 res M )
-
-
-     --
-	  R = ZZ[x]
-	  m = random(R^2,R^{-1,-2,-3,-4,-5})
-	  F = target m
-	  f = rank F
-	  P = source m
-	  p = rank P
-	  n = random(R^3,R^{-6,-7,-8,-9})
-	  G = target n
-	  g = rank G
-	  Q = source n
-	  q = rank Q
-	  h = diff(m,n)
-	  assert( source h === dual P ** Q )
-	  assert( target h === dual F ** G )
-	  scan(f, i -> scan(g, j -> scan(p, k -> scan(q, l -> assert( h_(g*i+j,q*k+l) === diff(m_(i,k),n_(j,l)))))))
-
 
 
 --

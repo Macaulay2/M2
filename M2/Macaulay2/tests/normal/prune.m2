@@ -66,6 +66,26 @@ assert(rank N == 1)
 
 
 -----------------------------------------------------------------------------
+
+r = ZZ/101[a,b]
+assert ( 2 * degree (a * b^2) === {6} )
+M = cokernel matrix (r,{{1}})
+assert ( isFreeModule prune M )
+
+clearAll
+R = ZZ/101[a..f]
+M = cokernel matrix (R, {{1},{-1}})
+N = prune M
+p = N.cache.pruningMap
+assert( source p == N )
+assert( target p == M )
+assert( prune kernel p == 0 )
+assert( prune cokernel p == 0 )
+assert isIsomorphism p
+assert isIsomorphism p^-1
+assert ( p * p^-1 == id_M )
+assert ( p^-1 * p == id_N )
+
 end
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/packages/Macaulay2Doc/test prune.out"

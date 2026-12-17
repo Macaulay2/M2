@@ -60,3 +60,10 @@ assert(try (inverse matrix{{ii, 2*ii}, {2*ii, 4*ii}}; false) else true)
   td1 = rf td
   assert(td1^-1 * td1 == 1)
   assert(td1^-1 == rf td^-1)
+
+clearAll
+R=ZZ/101[a,b]
+f=matrix(R,{{1,a},{0,1}})
+g=matrix(R,{{1,0},{b,1}})
+h=f*g*f*g
+assert( h * h^-1 == 1 )

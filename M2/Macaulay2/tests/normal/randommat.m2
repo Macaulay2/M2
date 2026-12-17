@@ -37,3 +37,9 @@ assert(random(R^2,  R^2,  MaximalRank => true) - id_(R^2)  != 0)
 
 -- used to crash M2 (#2089)
 assert try random(ZZ^2, ZZ^2, Height => 0) then false else true
+
+clearAll
+k = ZZ/101
+f = random(k^3,k^9)
+R = k[a,b,c]
+g = random(R^4,R^{-2,-2})

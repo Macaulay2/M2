@@ -35,7 +35,12 @@ I' = ideal(x^3-1, x^2+1)
 J' = trim I'
 assert(J'_* == {1})
 
+R = ZZ/101[a..d,MonomialOrder => Position => Up]
+f = matrix{{a,b},{c,d}}
+h = matrix {{1,0,0},{0,c,d}}
+M = subquotient(h,f)
+assert( generators trim M == matrix (R, {{1},{0}}))
+
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/packages/Macaulay2Doc/test trim.out"
 -- End:
-
