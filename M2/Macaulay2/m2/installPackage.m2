@@ -256,6 +256,7 @@ tocButton      := (htmlDirectory, tocFileName)   -> HREF {htmlDirectory | tocFil
 pkgButton      := TO2 {"Macaulay2Doc :: packages provided with Macaulay2", "Packages"};
 homeButton     := HREF {"https://macaulay2.com/", "Macaulay2"};
 searchBox      := LITERAL ///<div id="search-container">
+  <span id="theme-toggle-container"></span>
   <input id="search-input" type="search" placeholder="Search">
   <div id="search-results"></div>
 </div>
@@ -765,7 +766,11 @@ installPackage Package := opts -> pkg -> (
 	    verboseLog("copying auxiliary source files from ", auxiliaryFilesDirectory);
 	    makeDirectory(installPrefix | srcDirectory);
 	    copyDirectory(auxiliaryFilesDirectory, installPrefix | srcDirectory,
-		Exclude    => {"^CVS$", "^\\.svn$", "Makefile", "^\\.gitignore$"},
+		Exclude    => {
+		    (options copyDirectory).Exclude,
+		    "^Makefile",
+		    "^\\.gitignore$",
+		    "^node_modules$"},
 		UpdateOnly => true,
 		Verbose    => opts.Verbose or debugLevel > 0))
 	else if pkgopts.AuxiliaryFiles
