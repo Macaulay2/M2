@@ -321,6 +321,27 @@ foreach(_program IN LISTS PROGRAM_OPTIONS)
 endforeach()
 
 ###############################################################################
+## Check that the headers of found libraries compile in the C++ mode chosen by
+# CMAKE_CXX_STANDARD.  When they don't, build the bundled version.
+
+include(CMakePushCheckState)
+include(CheckIncludeFileCXX)
+
+function(check_engine_header _name _header)
+  if(NOT ${_name}_FOUND)
+    return()
+  endif()
+  list(APPEND CMAKE_REQUIRED_LIBRARIES PkgConfig::${_name})
+  check_include_file_cxx(${_header} ${_name}_HEADER_COMPILES)
+  if(NOT ${_name}_HEADER_COMPILES)
+    message(STATUS "${_header} does not compile in C++${CMAKE_CXX_STANDARD}; rerun the build-libraries target")
+    unset(${_name}_FOUND CACHE)
+    unset(${_name}_FOUND PARENT_SCOPE)
+  endif()
+  unset(${_name}_HEADER_COMPILES CACHE)
+endfunction()
+
+###############################################################################
 ## Check that found libraries can be linked to catch linking conflicts early.
 # When a conflict is detected, default to building all involved libraries.
 # TIP: cmake --debug-trycompile keeps the temporary sources and binaries
