@@ -341,10 +341,12 @@ function(check_engine_header _name _header)
   unset(${_name}_HEADER_COMPILES CACHE)
 endfunction()
 
-# Givaro before 4.2.1 declares std::bool_constant itself, clashing with libc++'s,
-# so build the bundled Givaro if the system's headers don't compile.
+# Givaro before 4.2.1 declares std::bool_constant, clashing with libc++'s,
+# and unpatched fflas-ffpack uses std::result_of, which libc++ drops in C++20,
+# so build the bundled libraries if the system's headers don't compile.
 cmake_push_check_state(RESET)
 check_engine_header(GIVARO givaro/givinteger.h)
+check_engine_header(FFLAS_FFPACK fflas-ffpack/ffpack/ffpack.h)
 cmake_pop_check_state()
 
 ###############################################################################
