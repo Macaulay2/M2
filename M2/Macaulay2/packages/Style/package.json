@@ -1,11 +1,21 @@
 {
   "scripts": {
-    "postinstall": "rm -rf katex && copy-files-from-to"
+    "postinstall": "rm -rf katex && copy-files-from-to",
+    "build": "webpack"
   },
   "dependencies": {
     "copy-files-from-to": "^4.0.0",
     "katex": "^0.16.10",
-    "lunr": "^2.3.9"
+    "lunr": "^2.3.9",
+    "prismjs": "^1.30.0",
+    "prismjs-bibtex": "^2.1.0",
+    "prismjs-macaulay2": "^0.2.0"
+  },
+  "devDependencies": {
+    "css-loader": "^7.1.2",
+    "style-loader": "^4.0.0",
+    "webpack": "^5.96.1",
+    "webpack-cli": "^6.0.1"
   },
   "copyFiles": [
     {
