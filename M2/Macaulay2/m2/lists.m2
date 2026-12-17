@@ -223,6 +223,19 @@ apply({sort, rsort}, sort ->
 	H := hashTable(join, apply(L, l -> f(l) => {l}));
 	flatten apply(sort keys H, k -> H#k)))
 
+SortKeyPair = new SelfInitializingType of BasicList;
+SortKeyPair ? SortKeyPair := (a, b) -> a#0 ? b#0;
+sort(List, Function) := opts -> (L, f) -> (
+    S := apply(L, x -> SortKeyPair {f x, x});
+    S = if opts.Stable === true then internalmergesort S else internalsort S;
+    apply(S, p -> p#1))
+rsort(List, Function) := opts -> (L, f) -> (
+    S := apply(L, x -> SortKeyPair {f x, x});
+    S = if opts.Stable === true then internalmergersort S else internalrsort S;
+    apply(S, p -> p#1))
+
+
+
 List << List := (A, B) -> all(min(#A, #B), i -> A#i <= B#i)
 
 -- we've been waiting to do this:

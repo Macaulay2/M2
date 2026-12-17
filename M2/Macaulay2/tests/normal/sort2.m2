@@ -36,6 +36,10 @@ Ls = sort L
 Lss = sort Ls
 assert(Ls === Lss) -- most of the time fails for quicksort
 
+-- Stable sort? (From PR review).
+assert(sort(toList(a..z), x -> 1_(randomElement {ZZ, QQ, RR, CC})) === toList(a..z))
+assert(rsort(toList(a..z), x -> 1_(randomElement {ZZ, QQ, RR, CC})) === toList(a..z))
+
 -- Here are some other tests that won't be run on versions of M2 <= 1.26.11 automatically, as the
 -- above code will give an error in that case.
 
