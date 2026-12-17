@@ -5,6 +5,14 @@ Internal helpers for the Macaulay2 Julia package.
 """
 
 module M2Julia
+# libuv puts stdin/stdout/stderr in non-blocking mode when they are pipes;
+# M2 expects them to block
+for s in (stdin, stdout, stderr)
+    if s isa Base.LibuvStream
+        ccall(:uv_stream_set_blocking, Cint, (Ptr{Cvoid}, Cint), s.handle, 1)
+    end
+end
+
 # dict of known objects so they don't get garbage collected
 const known_objects = Dict{Int64, Any}()
 
