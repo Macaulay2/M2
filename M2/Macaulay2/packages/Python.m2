@@ -4,7 +4,7 @@ this does not work unless M2 is compiled --with-python
 
 newPackage("Python",
     Version => "1.2",
-    Date => "November 17, 2026",
+    Date => "December 17, 2026",
     Headline => "interface to Python",
     Authors => {
 	{Name => "Daniel R. Grayson",
@@ -26,7 +26,7 @@ newPackage("Python",
 
 -*
 
-1.2 (2026-11-17, M2 1.26.11)
+1.2 (2026-12-17, M2 1.27.01)
 * release Python objects when they are garbage collected, fixing a memory
   leak (#4600)
 * fix crashes when calling Macaulay2 functions from Python after garbage
