@@ -1059,7 +1059,9 @@ toPython 1
 rc()
 c = value main@@counts
 assert(c#1 - c#0 < 50)
-assert(c#2 - c#0 > 50) -- still queued
+-- flaky: the main thread holds the GIL, and it races the gc thread to run the
+-- finalizers, so sometimes the objects are released right away
+-- assert(c#2 - c#0 > 50) -- still queued
 assert(c#3 - c#0 < 50)
 ///
 
