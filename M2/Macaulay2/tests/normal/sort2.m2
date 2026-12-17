@@ -39,7 +39,9 @@ assert(Ls === Lss) -- most of the time fails for quicksort
 -- Here are some other tests that won't be run on versions of M2 <= 1.26.11 automatically, as the
 -- above code will give an error in that case.
 
-N = 50000
+N = 50000 -- times below are for N = 50000
+-- For shorter tests though, we set
+N = 2000
 L = toList(1..N);
 elapsedTime L1 = sort L; -- 1.26.11: 17.6 sec on my M4 MBP
 L2 = reverse L;
@@ -61,15 +63,15 @@ L = apply(N, i -> random ZZ);
 elapsedTime sort L; -- 1.26.11: 2.0 sec
 
 -- random small lists
-L = apply(50000, i -> {random ZZ, random ZZ});
-elapsedTime sort L; -- 2.07 sec
+L = apply(10000, i -> {random ZZ, random ZZ});
+elapsedTime sort L; -- 2.07 sec (.14 seconds with 5000 elements)
 
 L = apply(20000, i -> {1,2});
 elapsedTime sort L; -- 1.26.11: 28.3 sec
 
-elapsedTime L = for i from 1 to N list take(shuffle toList(0..29), 4);  -- 2.0 sec to construct
-elapsedTime sort L; -- 1.26.11: .22 sec
-elapsedTime sort oo; -- 1.26.11: wow, takes a long time... > 185 sec
+elapsedTime L = for i from 1 to 100 list take(shuffle toList(0..29), 4);  -- 2.0 sec to construct if 100 is replaced with 50000
+elapsedTime Ls = sort L; -- 1.26.11: .22 sec
+elapsedTime sort Ls; -- 1.26.11: wow, takes a long time... > 185 sec
 
 -- this doesn't work on M2 versions <= 1.26.11, as sort does not take a Stable option.
 countComparisonsQuicksort = L -> (
