@@ -6,6 +6,7 @@ assert( N === P )
 assert( directSum{M,N} === directSum{M,N} )
 
 assert isDirectSum (QQ^1 ++ QQ^2)
+assert not isDirectSum QQ^3
 
 assert( (     M = ZZ^2 ++ ZZ^3) === ZZ^5 );
 assert( (     formation M) === new FunctionApplication from {directSum,(ZZ^2,ZZ^3)} );

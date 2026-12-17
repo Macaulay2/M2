@@ -9,6 +9,7 @@ S = ZZ/107[vars ( 0 .. 5 ) ]
 g = matrix {{a*b*c - d*e*f, a*d^2 - e^3, a*e^2 - b*c*e}}
 k = syz g
 assert( numgens source k === 4 )
+assert( g * k == 0 )
 
 t = (a + b + c)^4
 u = (a + b + c) * b^3

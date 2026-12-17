@@ -238,7 +238,7 @@ G = source M
 F = target M
 monsF = basis(1,F)
 monsG = basis(1,G)
-last coefficients(M * monsG, Monomials=>monsF) -- this is it!
+assert(last coefficients(M * monsG, Monomials=>monsF) == matrix basis(1,M)) -- this is it!
 
 -- Another example
 R = ZZ/101[a..e]
@@ -251,7 +251,7 @@ C = res L
 f = C.dd_2
 f1 = basis(1,target f)
 f2 = basis(1,source f)
-last coefficients(f * f2, Monomials=>f1)
+assert(last coefficients(f * f2, Monomials=>f1) == matrix basis(1,f))
 f * f2
 f
 f2
@@ -259,5 +259,5 @@ f2
 f = C.dd_1
 f1 = basis(2,target f)
 f2 = basis(2,source f)
-last coefficients(f * f2, Monomials=>f1)
+assert(last coefficients(f * f2, Monomials=>f1) == matrix basis(2,f))
 f * f2

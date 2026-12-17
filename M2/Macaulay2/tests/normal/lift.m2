@@ -138,8 +138,6 @@ assert(lift(matrix(RR_100, 1), QQ) === matrix(QQ, 1))
 
 clearAll
 -- test of lift/promote of an ideal
-A = ZZ/101[a..d]
-A = QQ[a..d]
 A = GF(5,2)[a..d]
 B = A/(a^2-d^2)
 use A
@@ -160,10 +158,10 @@ assert(I5 == ideal(a,b,c^3,d^2))
 
 A = QQ[a..d]
 f = (a+1)^2-a^2-2*a
-lift(f,ZZ)
-lift(lift(f,QQ),ZZ)
+assert(lift(f,ZZ) === 1)
+assert(lift(lift(f,QQ),ZZ) === 1)
 
-lift(0.0 * ii + 3.0, RR)
+assert(lift(0.0 * ii + 3.0, RR) === 3.0)
 
 end
 -- Local Variables:

@@ -19,4 +19,4 @@ assert(topCoefficients g == (a^2, b)) -- this is perhaps not completely expected
 
 A = ZZ/32003[a,b,c,d]/(a^2-b-1)
 f = a*(b+c+d^2) - 3
-topCoefficients f == (0,0) -- no, it should really treat it as a polynomial...
+assert(topCoefficients f == (a, b+c+d^2))

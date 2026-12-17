@@ -21,11 +21,12 @@ kk[x, DegreeRank=>0]
 f = x^2-1
 assert isHomogeneous f
 
-isHomogeneous (ZZ/7)
-isHomogeneous (ZZ/7[x])
-isHomogeneous (ZZ/7[x]/(x^2-1))
-isHomogeneous ZZ
+assert isHomogeneous (ZZ/7)
+assert isHomogeneous (ZZ/7[x])
+assert not isHomogeneous (ZZ/7[x]/(x^2-1))
+assert isHomogeneous ZZ
 A = QQ[a,b,c]
 B = A[x,y]
-isHomogeneous B
-isHomogeneous ideal(a*x+y,y^3-b*x^2*y)
+assert isHomogeneous B
+-- a*x has degree {1,1} but y has degree {1,0}
+assert not isHomogeneous ideal(a*x+y,y^3-b*x^2*y)

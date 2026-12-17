@@ -575,7 +575,7 @@ A = matrix"1,2,3;4,7,8" ** kk
 Q = mutableMatrix(kk, #P, #P)
 for i from 0 to #P-1 do Q_(P_i,i) = 1.0
 Q = matrix Q
-norm(Q*L*U - A)
+assert(norm(Q*L*U - A) < 1e-12)
 
 kk = RR
 A = matrix"1,2;3,4;7,8" ** kk
@@ -583,7 +583,7 @@ A = matrix"1,2;3,4;7,8" ** kk
 Q = mutableMatrix(kk, #P, #P)
 for i from 0 to #P-1 do Q_(P_i,i) = 1.0
 Q = matrix Q
-norm(Q*L*U - A)
+assert(norm(Q*L*U - A) < 1e-12)
 
 kk = CC
 A = matrix"1,2,3;4,7,8" ** kk
@@ -591,7 +591,7 @@ A = matrix"1,2,3;4,7,8" ** kk
 Q = mutableMatrix(kk, #P, #P)
 for i from 0 to #P-1 do Q_(P_i,i) = 1.0+0.0*ii
 Q = matrix Q
-norm(Q*L*U - A)
+assert(norm(Q*L*U - A) < 1e-12)
 
 kk = CC
 A = matrix"1,2;3,4;7,8" ** kk
@@ -599,12 +599,12 @@ A = matrix"1,2;3,4;7,8" ** kk
 Q = mutableMatrix(kk, #P, #P)
 for i from 0 to #P-1 do Q_(P_i,i) = 1.0+0.0*ii
 Q = matrix Q
-norm(Q*L*U - A)
+assert(norm(Q*L*U - A) < 1e-12)
 
 kk = ZZ/32003
 A = mutableMatrix(kk,5,10, Dense=>true)
 fillMatrix(A, Density=>.5)
 (P,L,U) = LUdecomposition A
 Q = id_(kk^#P) _ P
-Q * (matrix L) * (matrix U) - matrix A
+assert(Q * (matrix L) * (matrix U) == matrix A)
 -- warning: lapack support had many bugs in Macaulay2 versions <= 1.0

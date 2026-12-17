@@ -2416,17 +2416,18 @@ TEST ///
   R = QQ[x,y,z]
   C = res coker vars R
   D = C ++ C
-  E = ker D_[0]
-  E = coker D_[0]
-  E = image D_[0]
-  E = coimage D_[0]
+  assert(D^[0] * D_[0] == id_C)
+  assert(ker D_[0] == 0)
+  assert(prune coker D_[0] == C)
+  assert(prune image D_[0] == C)
+  assert(prune coimage D_[0] == C)
 ///
 
 TEST ///
   R=ZZ/101[a..d]
   C=resolution cokernel vars R
   D = C ++ C[1] ++ C[2]
-  betti D
+  assert(betti D == betti C + betti C[1] + betti C[2])
   assert( degree HH_1 D === 0 )
   assert( degree HH_0 D === 1 )
   assert( degree HH_-1 D === 1 )
@@ -2439,6 +2440,10 @@ TEST ///
   J = image symmetricPower (2,vars R)
   g = extend( resolution (R^1/I), resolution (R^1/J), id_(R^1))
   E = cone g
+  assert isWellDefined E
+  assert(apply(5, i -> rank E_i) == {1,4,9,9,3})
+  assert all({0,2,3}, i -> HH_i E == 0)
+  assert(dim HH_1 E == 0 and degree HH_1 E == 3)
 ///
 
 TEST ///
@@ -2485,7 +2490,7 @@ TEST ///
 
   assert( degree Ext^4(P,P) === 15 )
 
-  image g / image(g**g**g)
+  assert(degree(image g / image(g**g**g)) == 14)
 ///
 
 TEST ///
@@ -2496,6 +2501,8 @@ TEST ///
     E2 = Ext^2(cokernel m, R)
     )
   eg1()
+  assert(apply(4, i -> rank C_i) == {1,4,4,1})
+  assert(dim E2 == 2)
 
   eg2 = () -> (
     -- gbTrace = 3;
@@ -2505,6 +2512,8 @@ TEST ///
     -- topComponents m
     )
   eg2()
+  assert(HH_0 C == cokernel m)
+  assert(apply(4, i -> rank C_i) == {1,3,4,2})
 ///
 
 TEST ///

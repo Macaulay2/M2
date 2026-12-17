@@ -15,6 +15,9 @@ m = matrix {{a*b*c*d, b^2*c*d, b*c^2*d, b*c*d^2, b*c*d*e,
              c*d*e*f, a*d*e*f, a*b*e*f, a*b*c*f, b*c*d*f}}
 f = map(R,ZZ/101[x_0..x_9],m)
 J = kernel f
+assert(f gens J == 0)
+assert isPrime J
+assert(codim J == 4)
 
 end
 -- Local Variables:

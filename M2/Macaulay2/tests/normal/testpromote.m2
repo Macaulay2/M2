@@ -100,34 +100,32 @@ clearAll
 R = QQ[a..d]
 S = R/(a^2-b^2)
 T = S[x,y,z]
-promote(1/2,S)
-1/2 * 1_S
+assert(promote(1/2,S) == 1/2 * 1_S)
 I = ideal(a^3,c^3)
 -- (I_0) ** T -- doesn't make sense [dan]
-(gens I) ** T
+assert((gens I) ** T == promote(gens I, T))
 
 R = QQ[a..d]
 f = a^2
 S = R/(a^2-b-1)
 F = map(S,R)
-F (2/3)
+assert(F (2/3) == promote(2/3,S))
 G = map(R,S)
-G (a^2)
-lift(a^2,R)
-promote(2/3,S)
-promote(f,S)
+assert(G (a^2) == lift(a^2,R))
+assert(lift(a^2,R) == R_1 + 1)
+assert(promote(f,S) == a^2)
 
 A = QQ[a,b,c]
 B = ZZ
 F = map(A,ZZ)
-F 3
+assert(F 3 == 3_A)
 
 -- should we get this to work? (MES, 8/23/06):
 kk = ZZ/32003;
-substitute(matrix{{12/235}},kk)
-promote(12/235,kk)
-12_kk/235_kk
-lift(oo,QQ)
+assert(substitute(matrix{{12/235}},kk) == matrix{{12_kk/235_kk}})
+assert(promote(12/235,kk) == 12_kk/235_kk)
+-- 12/235 is too large to be recovered, but lift finds a rational preimage
+assert(promote(lift(12_kk/235_kk,QQ),kk) == 12_kk/235_kk)
 
 end
 -- Local Variables:
