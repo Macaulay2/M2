@@ -604,7 +604,6 @@ sortfun(e:Expr):Expr := basicsort2(e,GreaterS,false);
 rsortfun(e:Expr):Expr := basicsort2(e,LessS,false);
 setupfun("internalsort",sortfun);
 setupfun("internalrsort",rsortfun);
--- for comparing the two algorithms; not yet used by sort
 mergesortfun(e:Expr):Expr := basicsort2(e,GreaterS,true);
 mergersortfun(e:Expr):Expr := basicsort2(e,LessS,true);
 setupfun("internalmergesort",mergesortfun);
