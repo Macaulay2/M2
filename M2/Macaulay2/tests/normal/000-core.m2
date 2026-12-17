@@ -9,45 +9,6 @@
      print new MatrixExpression from result
 
 --
-fib = memoize( n -> if n <= 1 then 1 else fib(n-1) + fib(n-2) )
-assert ( fib 10 == 89 )
-
-
---
-a = 0
-f = memoize ( x -> ( a = a + 1; true ))
-f 1
-f 2
-f 3
-f 1
-f 2
-f 3
-f 1
-f 2
-f 3
-assert( a == 3 )
-assert instance(memoizeValues f, MutableHashTable)
-assert (# (memoizeValues f) === 3)
-memoizeClear f
-assert (# (memoizeValues f) === 0)
-
---
-x = set {1,2,3}
-y = set {3,4,5}
-assert( member(2,x) )
-assert( not member(x,x) )
-assert( sum y === 12 )
-assert( product y === 60 )
-assert ( x * y === set {3} )
-assert ( x ** y === set {
-	  (3, 4), (2, 5), (3, 5), (1, 3), (2, 3), (1, 4), (3, 3), (1, 5), (2, 4)
-	  } )
-assert ( x - y === set {2, 1} )
-assert ( x + y === set {1, 2, 3, 4, 5} )
-assert ( toString x === "set {1, 2, 3}" )
-
-
---
 clearAll
 frac(QQ[a,b])
 assert ( a == denominator(b/a) )
@@ -296,12 +257,6 @@ assert (not isPrimitive 0_R)
 
 
 --
-assert ( class (x->x) === FunctionClosure )
-assert ( class any === CompiledFunction )
-assert ( class depth === MethodFunction )
-
-
---
 clearAll
     R := ZZ/101[a..f];
     -- plane quintic, genus=6
@@ -415,17 +370,6 @@ assert (HH_4 C == 0)
 
 
 --
-stream = (action,state) -> () -> stream(action, action state)
-fib = stream( (i,j) -> (j,i+j), (0,1))
-scan(1 .. 22, i -> fib = fib())
-
-
---
-assert( partitions 4 === {{4},{3,1},{2,2},{2,1,1},{1,1,1,1}} / (x -> new Partition from x) )
-assert( partitions(5,3) === {{3,2},{3,1,1},{2,2,1},{2,1,1,1},{1,1,1,1,1}} / (x -> new Partition from x) )
-
-
---
      R=ZZ/101[a..d]
      C=resolution cokernel vars R
      D = C ++ C[1] ++ C[2]
@@ -434,11 +378,6 @@ assert( partitions(5,3) === {{3,2},{3,1,1},{2,2,1},{2,1,1,1},{1,1,1,1,1}} / (x -
      assert( degree HH_0 D === 1 )
      assert( degree HH_-1 D === 1 )
      assert( degree HH_-2 D === 1 )
-
-
---
-assert( toString tally {1,1,1,2,1,3,2} === "new Tally from {1 => 4, 2 => 2, 3 => 1}" )
-assert( tally {1,1,1,2,1,3,2} === new Tally from {(1,4),(2,2),(3,1)} )
 
 
 --
@@ -499,13 +438,6 @@ assert( toString a^2 === "a^2" )
      assert( x == 2/1 )
      assert( net ( 2 - 3 * ii ) === "2-3*ii" )
 
-
-
---
-assert (
-     (0,0)..(2,3) ==
-     ((0,0),(0,1),(0,2),(0,3),(1,0),(1,1),(1,2),(1,3),(2,0),(2,1),(2,2),(2,3))
-     )
 
 
 --
@@ -756,120 +688,10 @@ a+a^2
 
 
 --
-str = "HTTP/1.1 200 OK\r
-Date: Thu, 23 Jun 2016 13:10:59 GMT\r
-Server: Apache/2.2\r
-Vary: Accept-Encoding\r
-Connection: close\r
-Transfer-Encoding: chunked\r
-Content-Type: text/html; charset=UTF-8\r
-\r
-2b\r
-<head><title>SEARCH RESULTS</title></head>
-\r
-b\r
-<body><pre>\r
-17\r
-<b>Search command:</b>
-\r
-1e\r
-class.x -di x -He EH10:MVNFL5
-\r
-10\r
-
-<b>Result:</b>
-\r
-436\r
-4 9  M:22 9 N:14 8 H:10,18 [-16]
-   1   0   1   0   2   0  -2  -2  -2
-   0   1   0   0  -1   1   1  -1   1
-   0   0   2   0   1   1  -3  -1  -4
-   0   0   0   1   1   1  -1  -1  -2
-4 10  M:23 10 N:15 10 H:10,18 [-16]
-    1    0    0    0   -1    1   -2    2    0   -1
-    0    1    0    0    1   -1    2   -1   -2    0
-    0    0    1    0   -1    1   -1    0    2   -2
-    0    0    0    1    1   -1    0   -2   -1    2
-4 9  M:24 9 N:14 8 H:10,20 [-20]
-   1   0   1   0   1  -1  -2   1  -2
-   0   1   0   0   0   2  -2  -1   2
-   0   0   2   0  -1  -1   0  -2  -2
-   0   0   0   1  -1  -1   1  -1  -1
-4 11  M:25 11 N:15 10 H:10,20 [-20]
-   1   0   0   0   2  -2   0   2  -2  -2   2
-   0   1   0   0  -1   1   1  -1   0   1  -2
-   0   0   1   0  -1   1  -1   0   2   0  -2
-   0   0   0   1  -1   1   1  -2   1   0  -1
-4 10  M:25 10 N:15 10 H:10,20 [-20]
-    1    0    0    0   -1    0   -1   -1    2    1
-    0    1    0    0    0    0    2    0   -1   -2
-    0    0    1    0    0   -2    2    2   -2   -2
-    0    0    0    1    0   -1    0    2    0   -2
-Exceeded limit of 5
-\r
-e\r
-</pre></body>
-\r
-0\r
-\r
-"
-(head,body) = splitWWW str;
-
-assert(head === "HTTP/1.1 200 OK\r
-Date: Thu, 23 Jun 2016 13:10:59 GMT\r
-Server: Apache/2.2\r
-Vary: Accept-Encoding\r
-Connection: close\r
-Transfer-Encoding: chunked\r
-Content-Type: text/html; charset=UTF-8")
-
-assert(body === "<head><title>SEARCH RESULTS</title></head>
-<body><pre><b>Search command:</b>
-class.x -di x -He EH10:MVNFL5
-
-<b>Result:</b>
-4 9  M:22 9 N:14 8 H:10,18 [-16]
-   1   0   1   0   2   0  -2  -2  -2
-   0   1   0   0  -1   1   1  -1   1
-   0   0   2   0   1   1  -3  -1  -4
-   0   0   0   1   1   1  -1  -1  -2
-4 10  M:23 10 N:15 10 H:10,18 [-16]
-    1    0    0    0   -1    1   -2    2    0   -1
-    0    1    0    0    1   -1    2   -1   -2    0
-    0    0    1    0   -1    1   -1    0    2   -2
-    0    0    0    1    1   -1    0   -2   -1    2
-4 9  M:24 9 N:14 8 H:10,20 [-20]
-   1   0   1   0   1  -1  -2   1  -2
-   0   1   0   0   0   2  -2  -1   2
-   0   0   2   0  -1  -1   0  -2  -2
-   0   0   0   1  -1  -1   1  -1  -1
-4 11  M:25 11 N:15 10 H:10,20 [-20]
-   1   0   0   0   2  -2   0   2  -2  -2   2
-   0   1   0   0  -1   1   1  -1   0   1  -2
-   0   0   1   0  -1   1  -1   0   2   0  -2
-   0   0   0   1  -1   1   1  -2   1   0  -1
-4 10  M:25 10 N:15 10 H:10,20 [-20]
-    1    0    0    0   -1    0   -1   -1    2    1
-    0    1    0    0    0    0    2    0   -1   -2
-    0    0    1    0    0   -2    2    2   -2   -2
-    0    0    0    1    0   -1    0    2    0   -2
-Exceeded limit of 5
-</pre></body>
-")
-
-
---
 A = ZZ[a..d]
 B = A[r,s,t]
 C = B[x,y,z]
 
-
-
---
-     assert( accumulate(toList,a,{b,c,d}) == {{a, b}, {{a, b}, c}, {{{a, b}, c}, d}} )
-     assert( accumulate({a,b,c},d,toList) == {{a, {b, {c, d}}}, {b, {c, d}}, {c, d}} )
-     assert( accumulate(toList,{a,b,c,d}) == {{a, b}, {{a, b}, c}, {{{a, b}, c}, d}} )
-     assert( accumulate({a,b,c,d},toList) == {{a, {b, {c, d}}}, {b, {c, d}}, {c, d}} )
 
 
 --
@@ -1027,14 +849,6 @@ describe(C = tensor(A,B,SkewCommutative=>true)) -- ignored
 
 
 --
-     assert( subsets(4,2) === {{0,1},{0,2},{1,2},{0,3},{1,3},{2,3}} )
-     assert( subsets({a,b,c,d},2) === {{a,b},{a,c},{b,c},{a,d},{b,d},{c,d}} )
-     assert(
-      set subsets(set {a,b,c,d},2) ===
-      set apply({{a,b},{a,c},{b,c},{a,d},{b,d},{c,d}},set) )
-
-
---
 R = ZZ[a..d]
 f = (a+b+c)^3
 assert(someTerms(f,0,1) == leadTerm f)
@@ -1076,9 +890,6 @@ F 3
 	  12_kk/235_kk
 	  lift(oo,QQ)
 
-
---
-     assert( 3 === position({a,b,c,d,e,f},i->i===d ) )
 
 --
 clearAll
@@ -1165,17 +976,6 @@ f = matrix{{a,b},{c,d}}
 h = matrix {{1,0,0},{0,c,d}}
 M = subquotient(h,f)
 assert( generators trim M == matrix (R, {{1},{0}}))
-
-
---
-     assert(min{4,5,6} === 4)
-     assert(min(4,5,6) === 4)
-
-
---
-     assert(max{4,5,6} === 6)
-     assert(max(4,5,6) === 6)
-
 
 
 --
@@ -1378,10 +1178,6 @@ assert ( 0 == HH_4 res M )
 
 
 --
-     assert( class examples MutableList === Net )
-
-
---
 R = ZZ/101[a,b,c]/c^4
 assert ( genera R == {3,3} )
 assert ( genus R == 3 )
@@ -1401,13 +1197,6 @@ assert ( eulers R == {0,3} )
      assert( degree HH_0 D === 1 )
      assert( degree HH_-1 D === 1 )
      assert( degree HH_-2 D === 1 )
-
-
---
-     assert( fold(toList, a, {b,c,d}) === {{{a, b}, c}, d} )
-     assert( fold({a,b,c}, d, toList) === {a, {b, {c, d}}} )
-     assert( fold(toList, {a,b,c,d}) === {{{a, b}, c}, d} )
-     assert( fold({a,b,c,d}, toList) === {a, {b, {c, d}}} )
 
 
 --

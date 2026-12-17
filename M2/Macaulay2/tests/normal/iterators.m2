@@ -62,3 +62,13 @@ assert Equation(x, 0 + 102 + 1 + 111 + 2 + 111)
 assert Equation(selectPairs(1..10, (i, x) -> even x),
     ((1, 2), (3, 4), (5, 6), (7, 8), (9, 10)))
 assert Equation(selectPairs(2, 1..10, (i, x) -> even x), ((1, 2), (3, 4)))
+
+assert( accumulate(toList,a,{b,c,d}) == {{a, b}, {{a, b}, c}, {{{a, b}, c}, d}} )
+assert( accumulate({a,b,c},d,toList) == {{a, {b, {c, d}}}, {b, {c, d}}, {c, d}} )
+assert( accumulate(toList,{a,b,c,d}) == {{a, b}, {{a, b}, c}, {{{a, b}, c}, d}} )
+assert( accumulate({a,b,c,d},toList) == {{a, {b, {c, d}}}, {b, {c, d}}, {c, d}} )
+
+assert( fold(toList, a, {b,c,d}) === {{{a, b}, c}, d} )
+assert( fold({a,b,c}, d, toList) === {a, {b, {c, d}}} )
+assert( fold(toList, {a,b,c,d}) === {{{a, b}, c}, d} )
+assert( fold({a,b,c,d}, toList) === {a, {b, {c, d}}} )

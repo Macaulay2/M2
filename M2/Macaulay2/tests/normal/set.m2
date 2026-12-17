@@ -99,3 +99,17 @@ assert(#result#2 == 1)
 assert(#result#3 == 3)
 assert(#result#4 == 3)
 assert(#result#10 == 1)
+
+x = set {1,2,3}
+y = set {3,4,5}
+assert( member(2,x) )
+assert( not member(x,x) )
+assert( sum y === 12 )
+assert( product y === 60 )
+assert ( x * y === set {3} )
+assert ( x ** y === set {
+    (3, 4), (2, 5), (3, 5), (1, 3), (2, 3), (1, 4), (3, 3), (1, 5), (2, 4)
+    } )
+assert ( x - y === set {2, 1} )
+assert ( x + y === set {1, 2, 3, 4, 5} )
+assert ( toString x === "set {1, 2, 3}" )
