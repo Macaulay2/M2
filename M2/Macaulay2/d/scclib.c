@@ -795,19 +795,21 @@ int system_errno(void) {
     errno;
 }
 
-char const *system_strerror(void) {
-     if (errno > 0) {
-	  char const *msg = strerror(errno);
-	  errno = 0;
-	  return msg;
-     }
-     if (test_Field(THREADLOCAL(interrupts_interruptedFlag,struct atomic_field))) return "interrupted";
-     return "no system error indication found";
-}
-
 M2_string system_syserrmsg()
 {
-     return M2_tostring(system_strerror());
+     char const *msg;
+     if (errno > 0) {
+	  msg = strerror(errno);
+	  errno = 0;
+     }
+     else if (test_Field(THREADLOCAL(interrupts_interruptedFlag,
+				     struct atomic_field))) {
+	  msg = "interrupted";
+     } else {
+	  msg = "no system error indication found";
+     }
+
+     return M2_tostring(msg);
 }
 
 int system_run(M2_string command){
