@@ -74,7 +74,7 @@ doc ///
   Inputs
     L:List
     Stable => Boolean
-      whether elements that are equal or incomparable keep their order in @TT "L"@
+      whether equal elements keep their order in @TT "L"@
   Outputs
     :List
       the elements of @TT "L"@, in ascending order
@@ -96,8 +96,9 @@ doc ///
       R = QQ[a..d, MonomialOrder => Lex];
       sort {a*d, b^100, c^3*d}
     Text
-      Elements that are equal or incomparable under @TO symbol ?@ keep their
-      order in @TT "L"@; see @TO [sort, Stable]@.
+      Elements that are equal under @TO symbol ?@ keep their order in
+      @TT "L"@; see @TO [sort, Stable]@ for what happens to incomparable
+      elements.
       Sorting a list of length $n$ takes time proportional to $n \log n$.
       The options @TO [sort, DegreeOrder]@ and @TO [sort, MonomialOrder]@ are
       only used for matrices.
@@ -152,22 +153,38 @@ doc ///
     [rsort, Stable]
     [sortColumns, Stable]
   Headline
-    keep equal and incomparable elements in their original order
+    keep equal elements in their original order
   Usage
     sort(L, Stable => false)
   Description
     Text
-      By default, @TT "Stable => true"@, elements of @TT "L"@ that are equal or
-      incomparable under @TO symbol ?@ appear in the result in the same order as
-      in @TT "L"@; a sort with this property is called stable.
+      By default, @TT "Stable => true"@, elements of @TT "L"@ that are equal
+      under @TO symbol ?@ appear in the result in the same order as in
+      @TT "L"@; a sort with this property is called stable.
 
-      For example, sets are compared by inclusion, so sets that do not contain
-      one another are incomparable.  Sorting moves the empty set to the front
-      and leaves the other sets in their original order.
+      Incomparable elements also keep their order when @TO symbol ?@ behaves
+      like a ranking, that is, when elements that are incomparable or equal to
+      each other compare in the same way with every other element.  For
+      example, sets are compared by inclusion, so sets that do not contain one
+      another are incomparable.  Here the empty set is contained in each of the
+      other sets, which are pairwise incomparable, so sorting moves the empty
+      set to the front and leaves the other sets in their original order.
     Example
       L = {set{1,3}, set{0}, set{2}, set{}}
       sort L
       rsort L
+    Text
+      For a genuinely partial order, such as inclusion of sets in general, no
+      sort can keep all incomparable elements in their original order, and the
+      result need not respect every relation given by @TO symbol ?@.  Below,
+      @TT "set{1}"@ is contained in @TT "set{1,2}"@, and the sort moves it to
+      the front, ahead of sets such as @TT "set{3}"@ that it is incomparable
+      with.
+    Example
+      L = {set{1,2}, set{3}, set{5}, set{6}, set{7}, set{1,4},
+          set{1}, set{8}, set{9}, set{10}, set{11}}
+      sort L
+      set{1} ? set{3}
     Text
       Note that @TT "rsort L"@ keeps equal elements in their original order too,
       so it is not the same as reversing @TT "sort L"@.
@@ -180,8 +197,9 @@ doc ///
       already nearly in order; the quicksort can be faster on long lists with
       many repeated elements.
 
-      The option is ignored when sorting the columns of a matrix.  The function
-      @TO (sort, List, Function)@ is always stable.
+      The option is ignored when sorting the columns of a matrix.  It applies
+      to @TO (sort, List, Function)@ too, where it concerns elements whose
+      values under the function are equal.
   SeeAlso
     (sort, List)
     rsort

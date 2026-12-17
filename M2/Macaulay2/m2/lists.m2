@@ -218,11 +218,6 @@ rotate(ZZ,VisibleList) := (n,s) -> (
 sort List :=  opts -> if opts.Stable === true then internalmergesort  else internalsort
 rsort List := opts -> if opts.Stable === true then internalmergersort else internalrsort
 
-apply({sort, rsort}, sort ->
-    sort(List, Function) := opts -> (L, f) -> (
-	H := hashTable(join, apply(L, l -> f(l) => {l}));
-	flatten apply(sort keys H, k -> H#k)))
-
 SortKeyPair = new SelfInitializingType of BasicList;
 SortKeyPair ? SortKeyPair := (a, b) -> a#0 ? b#0;
 sort(List, Function) := opts -> (L, f) -> (
