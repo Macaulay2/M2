@@ -145,6 +145,9 @@ String      ? DocumentTag := (x, y) -> x        ? y.Format
 
 -- helper for parsing " pkg :: key -- headline" to ("pkg", "key")
 parseDocumentTag := key -> (
+    -- most keys have no package, headline, or extra whitespace to remove
+    if key =!= "" and not match("::| -- |[[:space:]]{2}|^[[:space:]]|[[:space:]]$|[^ [:^space:]]", key)
+    then return (null, key);
     key = first separate(" -- ", key); -- the spaces are there so "--" can be a valid key
     segments := separate("^[[:space:]]*|[[:space:]]*::[[:space:]]*|[[:space:]]*$", key);
     segments  = select(segments, segment -> segment =!= "");
