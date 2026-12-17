@@ -128,6 +128,7 @@ JuliaObject.synonym = "Julia object"
 
 toString JuliaObject := x -> value jlString x
 net JuliaObject := x -> net value jlRepr("text/plain", x)
+texMath JuliaObject := texMath @@ net
 describe JuliaObject := x -> Describe FunctionApplication(juliaValue, value jlRepr x)
 importFrom(Core, "toExternalFormat")
 toExternalString JuliaObject := toExternalFormat @@ describe
