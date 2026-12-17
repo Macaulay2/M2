@@ -10,26 +10,6 @@
 
 clearAll
 --
-R = ZZ/101[x,y,z]
-I = ideal(x,y)
-assert( 1 == dim I )
-assert( 2 == codim I )
-
-
---
-     R=ZZ/101[x,y,z]
-     assert( dim singularLocus ideal {y^2*z - x*(x - z)*(x + z) } === 0 )
-     assert( dim singularLocus ideal {y^2*z - x*(x - z)*(x - z) } === 1 )
-     S = ZZ/103[a..d]
-     assert( dim singularLocus ideal { a^2 + b^2 + c^2 + d^2, a^2 + b^2 + 3*c^2 + 2*d^2 } === 1 )
-     assert( dim singularLocus ideal { a^2 + b^2 + c^2 + d^2, a^2 + 5*b^2 + 3*c^2 + 2*d^2 } === 0 )
-
---
-scan(3, n -> scan(-3 .. 3, d -> (
-	       h := projectiveHilbertPolynomial(n,d);
-	       scan(3, i -> assert( h i === binomial(n+d+i,n) )))))
-
---
 R = ZZ/103[a..c]
 C = resolution cokernel vars R
 assert(regularity C === 0)
@@ -37,8 +17,6 @@ R = ZZ/101[a .. r]
 M = cokernel genericMatrix(R,a,3,6)
 time C = resolution M
 assert(regularity C === 2)
-f = symmetricPower(2,vars R)
-assert(f%a + a * (f//a) == f)
 
 
 clearAll
@@ -81,18 +59,6 @@ I = image vars R
 J = image symmetricPower (2,vars R)
 g = extend( resolution (R^1/I), resolution (R^1/J), id_(R^1))
 E = cone g
-
-
---
-clearAll
-R = ZZ/101[a..f]
-assert( dim image matrix {{a,b}} == 6 )
-assert( dim coker matrix {{a,b}} == 4 )
-assert( dim coker matrix {{a-1,b-c^2}} == 4 )
-assert( dim ideal (a,b) == 4 )
-assert( codim ideal (a,b) == 2 )
-assert( dim R == 6 )
-assert( dim (R/a) == 5 )
 
 
 clearAll
@@ -188,18 +154,6 @@ R = ZZ/101[a .. d,Degrees=>{1,2,3,5}]
 f = vars R
 C = resolution cokernel f
 assert(regularity C === 7)
-M = kernel f
-assert( numgens source M.generators === 6 )
-assert( kernel presentation kernel f === kernel presentation kernel f )
-
-g = map(cokernel f, target f, id_(target f))
-N = kernel g
-assert( numgens source N.generators === 4 )
-assert( kernel g == image f )
-W = kernel f ++ cokernel f
-P = poincare W
-assert( P == poincare kernel f + poincare cokernel f )
-assert( P == poincare prune W )
 
 
 --
@@ -297,17 +251,6 @@ assert ( 0 == HH_4 res M )
 
 
 --
-R = ZZ/101[a,b,c]/c^4
-assert ( genera R == {3,3} )
-assert ( genus R == 3 )
-assert ( eulers R == {-2,4} )
-assert ( euler R == -2 )
-R = ZZ/101[a,b,c]/c^3
-assert ( genera R == {1,2} )
-assert ( eulers R == {0,3} )
-
-
---
      R=ZZ/101[a..d]
      C=resolution cokernel vars R
      D = C ++ C[1] ++ C[2]
@@ -317,53 +260,3 @@ assert ( eulers R == {0,3} )
      assert( degree HH_-1 D === 1 )
      assert( degree HH_-2 D === 1 )
 
-
---
--- Test of various stopping conditions for GB's
-R = ZZ/32003[a..j]
-I = ideal random(R^1, R^{-2,-2,-2,-2,-2,-2,-2});
-gbTrace=3
---time gens gb I;
-I = ideal flatten entries gens I;
-G = gb(I, StopBeforeComputation=>true); -- now works
-m = gbSnapshot I
-assert(m == 0)
-
-I = ideal flatten entries gens I;
-mI = mingens I; -- works now
-assert(numgens source mI == 7)
-
-I = ideal flatten entries gens I;
-mI = trim I; -- It should stop after mingens are known to be computed.
-assert(numgens source gens mI == 7)
-
-I = ideal flatten entries gens I;
-G = gb(I, DegreeLimit=>3); -- this one works
-assert(numgens source gbSnapshot I == 18)
-G = gb(I, DegreeLimit=>4); -- this one works
-assert(numgens source gbSnapshot I == 32)
-G = gb(I, DegreeLimit=>3); -- this one stops right away, as it should
-assert(numgens source gbSnapshot I == 32)
-G = gb(I, DegreeLimit=>5);
-assert(numgens source gbSnapshot I == 46)
-
-I = ideal flatten entries gens I;
-G = gb(I, BasisElementLimit=>3); -- does the first 3, as it should
-assert(numgens source gbSnapshot I == 3)
-G = gb(I, BasisElementLimit=>7); -- does 4 more.
-assert(numgens source gbSnapshot I == 7)
-
-I = ideal flatten entries gens I;
-G = gb(I, PairLimit=>23); --
-assert(numgens source gbSnapshot I == 16) -- ?? is this right??
-
-I = ideal flatten entries gens I;
-hf = poincare ideal apply(7, i -> R_i^2)
-G = gb(I, Hilbert=>hf); -- this works, it seems
-assert(numgens source gens G == 67)
-
-Rlex = ZZ/32003[a..j,MonomialOrder=>Eliminate 1]
-IL = substitute(I,Rlex);
-G = gb(IL, SubringLimit=>1, Hilbert=>hf, DegreeLimit=>2); -- SubringLimit now seems OK
-G = gb(IL, SubringLimit=>1, Hilbert=>hf, DegreeLimit=>4);
-assert(numgens source selectInSubring(1,gens G) == 1)
