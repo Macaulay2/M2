@@ -1015,7 +1015,7 @@ TEST ///
 R = ZZ/101[x,y,z];
 f = x^2*y - y^3;
 K = eulerMF f;
-assert((isdFactorization K)_0)
+assert(potential K == f)
 assert(isWellDefined K)
 ///
 
@@ -1055,7 +1055,7 @@ Q = ZZ/101[a,b];
 C = linearMF(a^4+b^4, t);
 Cc = fullCollapse(C,2,1);
 assert((isdFactorization Cc)_0)
-assert(period Cc == 2)
+assert(period Cc == 2 and potential Cc == potential C)
 ///
 
 -- higherHomotopyFactorization: matrix factorization from a system of higher homotopies
@@ -1065,7 +1065,7 @@ K = koszulComplex vars S;
 H = higherHomotopyFactorization({x^2,y^2,z^2}, K);
 assert((isdFactorization H)_0)
 H2 = higherHomotopyFactorization(x^3+y^3+z^3, K);
-assert((isdFactorization H2)_0)
+assert(period H2 == 2 and potential H2 == x^3+y^3+z^3)
 ///
 
 -- zeroOutDegrees / toBranchedCover / branchedToMF: factorization <-> MCM module over a branched cover
@@ -1075,13 +1075,14 @@ C = koszulMF(a^3+b^3+c^3);
 M = toBranchedCover(C,z);
 liftM = sub(M, ambient ring M);
 assert(prune ker liftM == 0)
-assert((isdFactorization branchedToMF(M, S))_0)
+D = branchedToMF(M,S);
+assert(period D == 2 and potential D == -potential C)
 ///
 
 -- mooreMF: the Moore matrix factorization
 TEST ///
 F = mooreMF 0;
-assert((isdFactorization F)_0)
+assert(potential F == det F.dd_1)
 assert(isWellDefined F)
 assert(period F == 2)
 ///
@@ -1089,7 +1090,8 @@ assert(period F == 2)
 -- rk1MCM2gen: rank-1 2-generated MCM modules over the Fermat cubic in 4 variables
 TEST ///
 F = rk1MCM2gen({2,3,4}, 0);
-assert((isdFactorization F)_0)
+S = ring F;
+assert(potential F == sum(4,i -> S_i^3))
 assert(isWellDefined F)
 ///
 
@@ -1607,4 +1609,504 @@ assert(annihilator H3 == ideal y)
 assert(degrees H1 === {{0,0}})
 assert(degrees H3 === {{1,0}})
 assert all({H1,H2,H3}, isHomogeneous)
+///
+
+-- Periods, cyclic offsets and normalized differential keys.
+TEST ///
+R = QQ[x,y];
+assert all({0,-1}, p -> (try ZZdfactorization(R,p) else null) === null)
+scan({-4,-1,0,2,3,6}, k -> (
+    C := ZZdfactorization(R,3,Base=>k);
+    assert isWellDefined C;
+    assert all(3,i -> rank C_i == if i == k%3 then 1 else 0);
+    ))
+F = ZZdfactorization{x,y};
+G = ZZdfactorization hashTable {0 => F.dd_0, 1 => F.dd_1};
+assert(G == F and isWellDefined G)
+assert(F.dd_2 == F.dd_0 and F.dd_1 == F.dd_(-1))
+assert(potential F == x*y and isFactorizationMorphism id_F)
+h = map(F,F,hashTable{3 => id_(F_3)});
+assert(h_3 == id_(F_3) and h_0 == 0)
+assert(try (map(F,F,hashTable{0=>id_(F_0),2=>0*id_(F_0)}); false) else true)
+assert(try (map(F,F,{id_(F_0),id_(F_1),0*id_(F_0)}); false) else true)
+T = ZZdfactorization{x,x,y};
+assert(try (map(T,F,i->id_(F_i)); false) else true)
+z = map(T,T,hashTable{},Degree=>1);
+assert(z == map(T,T,0,Degree=>1))
+assert(isWellDefined z and isWellDefined map(T,T,0,Degree=>1))
+oddMap = map(F,F,i->id_(F_i),Degree=>1);
+assert(oddMap != id_F and oddMap != 1)
+P = QQ[u,v,Degrees=>{{1,0},{0,1}}];
+C = ZZdfactorization{0_P,u*v,u+v};
+assert(apply(3,j->degree C.dd_(j+1)) == {{0,0},{1,1},{0,0}})
+assert(not isHomogeneous C.dd_3 and C.dd_3 == map(P^1,P^1,{{u+v}}))
+///
+
+-- Relations in a presented module must survive retargeting a matrix.
+TEST ///
+R = QQ[x,y];
+M = coker matrix{{x}};
+N = coker matrix{{y}};
+C = try ZZdfactorization{id_M,id_N} else null;
+assert(C === null or not isWellDefined C or all(2,i -> isWellDefined C.dd_i))
+a = map(M,N,matrix{{1_R}});
+assert not isWellDefined a
+U = ZZdfactorization{M,M};
+V = ZZdfactorization{N,N};
+assert(try (map(U,V,i->a); false) else true)
+z = map(U,V,0);
+assert(isWellDefined z and isFactorizationMorphism z)
+bad = new ZZdFactorizationMap from apply(pairs z,(k,v) ->
+    k => if k === symbol map then hashTable {1=>a,2=>a} else v);
+assert(not isWellDefined bad and not isFactorizationMorphism bad)
+F = ZZdfactorization{x,y};
+D = ZZdfactorization{x,x};
+D.dd = F.dd;
+assert not isWellDefined D
+///
+
+-- A scalar may vanish on a torsion summand and be determined on a free one.
+TEST ///
+R = QQ[x,y];
+M = coker matrix{{x}};
+F = ZZdfactorization(M,2) ++ ZZdfactorization{x,y};
+assert((dd^F)^2 == x*y*id_F and isWellDefined F)
+assert((isdFactorization F)#0 and potential F == x*y)
+assert(ring potential ZZdfactorization(R,2) === R)
+assert(potential trivialMF(2,0,R^1,x) == x)
+N = coker matrix{{y}};
+T = trivialMF(M,x+y) ++ trivialMF(N,x+y);
+assert((isdFactorization T)#0 and (dd^T)^2 == (potential T)*id_T)
+D = trivialMF(M,x) ++ trivialMF(N,1_R);
+assert not (isdFactorization D)#0
+///
+
+-- Endpoints, degree and cached flags under map operations.
+TEST ///
+R = QQ[x,y,z];
+F = ZZdfactorization{x,y};
+G = ZZdfactorization{x,z};
+assert(try (id_F*id_G; false) else true)
+m = id_(R^1);
+f = map(F,F,{m,-m});
+assert not isCommutative f
+assert(f^2 == id_F and isCommutative(f^2))
+g = map(F[1],F,{m,m},Degree=>-1);
+I = image g;
+assert(I == F[1] and isCommutative g)
+assert(image g == I)
+phi = id_R;
+assert((phi F.dd) == F.dd and degree(phi F.dd) == -1)
+assert((phi**F.dd) == F.dd and degree(phi**F.dd) == -1)
+M = coker matrix{{x}};
+T = ZZdfactorization{M,M};
+assert(phi**(y*id_T) == y*id_T)
+assert(instance(expression map(F,F,0),Expression))
+assert(instance(expression map(F,F,hashTable{1=>m}),Expression))
+///
+
+-- Induced maps and inverses must include the component across the period.
+TEST ///
+R = QQ[x];
+A = ZZdfactorization{0_R,0_R,0_R};
+m = id_(R^1);
+scan({-4,-2,2,3,5}, n -> (
+    f := map(A,A,{m,2*m,3*m},Degree=>n);
+    g := f^(-1);
+    assert(degree g == -n and g*f == id_A and f*g == id_A);
+    assert all(3,i -> g_(i+n)*f_i == id_(A_i));
+    h := inducedMap(A,A,Degree=>n);
+    assert(degree h == n and all(3,i -> h_i == m));
+    assert(inducedMap(A,A,f) == f);
+    ))
+Q = ZZdfactorization{1_R,0_R};
+B = Q ++ Q[1];
+assert all(2,i -> HH_i B == 0)
+e = extend(B,B,id_(B_1),(1,1),Verify=>true);
+assert(e_1 == id_(B_1) and isCommutative e)
+///
+
+-- Induced differentials on subquotients must restrict or descend.
+TEST ///
+R = QQ[x];
+A = ZZdfactorization{1_R,1_R};
+m = id_(R^1);
+f = map(A,A,{m,0*m});
+assert not isCommutative f
+scan({kernel,image,cokernel,coimage}, op ->
+    assert(try (op f; false) else true))
+R = QQ[x,y];
+M = coker matrix{{x*y}};
+F = trivialMF(M,y);
+f = x*id_F;
+e = extend(F,F,f_1,(1,1),Verify=>true);
+assert(isCommutative e and e_1 == f_1)
+scan({kernel,image,cokernel,coimage}, op -> (
+    T := op f;
+    assert(isWellDefined T and all(2,i -> T_i == op f_i) and (dd^T)^2 == y*id_T)))
+///
+
+-- A higher-period quasi-isomorphism must induce isomorphisms everywhere.
+TEST ///
+R = QQ[x];
+A = ZZdfactorization{0_R,0_R,0_R};
+m = id_(R^1);
+h = map(A,A,{m,m,0*m});
+assert isFactorizationMorphism h
+assert(h_2 == 0 and homology(2,1,A) == R^1)
+assert not isQuasiIsomorphism h
+assert isQuasiIsomorphism id_A
+assert isQuasiIsomorphism(h,Concentration=>(3,4))
+assert not isQuasiIsomorphism(h,Concentration=>(-1,0))
+assert isQuasiIsomorphism(h,Concentration=>(2,1))
+assert not isQuasiIsomorphism(h,Concentration=>(-infinity,0))
+scan({1,2}, j -> (
+    assert(HH_j id_A == id_(HH_j A));
+    assert all(3,i -> homology(i,j,h) == h_i);
+    ))
+J = map(R^2,R^2,{{0,1},{0,0}});
+C = ZZdfactorization{J,J};
+f = map(C,C,{transpose J,transpose J});
+assert(isZZdComplex C and isWellDefined f and not isFactorizationMorphism f)
+assert((try isQuasiIsomorphism f else false) === false)
+///
+
+-- Sparse zero differentials retain their period and their individual terms.
+TEST ///
+R = QQ[x];
+F = ZZdfactorization{R^1,R^1,R^0,R^0};
+assert(period prune F == 4 and prune F == F)
+A = ZZdfactorization(R,3);
+assert(R^1**A == A and A**R^1 == A and Hom(R^1,A) == A)
+m = id_(R^1);
+C = complex{m,0*m,m};
+D = complex{m};
+assert(Fold(map(D,C,0),2) == map(Fold(D,2),Fold(C,2),0))
+assert(Fold(id_C,3) == id_(Fold(C,3)))
+S = (ZZ/7)[s,t];
+S.rootOfUnity = 2_S;
+K = koszulComplex{s,t}; D = K[1];
+u = map(D,K,k -> id_(K_k),Degree=>-1);
+v = map(K,D,k -> id_(D_k),Degree=>1);
+assert(isCommutative Fold(u,3) and isCommutative Fold(v,3))
+assert(Fold(v*u,3) == Fold(v,3)*Fold(u,3))
+///
+
+-- Mixed Hom overloads preserve identities and agree with explicit folding.
+TEST ///
+R = QQ[x,y,z];
+F = ZZdfactorization{x,y};
+G = ZZdfactorization{x,z};
+m = id_(R^1);
+assert(instance(Hom(R,F),ZZdFactorization) and Hom(R,F) == Hom(R^1,F))
+assert(Hom(m,id_F) == id_(Hom(R^1,F)))
+h = Hom(id_F,m);
+assert(h == id_(source h))
+C = complex{m};
+assert(Hom(id_C,id_F) == Hom(Fold(id_C,2),id_F))
+assert(Hom(id_F,id_C) == Hom(id_F,Fold(id_C,2)))
+assert(id_F**id_G == id_(F**G) and Hom(id_F,id_G) == id_(Hom(F,G)))
+U = F ++ G;
+assert isShortExactSequence(U^[1],U_[0])
+///
+
+-- Root-extension overloads and the period-two sign over a cubic extension.
+TEST ///
+R = QQ[x,y,z];
+T = ZZdfactorization{x,y,z};
+V = adjoinRoot(T,symbol w);
+assert isZZdComplex Hom(V,V)
+assert(Hom(id_V,id_V) == id_(Hom(V,V)))
+assert isZZdComplex Hom(T,T,symbol w)
+scan({symbol w,x}, u -> (
+    g := Hom(id_T,id_T,u);
+    assert(g == id_(source g));
+    ))
+S = ring V;
+F = ZZdfactorization{sub(x,S),sub(y,S)};
+assert isZZdComplex Hom(F,F)
+///
+
+-- Cone terms and suspension endpoints are checked in their own degrees.
+TEST ///
+R = QQ[x,y,z];
+A = ZZdfactorization{R^2,R^3};
+B = ZZdfactorization{R^5,R^7};
+C = cone map(B,A,0);
+assert all(2,i -> rank C_i == rank A_(i-1) + rank B_i)
+F = ZZdfactorization{x,y,z};
+D = cone id_F;
+assert(period D == 3 and potential D == x*y*z)
+assert((dd^D)^3 == x*y*z*id_D)
+S = suspension F;
+g = suspension id_F;
+assert(source g == S and target g == S and g == id_S)
+p = projectiveCover F;
+j = injectiveCover F;
+assert(isCommutative p and isCommutative j and kernel j == 0 and coker p == 0)
+///
+
+-- Unfolding uses the actual endpoints, including one-point intervals.
+TEST ///
+R = QQ[x];
+F = ZZdfactorization{R^1,R^2};
+scan({{-3,0},{1,2},{1,1}}, bounds -> (
+    C := unfold(F,bounds);
+    assert(concentration C == toSequence bounds);
+    assert all(first bounds..last bounds,i -> C_i == F_i);
+    ))
+A = ZZdfactorization{R^1,R^1};
+f = map(A,A,i->id_(R^1),Degree=>1);
+g = unfold(f,{0,3});
+assert(degree g == 1 and isCommutative g)
+assert(concentration source g == (0,3) and concentration target g == (1,4))
+assert all(0..3,i -> g_i == f_i)
+S = adjoinRoot(3,R,symbol w);
+B = ZZdfactorization{sub(x,S),0_S,0_S};
+D = B[-1];
+h = map(D,B,i -> id_(B_i),Degree=>1);
+assert isCommutative h
+u = unfold(h,{-3,3});
+v = unfold(h^(-1),{-2,4});
+assert(isWellDefined source u and isWellDefined target u and isCommutative u)
+assert(v*u == id_(source u))
+///
+
+-- Duality on unequal ranks, odd maps and zero differentials.
+TEST ///
+Q = QQ[x,y];
+A = ZZdfactorization{Q^2,Q^3};
+assert(dual id_A == id_(dual A))
+F = ZZdfactorization{x,y};
+f = map(F[1],F,{id_(Q^1),id_(Q^1)},Degree=>1);
+assert isCommutative f
+g = dual f;
+assert(degree g == 1 and isCommutative g)
+T = ZZdfactorization{x,x,x};
+h = dual(id_T,symbol w);
+assert(h == id_(source h))
+R = adjoinRoot(3,Q,symbol w);
+D = ZZdfactorization{R^2,R^3,R^4};
+assert(D[0] == D and period dual D == 3)
+assert all(3,i -> rank (dual D)_i == rank D_(-i))
+B = ZZdfactorization hashTable for i from 1 to 3 list i => D.dd_i;
+assert(dual id_B == id_(dual B))
+H = ZZdfactorization{sub(x,R),sub(y,R),sub(x+y,R)};
+scan({-4,-2,-1,0,1,2,4}, k -> (
+    E := H[-k];
+    u := map(E,H,i -> id_(H_i),Degree=>k);
+    assert(isCommutative u and isCommutative dual u);
+    assert(dual(u^(-1))*dual u == id_(dual E));
+    ))
+///
+
+-- Tensor caching must account for the root currently chosen in the ring.
+TEST ///
+R = (ZZ/7)[x,y];
+R.rootOfUnity = 2_R;
+F = ZZdfactorization{x,x,x};
+G = ZZdfactorization{y,y,y};
+T = F**G;
+assert(T === F**G)
+R.rootOfUnity = 4_R;
+U = F**G;
+V = (ZZdfactorization{x,x,x})**(ZZdfactorization{y,y,y});
+assert(U == V and U != T and U === F**G)
+R.rootOfUnity = 2_R;
+assert(F**G === T)
+P = QQ[x,y];
+A = ZZdfactorization{x,x,x};
+B = ZZdfactorization{y,y,y};
+named = tensor(A,B,RootOfUnity=>symbol w);
+assert(potential named == sub(x^3+y^3,ring named))
+h = tensor(id_A,id_B,RootOfUnity=>symbol w);
+assert(h == id_(source h))
+P = QQ[x];
+S = adjoinRoot(3,P,symbol w);
+a = sub(x,S);
+H = ZZdfactorization{a,a,a,a};
+assert(try (H**H; false) else true)
+///
+
+-- A regrading preserves quotient relations, potentials and the user's variable.
+TEST ///
+P = QQ[x];
+R = P/(x^2);
+a = R_0;
+F = ZZdfactorization{a,a};
+assert isZZdComplex F
+S = zeroOutDegrees R;
+assert(S_0^2 == 0 and isZZdComplex zeroOutDegrees F)
+M = coker matrix{{a}};
+Z = zeroOutDegrees ZZdfactorization{M,M};
+assert((ring Z)_0*id_(Z_0) == 0 and numgens Z_0 == 1)
+T = QQ[w];
+Z = adjoinRoot(3,P,w);
+assert(toString Z_0 == "w")
+B = zeroOutDegrees P;
+a = B_0;
+N = toBranchedCover(ZZdfactorization{a,a},w);
+assert(toString (ring N)_0 == "w")
+S = adjoinRoot(3,B,symbol u);
+a = sub(B_0,S);
+omega = S.rootOfUnity;
+assert(omega^3 == 1 and omega != 1)
+N = toBranchedCover(ZZdfactorization{a,a},symbol z);
+assert(S.rootOfUnity === omega)
+G = ZZdfactorization{a,a,a};
+assert(potential(G**G) == 2*a^3)
+-- Check the higher-period conversion on a presentation whose pushforward
+-- has redundant generators. Its free generators have rank 4*4 over Q.
+Q = adjoinRoot(4,B,symbol u);
+A = ZZdfactorization toList(4:sub(B_0,Q));
+D = A**A;
+P4 = toBranchedCover(D,symbol z);
+H = branchedToMF(P4,Q);
+assert(period H == 4 and isFree H and rank H_0 == 4*rank D_0)
+assert(potential H == -potential D)
+///
+
+-- Named constructions include the one-term, zero and finite-resolution cases.
+TEST ///
+P = QQ[x,y];
+R = adjoinRoot(3,P,symbol w);
+a = sub(x,R);
+C = linearMF(a^3);
+assert(period C == 3 and rank C_0 == 1 and potential C == a^3)
+b = sub(y,R);
+g = (1+R_0)*a^3-b^3;
+C = linearMF g;
+assert(period C == 3 and rank C_0 == 3 and potential C == g)
+f = -2*x^2+3*x*y;
+F = linearMF f;
+assert(period F == 2 and potential F == f)
+K = koszulMF({x,y},0_P);
+assert(period K == 2 and isZZdComplex K)
+assert(try (koszulMF({x},x+y); false) else true)
+S = P/(x*y);
+T = tailMF coker matrix{{S_0}};
+assert(potential T == P_0*P_1)
+Q = QQ[z];
+H = tailMF((Q/(z^3))^1);
+assert((dd^H)^2 == Q_0^3*id_H)
+R = QQ[u,v,s,t];
+G = ZZdfactorization gens R;
+assert all(4,i -> potential fullCollapse(G,i,2) == product gens R)
+///
+
+-- The adjugate identity in small ranks, and the Moore matrix in finite characteristic.
+TEST ///
+R = QQ[x_1..x_9];
+for n from 1 to 3 do (
+    M := genericMatrix(R,n,n);
+    F := adjointFactorization M;
+    assert(F.dd_1 == M and (dd^F)^2 == det(M)*id_F);
+    )
+assert(try (adjointFactorization genericMatrix(R,2,3); false) else true)
+E = map(R^0,R^0,0);
+F = adjointFactorization E;
+assert(ring F === R and period F == 2 and F.dd_1 == E and (dd^F)^2 == det(E)*id_F)
+-- The determinant identity alone does not determine the adjugate over a quotient.
+A = (ZZ/2)[a,b]/(a^2,b^2);
+M = matrix{{a,b,0_A,1_A},{b,a,1_A,0_A},{1_A,0_A,a,b},{0_A,1_A,b,a}};
+F = adjointFactorization M;
+indices4 = toList(0..3);
+assert all(4,i -> all(4,j -> F.dd_0_(i,j) == (-1)^(i+j)*
+    det(submatrix(M,delete(j,indices4),delete(i,indices4)))))
+M = diagonalMatrix toList(9:2_(ZZ/101));
+F = adjointFactorization M;
+assert(F.dd_0 == 2^8*id_(source M))
+P = QQ[x,y];
+S = P^{-2,-3}; T = P^{-1,-2};
+scan({{{x^2,y^3},{x,y^2}},{{x^2,x*y^2},{x,y^2}}}, entries -> (
+    M := map(T,S,entries,Degree=>1);
+    F := adjointFactorization M;
+    assert(F.dd_1 == M and source F.dd_0 == T and target F.dd_0 == S);
+    assert(isHomogeneous F.dd and degree F.dd_0 == {3} and (dd^F)^2 == det(M)*id_F)))
+F = mooreMF 7;
+f = det F.dd_1;
+assert(f != 0 and potential F == f)
+assert(F.dd_0*F.dd_1 == f*id_(F_1) and F.dd_1*F.dd_0 == f*id_(F_0))
+///
+
+-- Independent matrix products after changes of basis at each cyclic term.
+TEST ///
+P = QQ[x,y];
+checkProducts = (C,f) -> all(period C, i ->
+    product(for j from 1 to period C list C.dd_(i+j)) == f*id_(C_i));
+for d from 2 to 5 do (
+    R := if d == 2 then P else adjoinRoot(d,P,symbol w);
+    a := sub(x,R); b := sub(y,R);
+    -- Conjugate each differential by independent basis changes at its two ends.
+    -- Alternating triangular matrices give noncommuting intermediate factors.
+    bases := apply(d,i -> map(R^2,R^2,
+        if even i then {{1_R,(i+1)*a},{0,1}} else {{1_R,0},{(i+1)*b,1}}));
+    F := ZZdfactorization for j from 1 to d list a * bases#((j-1)%d) * (bases#(j%d))^(-1);
+    G := ZZdfactorization for j from 1 to d list b * bases#(j%d) * (bases#((j+1)%d))^(-1);
+    assert checkProducts(F,a^d);
+    assert checkProducts(G,b^d);
+    assert checkProducts(F**G,a^d+b^d);
+    assert checkProducts(dual F,-a^d);
+    assert checkProducts(Hom(F,G),a^d-b^d);
+    );
+///
+
+-- The Fermat family has the specified potential but omits this rank-one MCM module.
+TEST ///
+assert(try (rk1MCM2gen({2,2,2},7); false) else true)
+P = (ZZ/7)[x_1..x_4];
+cubic = sum(4, i -> P_i^3);
+A = matrix {
+    {x_1+x_4, -(x_2^2-x_2*x_3+x_3^2)},
+    {x_2+x_3, x_1^2-x_1*x_4+x_4^2}
+    };
+assert(det A == cubic);
+H = P/ideal cubic;
+M = coker(A**H);
+assert(rank M == 1 and numgens prune M == 2);
+-- Depth over P is depth over H. Apply Auslander-Buchsbaum over P.
+assert(dim P - pdim coker A == dim H and dim H == 3);
+
+-- The two parameters of rk1MCM2gen satisfy u^2-u+1=0.
+parameterRoots = select(toList(0..6), u -> (u^2-u+1)%7 == 0);
+assert(parameterRoots == {3,5});
+witnessIdeal = minors(1,A**H);
+numberChecked = 0;
+scan(permutations {2,3,4}, order -> (
+    C := rk1MCM2gen(order,7);
+    scan(parameterRoots, u -> scan(parameterRoots, v -> (
+        specialize := map(H,ring C,{H_0,H_1,H_2,H_3,u_H,v_H});
+        -- The first Fitting ideal is an isomorphism invariant of H-modules.
+        -- Both possible cokernels have the same first Fitting ideal here.
+        assert(minors(1,specialize C.dd_1) != witnessIdeal);
+        assert(minors(1,specialize C.dd_0) != witnessIdeal);
+        numberChecked = numberChecked + 1;
+        )));
+    ));
+assert(numberChecked == 24);
+///
+
+-- Reconstruct tensor differentials in the indexed summands, including empty terms.
+TEST ///
+R = (ZZ/17)[x,y]; R.rootOfUnity = 4_R;
+C = ZZdfactorization{x^2,y,x^2,y};
+D = ZZdfactorization{y,x^2,y,x^2};
+S = ZZdfactorization{R^{{-1}},R^3,R^0,R^2};
+checkBlocks = (F,G) -> (
+    T := F ** G;
+    for i to 3 do (
+        src := T_i; tar := T_(i-1);
+        assert(indices src == apply(4,j -> {j,(i-j)%4}));
+        blocks := table(indices tar,indices src,(j,k) ->
+            map(component(tar,j),component(src,k),
+                if j#0 == k#0 then (4_R)^(k#0)*(id_(F_(k#0)) ** G.dd_(k#1))
+                else if j#0 == (k#0-1)%4 then F.dd_(k#0) ** id_(G_(k#1))
+                else 0));
+        assert(degree T.dd_i == degree F.dd_i and isHomogeneous T.dd_i);
+        assert(T.dd_i == map(tar,src,matrix blocks,Degree=>degree F.dd_i));
+        );
+    );
+checkBlocks(C,D);
+checkBlocks(C++S,D);
+checkBlocks(C++S,D++S);
 ///

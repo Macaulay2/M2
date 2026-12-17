@@ -62,7 +62,7 @@ mfRegradeMatrix = f -> (
 
 ZZdfactorization = method(Options => {Base=>0})
 ZZdfactorization HashTable := ZZdFactorization => opts -> maps -> (
-    spots := sort keys maps;
+    spots := keys maps;
     if #spots === 0 then
       error "expected at least one matrix";
     if not all(spots, k -> instance(k,ZZ)) then
@@ -72,16 +72,13 @@ ZZdfactorization HashTable := ZZdFactorization => opts -> maps -> (
     R := ring maps#(spots#0);
     if not all(values maps, f -> ring f === R) then
       error "expected all matrices to be over the same ring";
-    moduleList := new MutableHashTable;
-    for k in spots do (
-        if not moduleList#?(k-1) 
-          then moduleList#(k-1) = target maps#k;
-        moduleList#k = source maps#k;
-        );
+    p := #spots;
+    modules := hashTable for k in spots list (k%p) => source maps#k;
+    if #modules != p then error "expected one differential in every residue class";
     C := new ZZdFactorization from {
            symbol ring => R,
-           symbol module => new HashTable from moduleList,
-           symbol period => #spots,
+           symbol module => modules,
+           symbol period => p,
            symbol cache => new CacheTable
            };
     C.dd = map(C,C,maps,Degree=>-1);
@@ -89,24 +86,34 @@ ZZdfactorization HashTable := ZZdFactorization => opts -> maps -> (
     C
     )
 ZZdfactorization List := ZZdFactorization => opts -> L -> (
-    d:=length L;
+    d := #L;
+    if d == 0 then error "expected a nonempty list";
     -- L is a list of matrices,  a list of modules, or a list of ring elements
     if not instance(opts.Base, ZZ) then
       error "expected Base to be an integer"; 
     if all(L, ell -> instance(ell,Matrix)) then (
-        --trg := target L#0;
-	mapHash := hashTable for i from 0 to #L-1 list
-	         (if (opts.Base+i+1)%(#L) == 0 then #L else (opts.Base+i+1)%(#L)) => mfRegradeMatrix map(source(L#((i-1)%d)),source(L#(i%d)) , L#i);
-        return ZZdfactorization(mapHash, opts)
+        maps := hashTable for i to d-1 list (
+            f := L#i;
+            prev := source L#((i-1)%d);
+            (opts.Base+i)%d+1 => mfRegradeMatrix map(prev,source f,f)
+            );
+        return ZZdfactorization maps
         );
-    --
     if all(L, ell -> instance(ell,RingElement)) then (
-        trg2 := (ring(L#0))^1;
-	mapHash2 := hashTable for i from 0 to #L-1 list
-	            (if (opts.Base+i+1)%(#L) == 0 then #L else (opts.Base+i+1)%(#L))  => mfRegradeMatrix map(trg2, trg2, matrix{{L#i}});
-        return ZZdfactorization(mapHash2, opts)
+        scalarRing := ring L#0;
+        M := scalarRing^1;
+        unit := id_M;
+        scalarMaps := hashTable for i to d-1 list (
+            a := L#i;
+            -- Multiplication on the fixed rank-one module already has the
+            -- correct degree for a homogeneous scalar, including zero.
+            f := if ring a =!= scalarRing then mfRegradeMatrix map(M,M,matrix{{a}})
+                else if isHomogeneous a then a*unit
+                else map(M,M,{{a}});
+            (opts.Base+i)%d+1 => f
+            );
+        return ZZdfactorization scalarMaps
         );
-    --
     if all(L, ell -> instance(ell,Module)) then (
         R := ring L#0;
         if any(L, ell -> ring ell =!= R) then
@@ -127,15 +134,17 @@ ZZdfactorization List := ZZdFactorization => opts -> L -> (
 ZZdfactorization(Module, ZZ) := ZZdFactorization => opts -> (M,d) -> (
     if not instance(opts.Base, ZZ) then
       error "ZZ/d factorization: expected base to be an integer";
-    if M.cache.?ZZdFactorization and opts.Base === 0 and period M.cache.ZZdFactorization == d then return M.cache.ZZdFactorization;
+    if d <= 0 then error "expected a positive period";
+    base := opts.Base % d;
+    if M.cache.?ZZdFactorization and base === 0 and period M.cache.ZZdFactorization == d then return M.cache.ZZdFactorization;
     C := new ZZdFactorization from {
            symbol ring => ring M,
            symbol period => d,
-           symbol module => hashTable {opts.Base => M},
+           symbol module => hashTable {base => M},
            symbol cache => new CacheTable
            };
-    if opts.Base === 0 then M.cache.ZZdFactorization = C;
     C.dd = map(C,C,0,Degree=>-1);
+    if base === 0 then M.cache.ZZdFactorization = C;
     C
     ) 
 ZZdfactorization(Ring, ZZ) := ZZdFactorization => opts -> (R, d) -> ZZdfactorization(R^1, d, opts)
@@ -183,38 +192,49 @@ lineOnTop := (s) -> concatenate(width s : "-") || s
 
 source ZZdFactorizationMap := ZZdFactorization => f -> f.source
 target ZZdFactorizationMap := ZZdFactorization => f -> f.target
-ring ZZdFactorizationMap := ZZdFactorization => f -> ring source f
+ring ZZdFactorizationMap := Ring => f -> ring source f
 degree ZZdFactorizationMap := ZZ => f -> f.degree
 
 isHomogeneous ZZdFactorizationMap := (f) -> all(values f.map, isHomogeneous)
 
+-- Both module presentations and the matrix are immutable. The expensive
+-- relation test can be reused when the same component occurs again.
+mfRespectsRelations = (cacheValue symbol mfRespectsRelations)(f -> isWellDefined f)
+
 map(ZZdFactorization, ZZdFactorization, HashTable) := ZZdFactorizationMap => opts -> (tar, src, maps) -> (
     R := ring tar;
-    if ring src =!= R or any(values maps, f -> ring f =!= R) then
-        error "expected source, target and maps to be over the same ring";
+    if period tar != period src then error "expected the same period";
+    if ring src =!= R then error "expected source and target to be over the same ring";
     deg := if opts.Degree === null 
            then 0 
            else if instance(opts.Degree, ZZ) then 
              opts.Degree
            else
              error "expected integer degree";
-    (lo,hi) := (0,src.period);
-    maps' := hashTable for k in keys maps list (
+    p := period src;
+    maps' := new MutableHashTable;
+    scan(keys maps,k -> (
         if not instance(k, ZZ) then error "expected integer keys";
         f := maps#k;
+        if not instance(f,Matrix) then error "expected component matrices";
+        if ring f =!= R then error "expected all components to be over the same ring";
         -- note: we use != instead of =!= in the next 2 tests,
         -- since we want to ignore any term order differences
         if source f != src_k then
             error ("map with index "|k|" has inconsistent source");
         if target f != tar_(k+deg) then
             error ("map with index "|k|" has inconsistent target");
-        if k < lo or k > hi then continue else (k,f)
-        );
+        if not isFreeModule source f and not mfRespectsRelations f then
+            error ("component "|k|" does not respect the relations of its source");
+        j := (k-1)%p+1;
+        if maps'#?j and maps'#j != f then error "conflicting components in the same residue class";
+        maps'#j = f;
+        ));
     new ZZdFactorizationMap from {
         symbol source => src,
         symbol target => tar,
         symbol degree => deg,
-        symbol map => maps',
+        symbol map => new HashTable from maps',
         symbol cache => new CacheTable
         }
     )
@@ -224,9 +244,11 @@ map(ZZdFactorization, ZZdFactorization, List) := ZZdFactorizationMap => opts -> 
     -- 
     --  Can tell, depending on the class of maps#0.
     (lo,hi) := (0,src.period);
+    if #maps == 0 then error "expected a nonempty list of components";
     if not instance(maps#0, List) then (
-        mapHash := hashTable for i from lo to hi list i => (
-            h := maps#((i-lo)%hi);
+        if #maps != hi then error "expected one component per residue class";
+        mapHash := hashTable for i from lo to hi-1 list i => (
+            h := maps#i;
             if h == 0 then continue else h
             );
         return map(tar,src,mapHash,opts)
@@ -251,7 +273,7 @@ map(ZZdFactorization, ZZdFactorization, List) := ZZdFactorizationMap => opts -> 
     if deg =!= null and #degs == 1 and degs#0 =!= deg then error "Supplied degree is incompatible with the ComplexMaps";
     if deg === null then deg = (if #degs == 1 then degs#0 else 0);
     -- At this point, we need to create (block) matrices for each component of the complex.
-    mapHash = hashTable for i from lo to hi list i => (
+    mapHash = hashTable for i from lo to hi-1 list i => (
         newmaps := applyTable(maps, f -> if instance(f,ZZdFactorizationMap) then f_i else f);
         h := mfRegradeMatrix map(tar_(i+deg), src_i, matrix newmaps);
         if h == 0 then continue else h
@@ -295,18 +317,18 @@ map(ZZdFactorization, ZZdFactorization, ZZdFactorizationMap) := ZZdFactorization
 
 
 ZZdFactorizationMap _ ZZ := Matrix => (f,i) -> (
-    if f==0 then return map((target f)_(i + degree f), (source f)_i , 0);
-    if f.map#?((source f).period) and i%((source f).period)==0 then return f.map#((source f).period);
-    if f.map#?(i%(source f).period) then f.map#(i%(source f).period) else map((target f)_(i + degree f), (source f)_i, 0))
+    j := (i-1)%(period f)+1;
+    if f.map#?j then f.map#j else map((target f)_(i+degree f), (source f)_i, 0)
+    )
 ZZdFactorizationMap ^ ZZ := ZZdFactorizationMap => (f,n) -> (
     (lo,hi) := (0,(source f).period);
     df := degree f;
     if n === -1 then (
-        maps := hashTable for i from lo to hi list (i+df) => (
+        maps := hashTable for i from 1 to hi list (i+df) => (
             f_i^(-1)
             );
         result := map(source f, target f, maps, Degree=>-df);
-        if f.cache.?isCommutative then result.cache.isCommutative = f.cache.isCommutative;
+        if isCommutativeCached f then result.cache.isCommutative = true;
         result
 	    )
     else if n < 0 then (f^-1)^(-n)
@@ -324,7 +346,7 @@ ZZdFactorizationMap ^ ZZ := ZZdFactorizationMap => (f,n) -> (
           if s == 0 then continue else s
           );
       result = map(source f, source f, maps, Degree=> n * df);
-      if f.cache.?isCommutative then result.cache.isCommutative = f.cache.isCommutative;
+      if isCommutativeCached f then result.cache.isCommutative = true;
       result
       )
   )
@@ -333,10 +355,9 @@ ZZdFactorizationMap ^ ZZ := ZZdFactorizationMap => (f,n) -> (
 expression ZZdFactorizationMap := Expression => f -> (
     p := (source f).period;
     d := degree f;
-    s := (sort keys (f.map))_{0..p-1};
-    if #s === 0 then 
+    if f == 0 then
         new ZeroExpression from {0}
-    else new VerticalList from for i from 0 to p-1 list
+    else expression new VerticalList from for i from 0 to p-1 list
         RowExpression {(i+d)%p, ":", MapExpression { target f_i, source f_i, f_i }, ":", i%p}
     )
 
@@ -358,17 +379,34 @@ net ZZdFactorizationMap := Net => f -> (p:=(source f).period;
 
 Fold = method();
 Fold(Complex,ZZ) := (C,d) -> (
+    if d <= 0 then error "expected a positive period";
     (lo,hi) := concentration C;
     L := for i to d-1 list select(lo..hi+1,j->j%d==i);
     ZZdfactorization (apply(L_{1..d-1,0},i->if #i > 0 then directSum apply(i,j->C.dd_j) else id_((ring C)^0)))
     )
 
 Fold(ComplexMap,ZZ) := (phi,d) -> (
-    (lo,hi) := concentration phi;
-    L := (for i to d-1 list select(lo-1..hi+1,j->j%d==i));
-    Lk := for i from 1 to d list i=> if #(L_(i%d))>0 then directSum apply(L_(i%d),j->phi_j) else id_((ring phi)^0);
-    map(Fold(target phi,d),Fold(source phi,d),P:=new HashTable from Lk,Degree => degree phi)
+    C := source phi;
+    D := target phi;
+    deg := degree phi;
+    src := Fold(C,d);
+    tar := Fold(D,d);
+    if phi == 0 then return map(tar,src,0,Degree=>deg);
+    (a,b) := concentration C;
+    (c,e) := concentration D;
+    -- Include every summand of both folded modules, even where phi is zero.
+    spots := toList(min(a,c-deg)..max(b,e-deg));
+    -- Convert the ordinary Koszul sign to the distinguished d-periodic phase.
+    -- The constant binomial(deg,2) makes the conversion respect composition.
+    twist := if deg == 0 or d == 2 then 1_(ring phi) else -(mfRootOfUnity src)^(d-1);
+    offset := (deg*(deg-1))//2;
+    map(tar,src,i -> (
+        indices := select(spots,k->k%d==i%d);
+        if #indices == 0 then map(tar_(i+deg),src_i,0)
+        else directSum apply(indices,k -> twist^((deg*k+offset)%(2*d))*phi_k)
+        ),Degree=>deg)
     )
+
 
 
  
@@ -423,12 +461,10 @@ component(Module,Thing) := (M,k) -> (
     result
     )*-
 --ZZdFactorization ** ZZdFactorization := ZZdFactorization => (C,D) -> tensor(C,D)
-Module ** ZZdFactorization := ZZdFactorization => (M,D) -> (maps := (dd^D).map;
-    ZZdfactorization for i in keys maps list M**(maps#i)
-    )
-ZZdFactorization ** Module := ZZdFactorization => (C,N) -> (maps := (dd^C).map;
-    ZZdfactorization for i in keys maps list (maps#i)**N
-    )
+Module ** ZZdFactorization := ZZdFactorization => (M,D) ->
+    ZZdfactorization for i from 1 to period D list M**D.dd_i
+ZZdFactorization ** Module := ZZdFactorization => (C,N) ->
+    ZZdfactorization for i from 1 to period C list C.dd_i**N
 
 ZZdFactorization ** Matrix := ZZdFactorizationMap => (C, f) -> (
     if ring C =!= ring f then error "expected Factorization and Matrix over the same ring";
@@ -482,7 +518,7 @@ ZZdFactorization ** RingMap := ZZdFactorization => (C, phi) -> tensor(phi, C)
 
 
 isWellDefined ZZdFactorization := Boolean => C -> (
-    k := keys C;
+    k := set keys C;
     expectedKeys := set {
         symbol ring, 
         symbol period, 
@@ -490,7 +526,7 @@ isWellDefined ZZdFactorization := Boolean => C -> (
         symbol dd,
         symbol cache
         };
-    if set k =!= expectedKeys
+    if k =!= expectedKeys
     then (
         if debugLevel > 0 then (
             added := toList(k - expectedKeys);
@@ -508,9 +544,9 @@ isWellDefined ZZdFactorization := Boolean => C -> (
         return false;
         );
     (lo,hi) := (0,C.period);
-    if not instance(lo,ZZ) or not instance(hi,ZZ) or lo > hi then (
+    if not instance(hi,ZZ) or hi <= 0 then (
         if debugLevel > 0 then (
-            << "-- expected period to be nonnegative integer" << endl;
+            << "-- expected period to be a positive integer" << endl;
             );
         return false;
         );
@@ -533,19 +569,21 @@ isWellDefined ZZdFactorization := Boolean => C -> (
         return false;
         );
     -- check ring matches modules
-    if not all(keys C.module, i -> instance(i,ZZ) and i >= lo and i <= hi) then (
+    if not all(keys C.module, i -> instance(i,ZZ) and i >= lo and i < hi) then (
         if debugLevel > 0 then (
             << "-- expected all keys of C.module to be integers in concentration range " << [lo,hi] << endl;
             );
         return false;
         );
-    if not all(values C.module, m -> ring m === ring C) then (
+    if not all(values C.module, m -> instance(m,Module) and ring m === ring C) then (
         if debugLevel > 0 then (
             << "-- expected all modules in C.module to be over 'ring C'" << endl;
             );
         return false;
         );
     -- check differential
+    if not (C.dd.?source and C.dd.?target and C.dd.?degree and C.dd.?map) then return false;
+    if source C.dd =!= C or target C.dd =!= C or not instance(C.dd.map,HashTable) then return false;
     if ring C.dd =!= ring C then (
         if debugLevel > 0 then (
             << "-- expected ring of the differential to be the ring of the factorization" << endl;
@@ -566,7 +604,7 @@ isWellDefined ZZdFactorization := Boolean => C -> (
         );
     for i from lo+1 to hi do (
         f := dd^C_i;
-        if source f =!= C_i or target f =!= C_(i-1)
+        if not instance(f,Matrix) or source f != C_i or target f != C_(i-1) or not isWellDefined f
         then (
             if debugLevel > 0 then (
                 << "-- expected source and target of maps in differential to be modules in the factorization " << endl;
@@ -594,12 +632,19 @@ isWellDefined ZZdFactorization := Boolean => C -> (
 factorizationCommutationFactor = (C,n) -> (
     if n % period C === 0 then 1_(ring C)
     else if period C === 2 then (-1)^(n%2)
-    else if (ring C).?rootOfUnity then (ring C).rootOfUnity^((-n)%period C)
+    else if (ring C).?rootOfUnity then (mfRootOfUnity C)^((-n)%period C)
     else error "expected a root of unity for a map of nonzero homological degree"
     )
 
+-- A nonzero homological degree in a higher period depends on the ring's
+-- chosen phase. Cached flags from another choice do not certify this map.
+mfCommutationCacheValid = f -> f.cache.?isCommutative and (
+    period f == 2 or degree f % period f == 0 or f == 0 or
+    (f.cache#?"commutationRoot" and (ring f).?rootOfUnity and
+        f.cache#"commutationRoot" === (ring f).rootOfUnity))
+
 isWellDefined ZZdFactorizationMap := f -> (
-    k := keys f;
+    k := set keys f;
     expectedKeys := set {
         symbol source, 
         symbol target, 
@@ -607,7 +652,7 @@ isWellDefined ZZdFactorizationMap := f -> (
         symbol map,
         symbol cache
         };
-    if set k =!= expectedKeys
+    if k =!= expectedKeys
     then (
         if debugLevel > 0 then (
             added := toList(k - expectedKeys);
@@ -618,6 +663,9 @@ isWellDefined ZZdFactorizationMap := f -> (
         return false;
         );
     -- source and target
+    if not instance(f.source,ZZdFactorization) or not instance(f.target,ZZdFactorization) then return false;
+    if period f.source != period f.target then return false;
+    if not instance(f.map,HashTable) or not instance(f.cache,CacheTable) then return false;
     if ring f.source =!= ring f.target then (
         if debugLevel > 0 then (
             << "-- expected source and target to have the same ring" << endl;
@@ -637,7 +685,7 @@ isWellDefined ZZdFactorizationMap := f -> (
         return false;
         );
     (lo,hi) := (0,f.source.period);
-    if not all(keys f.map, i -> instance(i,ZZ) and i >= lo and i <= hi) then (
+    if not all(keys f.map, i -> instance(i,ZZ) and i > lo and i <= hi) then (
         if debugLevel > 0 then (
             << "-- expected all maps to be indexed by integers in the period of the source" << endl;
             );
@@ -645,7 +693,7 @@ isWellDefined ZZdFactorizationMap := f -> (
         );
     for i from lo to hi do (
         g := f_i;
-        if source g =!= f.source_i or target g =!= f.target_(i+f.degree)
+        if not instance(g,Matrix) or source g != f.source_i or target g != f.target_(i+f.degree) or not isWellDefined g
         then (
             if debugLevel > 0 then (
                 << "-- expected source and target of maps in differential to be modules in the factorization " << endl;
@@ -654,16 +702,12 @@ isWellDefined ZZdFactorizationMap := f -> (
             return false;
             );
         );
-    if f.cache.?isCommutative then (
+    if mfCommutationCacheValid f then (
         deg := degree f;
         C := f.source;
         D := f.target;
         (loC,hiC) := (0,C.period);
-        (loD,hiD) := (0,D.period);
-	if not(hiC==hiD) then (
-	    << "--expected source and target to have the same period" << endl;
-	    return false;
-	    );
+        if f == 0 then return f.cache.isCommutative;
         iscommutative := true;
         scalar := factorizationCommutationFactor(C,deg);
         for i from loC to hiC-1 do (
@@ -763,6 +807,7 @@ ZZdFactorizationMap == ZZdFactorizationMap := (f,g) -> (
     if source f != source g or target f != target g 
       then return false;
     if f==0 and g==0 then return true;
+    if (degree f-degree g)%(period f) != 0 then return false;
     if f!=0 and g==0 then return false;
     if f==0 and g!=0 then return false;
     (lo1,hi1) := (0,(source f).period);
@@ -782,7 +827,7 @@ ZZdFactorizationMap == ZZ := Boolean => (f,n) -> (
         all(keys f.map, k -> f.map#k == 0)
     else if n === 1 then (
         if source f != target f then return false;
-        if degree f =!= 0 then return false;
+        if degree f % period f != 0 then return false;
         (lo,hi) := (0,(source f).period);
         for i from lo to hi do
             if f_i != 1 then return false;
@@ -872,6 +917,7 @@ Number - ZZdFactorizationMap :=
 RingElement - ZZdFactorizationMap := ZZdFactorizationMap => (r,f) -> -f + r
 
 ZZdFactorizationMap * ZZdFactorizationMap := (f,g) -> (
+    if source f != target g then error "expected composable factorization maps";
     df := degree f;
     dg := degree g;
     (lo,hi) := (0,(source g).period);
@@ -916,14 +962,16 @@ directSum ZZdFactorizationMap := f -> directSum(1 : f)
 
 
 isCommutative ZZdFactorizationMap := Boolean => f -> (
-    if debugLevel == 0 and f.cache.?isCommutative then 
+    if debugLevel == 0 and mfCommutationCacheValid f then
        return f.cache.isCommutative;
+    if f == 0 then return true;
     C := source f;
     D := target f;
     deg := degree f;
     (loC,hiC) := (0,C.period);
     (loD,hiD) := (0,D.period);
     scalar := factorizationCommutationFactor(C,deg);
+    if period f > 2 and deg % period f != 0 then f.cache#"commutationRoot" = (ring f).rootOfUnity;
     for i from loC to hiC-1 do (
             if not (dd^D_(i+deg) * f_i == scalar * (f_(i-1) * dd^C_i))
             then (
@@ -940,43 +988,20 @@ isCommutative ZZdFactorizationMap := Boolean => f -> (
 
 -- the following method is not exported:
 isCommutativeCached = method()
-isCommutativeCached ZZdFactorizationMap := Boolean => f -> f.cache.?isCommutative and f.cache.isCommutative
+isCommutativeCached ZZdFactorizationMap := Boolean => f -> mfCommutationCacheValid f and f.cache.isCommutative
 
 isFactorizationMorphism = method(TypicalValue => Boolean)
 isFactorizationMorphism ZZdFactorizationMap := (f) -> (
+    if not f.?degree then return false;
     if debugLevel > 0 and degree f =!= 0 then (
         << "-- the factorization map has non-zero degree" << endl;
         return false;
         );
-    degree f === 0 and isCommutative f
+    degree f === 0 and isWellDefined f and isCommutative f
     )
 
 
 
-dHom = method(Options => {RootOfUnity => true})
-dHom(ZZdFactorization,ZZdFactorization,RingElement) := ZZdFactorization => opts -> (F,G,t) -> (
-     if not(opts.RootOfUnity) then (
-	 S := adjoinRoot(period F,ring F,t);
-	 return Hom(F**S, G**S);
-	 );
-     Hom(F,G)
-     )
-
- 
- 
- dHom(ZZdFactorization,ZZdFactorization,Symbol) := ZZdFactorization => opts -> (F,G,t) -> (
-      S := adjoinRoot(period F,ring F,t);
-     dHom(F**S, G**S)
-     )
- 
- dHom(ZZdFactorizationMap,ZZdFactorizationMap,RingElement) := ZZdFactorizationMap => opts -> (f,g,t) -> (
-     if not(opts.RootOfUnity) then (
-	 S := adjoinRoot(period f,ring f,t);
-	  Hom(f**S, g**S);
-	 );
-     Hom(f,g)
-     )
- 
 
 gradedModule(ZZdFactorization) := ZZdFactorization => F -> (
     ZZdfactorization for i from 0 to F.period-1 list F_i
@@ -1025,12 +1050,11 @@ mfHomGrading = (C,D) -> (
 
 Hom(ZZdFactorization,ZZdFactorization) := ZZdFactorization => opts -> (C,D) -> (
     if not(C.period == D.period) then error "Expected factorizations with the same period";
-    t := if (ring C).?rootOfUnity then (ring C).rootOfUnity else -1;
-    if not((ring C).?rootOfUnity) and not(C.period==2) then error "Must adjoin dth root of unity when input has period d > 2";
+    t := mfRootOfUnity C;
     -- signs here are based from Christensen and Foxby
     -- which agrees with Conrad (Grothendieck duality book)
     Y := youngest(C,D);
-    if Y.cache#?(Hom,C,D) then return Y.cache#(Hom,C,D);
+    if Y.cache#?(Hom,C,D,t,opts) then return Y.cache#(Hom,C,D,t,opts);
     R := ring C;
     p := C.period;
     if ring D =!= R then error "expected factorizations over the same ring";
@@ -1052,7 +1076,8 @@ Hom(ZZdFactorization,ZZdFactorization) := ZZdFactorization => opts -> (C,D) -> (
                     tar := component(modules#((i-1)%p), j);
                     src := component(modules#(i%p), k);
                     map(tar, src, 
-                        if ({(k#0-j#0)%p,(k#1-j#1)%p} == {0,1}) then -(t)^(k#1-k#0) * Hom(C_(k#0), dd^D_(k#1), opts)
+                        if p == 1 then Hom(dd^C_0,D_0,opts) - Hom(C_0,dd^D_0,opts)
+                        else if ({(k#0-j#0)%p,(k#1-j#1)%p} == {0,1}) then -(t)^(k#1-k#0) * Hom(C_(k#0), dd^D_(k#1), opts)
                         else if ({(k#0-j#0)%p,(k#1-j#1)%p} == { p-1,0 }) then Hom(dd^C_(j#0), D_(k#1), opts)
                         else 0)
                     ))));
@@ -1060,7 +1085,7 @@ Hom(ZZdFactorization,ZZdFactorization) := ZZdFactorization => opts -> (C,D) -> (
     result.cache.homomorphism = (C,D); -- source first, then target
     result.cache#"homomorphismModules" = originalModules;
     result.cache#"homGrading" = shifts;
-    Y.cache#(Hom,C,D) = result;
+    Y.cache#(Hom,C,D,t,opts) = result;
     result
     )
     
@@ -1068,19 +1093,20 @@ Hom(ZZdFactorization,ZZdFactorization) := ZZdFactorization => opts -> (C,D) -> (
 Hom(ZZdFactorization,ZZdFactorization,RingElement) := ZZdFactorization => opts -> (F,G,t) -> (
     if not(F.period==G.period) then error "Expected factorizations with the same period";
     if F.period==2 then error "No need to specify root of unity for ZZ/2-graded factorization";
-    dHom(F,G,t,RootOfUnity=>false)
+    S := adjoinRoot(period F,ring F,t);
+    Hom(F**S,G**S,opts)
     )
 
 Hom(ZZdFactorization,ZZdFactorization,Symbol) := ZZdFactorization => opts -> (F,G,t) -> (
     if not(F.period==G.period) then error "Expected factorizations with the same period";
     if F.period==2 then error "No need to specify root of unity for ZZ/2-graded factorization";
-    dHom(F,G,t)
+    S := adjoinRoot(period F,ring F,t);
+    Hom(F**S,G**S,opts)
     )
 
 Hom(ZZdFactorizationMap,ZZdFactorizationMap) := ZZdFactorizationMap => opts -> (f,g) -> (
     if not(period f == period g) then error "Expected factorizations with the same period";
-    t := if (ring f).?rootOfUnity then (ring f).rootOfUnity else -1;
-    if not((ring f).?rootOfUnity) and not(period f==2) then error "Must adjoin dth root of unity when input has period d > 2";
+    t := mfRootOfUnity source f;
     df := degree f;
     dg := degree g;
     src := Hom(target f, source g, opts);
@@ -1128,7 +1154,8 @@ Hom(ZZdFactorizationMap,ZZdFactorizationMap,RingElement) := ZZdFactorizationMap 
     G := source g;
     if not(F.period==G.period) then error "Expected factorizations with the same period";
     if F.period==2 then error "No need to specify root of unity for ZZ/2-graded factorization";
-    dHom(f,g,t,RootOfUnity=>false)
+    S := adjoinRoot(period f,ring f,t);
+    Hom(f**S,g**S,opts)
     )
 
 Hom(ZZdFactorizationMap,ZZdFactorizationMap,Symbol) := ZZdFactorizationMap => opts -> (f,g,t) -> (
@@ -1136,7 +1163,8 @@ Hom(ZZdFactorizationMap,ZZdFactorizationMap,Symbol) := ZZdFactorizationMap => op
     G := source g;
     if not(F.period==G.period) then error "Expected factorizations with the same period";
     if F.period==2 then error "No need to specify root of unity for ZZ/2-graded factorization";
-    dHom(f,g,t)
+    S := adjoinRoot(period f,ring f,t);
+    Hom(f**S,g**S,opts)
     )
     
 
@@ -1144,88 +1172,77 @@ Hom(ZZdFactorizationMap,ZZdFactorizationMap,Symbol) := ZZdFactorizationMap => op
 
 
 
-Hom(ZZdFactorization, ZZdFactorizationMap) := ZZdFactorizationMap => opts -> (C,g) -> Hom(id_C, g)
-Hom(ZZdFactorization, ZZdFactorizationMap,RingElement) := ZZdFactorizationMap => opts -> (C,g,t) -> Hom(id_C, g,t)
-Hom(ZZdFactorization, ZZdFactorizationMap,Symbol) := ZZdFactorizationMap => opts -> (C,g,t) -> Hom(id_C, g,t)
-Hom(ZZdFactorizationMap, ZZdFactorization) := ZZdFactorizationMap => opts -> (f,D) -> Hom(f, id_D)
-Hom(ZZdFactorizationMap, ZZdFactorization,RingElement) := ZZdFactorizationMap => opts -> (f,D,t) -> Hom(f, id_D,t)
-Hom(ZZdFactorizationMap, ZZdFactorization,Symbol) := ZZdFactorizationMap => opts -> (f,D,t) -> Hom(f, id_D,t)
+Hom(ZZdFactorization, ZZdFactorizationMap) := ZZdFactorizationMap => opts -> (C,g) -> Hom(id_C, g,opts)
+Hom(ZZdFactorization, ZZdFactorizationMap,RingElement) := ZZdFactorizationMap => opts -> (C,g,t) -> Hom(id_C, g,t,opts)
+Hom(ZZdFactorization, ZZdFactorizationMap,Symbol) := ZZdFactorizationMap => opts -> (C,g,t) -> Hom(id_C, g,t,opts)
+Hom(ZZdFactorizationMap, ZZdFactorization) := ZZdFactorizationMap => opts -> (f,D) -> Hom(f, id_D,opts)
+Hom(ZZdFactorizationMap, ZZdFactorization,RingElement) := ZZdFactorizationMap => opts -> (f,D,t) -> Hom(f, id_D,t,opts)
+Hom(ZZdFactorizationMap, ZZdFactorization,Symbol) := ZZdFactorizationMap => opts -> (f,D,t) -> Hom(f, id_D,t,opts)
 Hom(Module,ZZdFactorization) := ZZdFactorization => opts -> (M,F) -> (
-    ZZdfactorization for i in keys (F.dd.map) list Hom(M,(F.dd.map)#i)
+    ZZdfactorization for i from 1 to period F list Hom(M,F.dd_i,opts)
     )
 Hom(ZZdFactorization,Module) := ZZdFactorization => opts -> (F,M) -> (
-    Hom(F, ZZdfactorization(M, period F))
+    Hom(F, ZZdfactorization(M, period F),opts)
     )
-Hom(ZZdFactorization, Ring) := ZZdFactorization => opts -> (F,R) -> Hom(F, R^1)
+Hom(ZZdFactorization, Ring) := ZZdFactorization => opts -> (F,R) -> Hom(F, R^1,opts)
 Hom(ZZdFactorization,Module,RingElement) := ZZdFactorization => opts -> (F,M,t) -> (
-    Hom(F, ZZdfactorization(M, period F), t)
+    Hom(F, ZZdfactorization(M, period F),t,opts)
     )
 Hom(ZZdFactorization,Module,Symbol) := ZZdFactorization => opts -> (F,M,t) -> (
-    Hom(F, ZZdfactorization(M, period F), t)
+    Hom(F, ZZdfactorization(M, period F),t,opts)
     )
 Hom(Module, ZZdFactorizationMap) := ZZdFactorizationMap => opts -> (M,g) -> (
     trg := target g;
     src := source g;
-    map(Hom(M, trg), Hom(M,src), hashTable for i in keys g.map list i => Hom(M, g.map#i) , Degree => g.degree)
+    map(Hom(M,trg,opts), Hom(M,src,opts), hashTable for i in keys g.map list i => Hom(M,g.map#i,opts) , Degree => g.degree)
     )
-Hom(ZZdFactorizationMap, Module) := ZZdFactorizationMap => opts -> (f,N) -> Hom(f, id_(ZZdfactorization(N,period f)))
+Hom(ZZdFactorizationMap, Module) := ZZdFactorizationMap => opts -> (f,N) -> Hom(f, id_(ZZdfactorization(N,period f)),opts)
 Hom(ZZdFactorizationMap, Module,RingElement) := ZZdFactorizationMap => opts -> (f,N,t) -> (
-    Hom(f, id_(ZZdfactorization(N,period f)), t)
+    Hom(f, id_(ZZdfactorization(N,period f)),t,opts)
     )
 Hom(ZZdFactorizationMap, Module,Symbol) := ZZdFactorizationMap => opts -> (f,N,t) -> (
-    Hom(f, id_(ZZdfactorization(N,period f)), t)
+    Hom(f, id_(ZZdfactorization(N,period f)),t,opts)
     )
-Hom(Ring, ZZdFactorizationMap) := ZZdFactorizationMap => opts -> (R,f) -> Hom(R^1, f)
-Hom(Ring, ZZdFactorization) := ZZdFactorizationMap => opts -> (R,D) -> Hom(R^1, id_D)
-Hom(ZZdFactorizationMap, Ring) := ZZdFactorizationMap => opts -> (f,R) -> Hom(f, module R)
+Hom(Ring, ZZdFactorizationMap) := ZZdFactorizationMap => opts -> (R,f) -> Hom(R^1, f,opts)
+Hom(Ring, ZZdFactorization) := ZZdFactorization => opts -> (R,D) -> Hom(R^1,D,opts)
+Hom(ZZdFactorizationMap, Ring) := ZZdFactorizationMap => opts -> (f,R) -> Hom(f, module R,opts)
 Hom(ZZdFactorizationMap, Ring,RingElement) := ZZdFactorizationMap => opts -> (f,R,t) -> (
-    Hom(f, module R, t)
+    Hom(f, module R,t,opts)
     )
 Hom(ZZdFactorizationMap, Ring,Symbol) := ZZdFactorizationMap => opts -> (f,R,t) -> (
-    Hom(f, module R, t)
+    Hom(f, module R,t,opts)
     )
-Hom(ZZdFactorization, Matrix) := ZZdFactorizationMap => opts -> (C,g) -> (dual C)**g
-Hom(ZZdFactorization, Matrix,RingElement) := ZZdFactorizationMap => opts -> (C,g,t) -> (
-    dc := dual(C,t);
-    dc**(sub(g,ring dc))
-    )
-Hom(ZZdFactorization, Matrix,Symbol) := ZZdFactorizationMap => opts -> (C,g,t) -> (
-    dc := dual(C,t);
-    dc**(sub(g,ring dc))
-    )
-
-Hom(ZZdFactorizationMap, Matrix) := ZZdFactorizationMap => opts -> (f,g) -> (dual f)**g
-Hom(ZZdFactorizationMap, Matrix,RingElement) := ZZdFactorizationMap => opts -> (f,g,t) -> (
-    df := dual(f,t);
-    df**(sub(g,ring df))
-    )
-Hom(ZZdFactorizationMap, Matrix,Symbol) := ZZdFactorizationMap => opts -> (f,g,t) -> (
-    df := dual(f,t);
-    df**(sub(g,ring df))
-    )
+mfStalkMap = (f,p) -> map(ZZdfactorization(target f,p), ZZdfactorization(source f,p), hashTable{0=>f})
+Hom(ZZdFactorization, Matrix) := ZZdFactorizationMap => opts -> (C,g) -> Hom(id_C,g,opts)
+Hom(ZZdFactorization, Matrix,RingElement) := ZZdFactorizationMap => opts -> (C,g,t) -> Hom(id_C,g,t,opts)
+Hom(ZZdFactorization, Matrix,Symbol) := ZZdFactorizationMap => opts -> (C,g,t) -> Hom(id_C,g,t,opts)
+Hom(ZZdFactorizationMap, Matrix) := ZZdFactorizationMap => opts -> (f,g) -> Hom(f,mfStalkMap(g,period f),opts)
+Hom(ZZdFactorizationMap, Matrix,RingElement) := ZZdFactorizationMap => opts -> (f,g,t) -> Hom(f,mfStalkMap(g,period f),t,opts)
+Hom(ZZdFactorizationMap, Matrix,Symbol) := ZZdFactorizationMap => opts -> (f,g,t) -> Hom(f,mfStalkMap(g,period f),t,opts)
 Hom(Matrix, ZZdFactorizationMap) := ZZdFactorizationMap => opts -> (f,g) -> (
-    trg := target g;
-    src := source g;
-    map(target f ** trg, source g ** src, hashTable for i in keys g.map list i=>Hom(f,g#i), Degree => g.degree)
+    D := Hom(source f,target g,opts);
+    C := Hom(target f,source g,opts);
+    map(D,C,i -> Hom(f,g_i,opts),Degree=>degree g)
     )
-Hom(Matrix, ZZdFactorization) := ZZdFactorizationMap => opts -> (f,D) -> Hom(f, id_D)
-
-Hom(Complex, ZZdFactorization) := ZZdFactorization => opts -> (C,D) -> Hom(Fold(C, period D), D)
-Hom(Complex, ZZdFactorization, Symbol) := ZZdFactorization => opts -> (C,D,t) -> Hom(Fold(C, period D), D,t)
-Hom(Complex, ZZdFactorization, RingElement) := ZZdFactorization => opts -> (C,D,t) -> Hom(Fold(C, period D), D, t)
-Hom(ZZdFactorization, Complex) := ZZdFactorization => opts -> (D,C) -> Hom(D, Fold(C, period D))
-Hom(ZZdFactorization, Complex, Symbol) := ZZdFactorization => opts -> (D,C,t) -> Hom(D, Fold(C, period D), t)
-Hom(ZZdFactorization, Complex, RingElement) := ZZdFactorization => opts -> (D,C,t) -> Hom(D, Fold(C, period D),t)
-
-Hom(ComplexMap, ZZdFactorizationMap) := ZZdFactorizationMap => (f, g) -> Hom(Fold(f, period source g), g)
-Hom(ComplexMap, ZZdFactorizationMap, Symbol) := ZZdFactorizationMap => (f, g, t) -> Hom(Fold(f, period source g), g, t)
-Hom(ComplexMap, ZZdFactorizationMap, RingElement) := ZZdFactorizationMap => (f, g, t) -> Hom(Fold(f, period source g), g, t)
-Hom(ZZdFactorizationMap, ComplexMap) := ZZdFactorizationMap => (g, f) -> Hom(g, Fold(f, period source g))
-Hom(ZZdFactorizationMap, ComplexMap, Symbol) := ZZdFactorizationMap => (g, f, t) -> Hom(g, Fold(f, period source g), t)
-Hom(ZZdFactorizationMap, ComplexMap, RingElement) := ZZdFactorizationMap => (g, f, t) -> Hom(g, Fold(f, period source g), t)
-
-
-
+Hom(Matrix, ZZdFactorization) := ZZdFactorizationMap => opts -> (f,D) -> Hom(f, id_D,opts)
+Hom(Complex, ZZdFactorization) := ZZdFactorization => opts -> (C,D) -> Hom(Fold(C, period D), D,opts)
+Hom(Complex, ZZdFactorization, Symbol) := ZZdFactorization => opts -> (C,D,t) -> Hom(Fold(C, period D), D,t,opts)
+Hom(Complex, ZZdFactorization, RingElement) := ZZdFactorization => opts -> (C,D,t) -> Hom(Fold(C, period D), D, t,opts)
+Hom(ZZdFactorization, Complex) := ZZdFactorization => opts -> (D,C) -> Hom(D, Fold(C, period D),opts)
+Hom(ZZdFactorization, Complex, Symbol) := ZZdFactorization => opts -> (D,C,t) -> Hom(D, Fold(C, period D), t,opts)
+Hom(ZZdFactorization, Complex, RingElement) := ZZdFactorization => opts -> (D,C,t) -> Hom(D, Fold(C, period D),t,opts)
+Hom(ComplexMap, ZZdFactorizationMap) := ZZdFactorizationMap => opts -> (f, g) -> Hom(Fold(f, period source g), g,opts)
+mfHomFold = (f,g,t,opts) -> (
+    p := if instance(f,ComplexMap) then period g else period f;
+    if p == 2 then error "No need to specify root of unity for ZZ/2-graded factorization";
+    S := adjoinRoot(p,ring f,t);
+    Hom(f**S,g**S,opts)
+    )
+Hom(ComplexMap, ZZdFactorizationMap, Symbol) := ZZdFactorizationMap => opts -> (f,g,t) -> mfHomFold(f,g,t,opts)
+Hom(ComplexMap, ZZdFactorizationMap, RingElement) := ZZdFactorizationMap => opts -> (f,g,t) -> mfHomFold(f,g,t,opts)
+Hom(ZZdFactorizationMap, ComplexMap) := ZZdFactorizationMap => opts -> (g,f) -> Hom(g,Fold(f,period g),opts)
+Hom(ZZdFactorizationMap, ComplexMap, Symbol) := ZZdFactorizationMap => opts -> (g,f,t) -> mfHomFold(g,f,t,opts)
+Hom(ZZdFactorizationMap, ComplexMap, RingElement) := ZZdFactorizationMap => opts -> (g,f,t) -> mfHomFold(g,f,t,opts)
 
 homomorphism(ZZ, Matrix, ZZdFactorization) := ZZdFactorizationMap => (i, f, E) -> (
     -- f: R^1 --> E_i (R is the ring of E and phi)
@@ -1510,11 +1527,14 @@ Module ** ZZdFactorizationMap := ZZdFactorizationMap => (R,f) -> f ** R
 
 
 RingMap ZZdFactorizationMap := ZZdFactorizationMap => (phi,f) ->
-    map(phi target f, phi source f, hashTable for i from 1 to period f list i => phi f_i)
+    map(phi target f, phi source f, hashTable for i from 1 to period f list i => phi f_i, Degree=>degree f)
 
 tensor(RingMap, ZZdFactorizationMap) := ZZdFactorizationMap => {} >> opts -> (phi, f) -> (
     if source phi =!= ring f then error "expected the source of the ring map to be the ring of the factorization map";
-    map(tensor(phi, target f), tensor(phi, source f), hashTable for i from 1 to period f list i => tensor(phi, matrix f_i))
+    C := tensor(phi,source f);
+    D := tensor(phi,target f);
+    d := degree f;
+    map(D,C,i -> mfRegradeMatrix map(D_(i+d),C_i,tensor(phi,matrix f_i)),Degree=>d)
     )
 tensor(ZZdFactorizationMap, RingMap) := ZZdFactorizationMap => {} >> opts -> (f, phi) -> tensor(phi, f)
 
@@ -1526,146 +1546,81 @@ ZZdFactorizationMap ** RingMap := ZZdFactorizationMap => (f, phi) -> tensor(phi,
 --------------------------------------------------------------------
 -- canonical maps --------------------------------------------------
 --------------------------------------------------------------------
-extend(ZZdFactorization,ZZdFactorization,Matrix,Sequence) := ZZdFactorizationMap => opts -> (D,C,f,p)-> (
-    -- assumptions:
-    -- let p == (j,i) 
-    -- (a) f : C_i --> D_j
-    -- (b) C should be a factorization of free modules
-    -- (c) D should be exact at D_k, for all k > j, not checked explicitly
-    -- (d) f * dd^C_(i+1) lies in the image of dd^D_(j+1), not checked explicitly
-    -- output:
-    --   a ZZdFactorizationMorphism, g : C --> D of degree j-i such that g_i = f.
-    (j, i) := p;
-    (loC, hiC) := (0,C.period);
-    if target f =!= D_j then 
-        error("expected the matrix to define a map to the "|j|"-th term of the target factorization");
-    if source f =!= C_i then 
-        error("expected the matrix to define a map from the "|i|"-th term of the source factorization");
+extend(ZZdFactorization,ZZdFactorization,Matrix,Sequence) := ZZdFactorizationMap => opts -> (D,C,f,spot) -> (
+    (j,i) := spot;
+    p := period C;
     d := j-i;
-    g := f; -- at each step, g : C_(i-1) -> D_(i-1+d)
-    maps := hashTable for k from i to hiC list k => (
-        if k === i then f
-        else (
-            if odd d then g = -g;
-            g = (g * dd^C_k) // dd^D_(k+d);
-            map(D_(k+d), C_k, g)
-            )
-        );
-    result := map(D, C, maps, Degree => d);
-    -- TODO: the following line: "false and" should be removed when we
-    -- switch Verify to have default value false.
-    if false and opts.Verify then (
-        if not isCommutative result
-        then error "map cannot be extended";
-        if degree result != d then error "map has incorrect degree";
-        );
-    result
+    if period D != p or ring C =!= ring D then error "expected factorizations over the same ring and of the same period";
+    if source f != C_i or target f != D_j then error "expected a matrix between the specified components";
+    scalar := factorizationCommutationFactor(C,d);
+    -- Solve all cyclic commutation equations simultaneously. A lift chosen
+    -- one square at a time need not satisfy the last square of the period.
+    H := directSum for k to p-1 list k => Hom(C_k,D_(k+d));
+    equations := matrix table(p,p,(k,l) -> (
+        N := Hom(C_k,D_(k+d-1));
+        block := map(N,component(H,l),0);
+        if l == k then block = block + Hom(C_k,D.dd_(k+d));
+        if l == (k-1)%p then block = block - scalar*Hom(C.dd_k,D_(k+d-1));
+        block));
+    cycles := ker map(target equations,H,equations);
+    inclusion := inducedMap(H,cycles);
+    evaluation := H^[i%p] * inclusion;
+    wanted := homomorphism' f;
+    lift := wanted // evaluation;
+    if evaluation*lift != wanted then error "the specified component has no commuting extension";
+    h := inclusion*lift;
+    map(D,C,k -> (
+        part := h^[k%p];
+        homomorphism mfRegradeMatrix map(Hom(C_k,D_(k+d)),source part,part)),Degree=>d)
     )
 
-extend(ZZdFactorization,ZZdFactorization,Matrix) := ZZdFactorizationMap => opts -> (D, C, f) -> extend(D, C, f, (0,0))
-
+extend(ZZdFactorization,ZZdFactorization,Matrix) := ZZdFactorizationMap => opts -> (D,C,f) -> extend(D,C,f,(0,0),opts)
 
 inducedMap(ZZdFactorization, ZZdFactorization) := ZZdFactorizationMap => opts -> (D,C) -> (
     -- compute f : C --> D the map induced by the identity matrix.
     deg := if opts.Degree === null then 0 else opts.Degree;
-    (loC,hiC) := (0,period C);
-    (loD,hiD) := (0,period D);
-    maps := hashTable for i from max(loC,loD-deg) to min(hiC,hiD-deg) list i => inducedMap(D_(i+deg),C_i, Verify => opts.Verify);
+    maps := hashTable for i from 1 to period C list i => inducedMap(D_(i+deg),C_i, Verify => opts.Verify);
     map(D,C,maps,Degree=>deg)
     )
 
 inducedMap(ZZdFactorization, ZZdFactorization,ZZdFactorizationMap) := ZZdFactorizationMap => opts -> (D,C,phi) -> (
     -- compute f : C --> D the map induced by the identity matrix.
     deg := if opts.Degree === null then degree phi else opts.Degree;
-    (loC,hiC) := (0,period C);
-    (loD,hiD) := (0,period D);
-    maps := hashTable for i from max(loC,loD-deg) to min(hiC,hiD-deg) list i => inducedMap(D_(i+deg),C_i, phi_i, Verify => opts.Verify);
+    maps := hashTable for i from 1 to period C list i => inducedMap(D_(i+deg),C_i, phi_i, Verify => opts.Verify);
     map(D,C,maps,Degree=>deg)
     )
 
 
 
+mfSubquotient = (C,modules) -> (
+    p := period C;
+    ZZdfactorization hashTable for i from 1 to p list i =>
+        mfRegradeMatrix inducedMap(modules#((i-1)%p),modules#(i%p),C.dd_i,Verify=>true)
+    )
+
 kernel ZZdFactorizationMap := ZZdFactorization => opts -> f -> (
-    -- f : B --> C
-    B := source f;
-    (lo,hi) := (0,B.period);
-    modules := hashTable for i from lo to hi list i => kernel f_i;
-    result := if lo === hi then ZZdfactorization(modules#lo, Base => lo)
-        else (
-            inducedMaps := hashTable for i from lo to hi list i => inducedMap(B_i, modules#i);
-            maps := hashTable for i from lo+1 to hi list i => (
-                (dd^B_i * inducedMaps#i) // inducedMaps#(i-1)
-                );
-            ZZdfactorization maps
-            );
-    if not isCommutativeCached f and not isWellDefined result then
-        error "expected differential on the source to induce a well-defined differential on the kernel";
+    result := mfSubquotient(source f,apply(period f,i -> kernel f_i));
     result.cache.kernel = f;
     result
     )
+
 cokernel ZZdFactorizationMap := ZZdFactorization => f -> (
-    -- f : B --> C
-    C := target f;
-    (lo,hi) := (0,C.period);
-    deg := degree f;
-    modules := hashTable for i from lo to hi list i => cokernel f_(i-deg);
-    result := if lo === hi then ZZdfactorization(modules#lo, Base => lo)
-        else (
-            maps := hashTable for i from lo+1 to hi list i => (
-                map(modules#(i-1), modules#i, matrix dd^C_i)
-                );
-            ZZdfactorization maps
-            );
-    if not isCommutativeCached f and not isWellDefined result then
-        error "expected differential on the target to induce a well-defined differential on the cokernel";
+    result := mfSubquotient(target f,apply(period f,i -> cokernel f_(i-degree f)));
     result.cache.cokernel = f;
     result
     )
 
 image ZZdFactorizationMap := ZZdFactorization => f -> (
-    -- f : B --> C
-    B := source f;
-    C := target f;
-    deg := degree f;
-    (lo,hi) := (0,C.period);
-    modules := hashTable for i from lo to hi list i => image f_(i-deg);
-    result :=  if lo === hi then ZZdfactorization(modules#lo, Base => lo)
-        else (
-            maps := if isCommutativeCached f then (
-                hashTable for i from lo+1 to hi list i => (
-                    map(modules#(i-1), modules#i, matrix dd^B_(i-deg))
-                )) 
-                else (
-                    inducedMaps := hashTable for i from lo to hi list i => inducedMap(C_i, modules#i);
-                    hashTable for i from lo+1 to hi list i => (
-                        map(modules#(i-1), modules#i, (dd^C_i * inducedMaps#i) // inducedMaps#(i-1))
-                        ));
-            ZZdfactorization maps
-            );
-    if not isCommutativeCached f and not isWellDefined result then
-        error "expected differential on the target to induce a well-defined differential on the image";
+    result := mfSubquotient(target f,apply(period f,i -> image f_(i-degree f)));
     result.cache.image = f;
     result
     )
 
 coimage ZZdFactorizationMap := ZZdFactorization => f -> (
-    -- f : B --> C
-    B := source f;
-    (lo,hi) := (0,B.period);
-    modules := hashTable for i from lo to hi list i => coimage f_i;
-    result := if lo === hi then ZZdfactorization(modules#lo, Base => lo)
-        else (
-            maps := hashTable for i from lo+1 to hi list i => (
-                map(modules#(i-1), modules#i, matrix dd^B_i)
-                );
-            ZZdfactorization maps
-            );
-    if not isCommutativeCached f and not isWellDefined result then
-        error "expected differential on the source to induce a well-defined differential on the coimage";
+    result := mfSubquotient(source f,apply(period f,i -> coimage f_i));
     result.cache.coimage = f;
     result
     )
-
 
 --isNullHomotopyOf = method()
 --isNullHomotopic = method()
@@ -1707,7 +1662,7 @@ nullHomotopyFreeSource = f -> (
     deg := degree f + 1;
     hs := new MutableHashTable;
     (lo,hi) := (0, period f);
-    for i from lo to hi do (
+    for i from lo to hi-1 do (
         if hs#?(i-1) then ( 
             rem := (f_i - hs#(i-1) * dd^C_i) % (dd^D_(i+deg));
             if rem != 0 then return null; -- error "can't construct homotopy";
@@ -1749,36 +1704,40 @@ isFree ZZdFactorization := Boolean => C -> (
     all(0..period(C)-1, i -> isFreeModule C_i)
     )
 
-homology(ZZ,ZZdFactorizationMap) := Matrix => opts -> (i,f) -> (
-    inducedMap(homology(i+degree f,target f), homology(i,source f),f_i)
-    )
-cohomology(ZZ,ZZdFactorizationMap) := Matrix => opts -> (i,f) -> homology(-i, f)
+homology(ZZ,ZZ,ZZdFactorizationMap) := Matrix => opts -> (i,j,f) ->
+    inducedMap(homology(i+degree f,j,target f),homology(i,j,source f),f_i,Verify=>true)
 
---no check for whether the periods are the same
-homology ZZdFactorizationMap := ZZdFactorizationMap => opts -> (f) -> (
-    C := source f;
-    D := target f;
-    deg := degree f;
-    d := period C;
-    HC := homology C;
-    HD := homology D;
-    maps := hashTable for i from 0 to d list
-        i => inducedMap(HD_(i+deg), HC_i, f_i);
-    result := map(HD, HC, maps, Degree => deg);
-    result.cache.isCommutative = true; -- all differentials are zero
-    result
+homology(ZZ,ZZdFactorizationMap) := opts -> (i,f) -> (
+    if period f == 2 then return inducedMap(HH_(i+degree f) target f,HH_i source f,f_i,Verify=>true);
+    HC := homology(i,source f);
+    HD := homology(i,target f);
+    map(HD,HC,k -> inducedMap(HD_(k+degree f),HC_k,f_k,Verify=>true),Degree=>degree f)
     )
+cohomology(ZZ,ZZdFactorizationMap) := opts -> (i,f) -> homology(-i,f)
 
+homology ZZdFactorizationMap := ZZdFactorizationMap => opts -> f -> (
+    HC := homology source f;
+    HD := homology target f;
+    map(HD,HC,i -> inducedMap(HD_(i+degree f),HC_i,f_i,Verify=>true),Degree=>degree f)
+    )
 
 isQuasiIsomorphism ZZdFactorizationMap := Boolean => opts -> f -> (
-    p := period source f;
-    all(0..p-1,
-        i -> HH_(i+1) cone f == 0
-        )
+    bounds := opts.Concentration;
+    if not instance(bounds,BasicList) or #bounds != 2 or not all(bounds,
+        k -> instance(k,ZZ) or k === infinity or k === -infinity) then
+        error "expected Concentration to be a pair of integer or infinite bounds";
+    if not isFactorizationMorphism f then return false;
+    p := period f;
+    if p < 2 then error "expected a period of at least two for homology";
+    if not isZZdComplex source f or not isZZdComplex target f then return false;
+    (lo,hi) := toSequence bounds;
+    if lo > hi or lo === infinity or hi === -infinity then return true;
+    residues := if lo === -infinity or hi === infinity or hi-lo >= p-1
+        then toList(0..<p) else apply(hi-lo+1,k -> (lo+k)%p);
+    all(residues,i -> all(1..p-1,j -> (
+        h := if p == 2 then homology(i,f) else homology(i,j,f);
+        ker h == 0 and coker h == 0)))
     )
-
-
- 
 
 --------------------------------------------------------------------
 -- short exact sequences -------------------------------------------
@@ -1787,8 +1746,6 @@ isQuasiIsomorphism ZZdFactorizationMap := Boolean => opts -> f -> (
 isShortExactSequence(ZZdFactorizationMap, ZZdFactorizationMap) := Boolean => (g, f) -> (
     -- f : A --> B, g : B --> C
     -- the SES is 0 --> A --> B --> C --> 0.
-    isWellDefined g and 
-    isWellDefined f and
     isFactorizationMorphism g and
     isFactorizationMorphism f and
     g*f == 0 and
@@ -1804,26 +1761,9 @@ prune ZZdFactorization := ZZdFactorization => opts -> (cacheValue symbol minimal
     -- opts is ignored here
     -- to be cached: in the input C: cache the result D
     --               in the result: cache pruningMap: D --> C
-    (lo,hi) := (0,C.period-1);
-    --if C == 0 then return ZZdfactorization((ring C)^0, period C);
-    nonzeros := select(lo..hi, i -> minimalPresentation C_i != 0);
-    D := if #nonzeros === 0 
-         then (
-             ZZdfactorization((ring C)^0, period C)
-             )
-         else (
-             lo = min nonzeros;
-             hi = max nonzeros;
-             if lo === hi 
-             then ZZdfactorization(minimalPresentation C_lo, period C, Base=>lo)
-             else (
-                 maps := hashTable for i from lo+1 to hi+1 list i => minimalPresentation dd^C_i;
-                 ZZdfactorization maps
-                 )
-             );
-    -- create the isomorphism D --> C
-    (lo,hi) = (0,D.period);
-    pruning := hashTable for i from lo to hi list i => (minimalPresentation C_i).cache.pruningMap;
+    p := period C;
+    D := ZZdfactorization hashTable for i from 1 to p list i => minimalPresentation dd^C_i;
+    pruning := hashTable for i from 1 to p list i => (minimalPresentation C_i).cache.pruningMap;
     D.cache.pruningMap = map(C,D,pruning);
     D.cache.pruningMap.cache.isCommutative = true;
     D
