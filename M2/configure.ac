@@ -2173,6 +2173,19 @@ AC_SUBST(pre_programsdir,$pre_libexecdir/Macaulay2/bin)
 AC_SUBST(pre_licensesdir,$pre_libexecdir/Macaulay2/program-licenses)
 AC_SUBST(pre_packagecachecoredir,$pre_libm2dir/cache)
 
+dnl At this point CPPFLAGS holds only include directories of third-party
+dnl libraries (from Homebrew, pkg-config, or the user); M2's own include
+dnl directories are added in the Makefiles.  Pass them as -isystem so that
+dnl warnings in headers we cannot change don't clutter the build of our own
+dnl code.  -isystem directories are searched after all -I directories, in
+dnl order, and include/config.Makefile.in puts $(BUILTLIBPATH)/include first,
+dnl so libraries we build ourselves still win.  /usr/include is left alone:
+dnl with gcc, -isystem /usr/include breaks #include_next in libstdc++.
+CPPFLAGS=`echo "$CPPFLAGS" | sed \
+  -e 's=^-I *=-isystem =' -e 's= -I *= -isystem =g' \
+  -e 's=-isystem /usr/include$=-I/usr/include=' \
+  -e 's=-isystem /usr/include =-I/usr/include =g'`
+
 AC_OUTPUT
 
 dnl Local Variables:
