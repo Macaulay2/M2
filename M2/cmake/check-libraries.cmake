@@ -341,6 +341,12 @@ function(check_engine_header _name _header)
   unset(${_name}_HEADER_COMPILES CACHE)
 endfunction()
 
+# Givaro before 4.2.1 declares std::bool_constant itself, clashing with libc++'s,
+# so build the bundled Givaro if the system's headers don't compile.
+cmake_push_check_state(RESET)
+check_engine_header(GIVARO givaro/givinteger.h)
+cmake_pop_check_state()
+
 ###############################################################################
 ## Check that found libraries can be linked to catch linking conflicts early.
 # When a conflict is detected, default to building all involved libraries.
