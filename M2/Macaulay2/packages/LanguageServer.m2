@@ -16,8 +16,8 @@
 
 newPackage("LanguageServer",
     Headline => "language server",
-    Version => "0.2",
-    Date => "November 20, 2026",
+    Version => "0.3",
+    Date => "December 16, 2026",
     Authors => {{
             Name => "Doug Torrance",
             Email => "dtorrance9@gatech.edu",
@@ -31,6 +31,25 @@ newPackage("LanguageServer",
 ---------------
 
 -*
+
+0.3 (2026-12-16, M2 1.27.01)
+* load the packages that open documents use, on open, save, and change
+* request didSave notifications
+* add completion item kinds
+* add headlines and documentation to completion items on resolve
+* offer the names of packages that aren't loaded in completion
+* don't create symbols when looking up words for hover and definition
+* add hover for keywords
+* hover is much faster, especially for types (via changes in Core)
+* add useWebLinks; M2-language-server always links to documentation on
+  macaulay2.com
+* add --log-level and --log-file options to M2-language-server
+* log packages that fail to load
+* keep open documents and exit code on each LSPServer, so several servers
+  can run in one session
+* speed up parsing of incoming messages
+* export all of JSONRPC (via PackageExports), fixing ambiguous setLogger
+  warnings when installing
 
 0.2 (2026-11-20, M2 1.26.11)
 * add --help and --version options to M2-language-server
