@@ -342,6 +342,7 @@ compStatusLatticeDisc DoublySpecialCubicFourfold := X -> (
     if (S.cache#?"euler" or isPlaneInP5 S) and (T.cache#?"euler" or isPlaneInP5 T) then return 1;
     0
 );
+compStatusLatticeDisc Bidegree22Fourfold := X -> if X.cache#?(surface X,"LatticeIntersectionMatrix") then 3 else 0;
 compStatusLatticeDisc HodgeSpecialFourfold := X -> (
     S := surface X;
     if X.cache#?(S,"discriminantFourfold") and X.cache#?(S,"LatticeIntersectionMatrix") then return 3;
@@ -566,8 +567,8 @@ updatePackage (String,String,List) := (dir,baseURL,singleFilePkgs) -> (
     for F in singleFilePkgs do downloadSingleFile("",F);
     if member("SpecialFanoFourfolds", singleFilePkgs) then (
         makeDirectory(dir | "SpecialFanoFourfolds");
-        AuxF := {"AssociatedSurfaces", "CubicFourfolds", "DSCF", "FanoMaps", "HodgeSpecialFourfolds", "IntersectionOfThreeQuadrics", "tests", "Congruences", "docs", "examples", "GushelMukai", "HodgeSpecialSurfaces", "mirrorFourfolds", "contractionMaps", "LatticePolarizations", "LatticePolarizedK3", "utils", "LatexTables", "VerraFourfolds"};
-        assert(#AuxF == 19);
+        AuxF := {"AssociatedSurfaces", "CubicFourfolds", "DSCF", "FanoMaps", "HodgeSpecialFourfolds", "IntersectionOfThreeQuadrics", "tests", "Congruences", "docs", "examples", "GushelMukai", "HodgeSpecialSurfaces", "mirrorFourfolds", "contractionMaps", "LatticePolarizations", "LatticePolarizedK3", "utils", "LatexTables", "VerraFourfolds", "Bidegree22Fourfolds"};
+        assert(#AuxF == 20);
         for F in AuxF do downloadSingleFile("SpecialFanoFourfolds/",F);
     );
     if member("Cremona", singleFilePkgs) then (

@@ -91,8 +91,9 @@ fourfoldTypeId ZZ := n -> (
     if n == 2 then return ("gm_", GushelMukaiFourfold);
     if n == 3 then return ("i3q_", IntersectionOfThreeQuadricsInP7);
     if n == 4 then return ("vf_", VerraFourfold);
-    if n == 5 then return ("hsf_", HodgeSpecialFourfold);
-    error("invalid fourfold type identifier " | (toString n) | "; expected an integer between 0 and 5");
+    if n == 5 then return ("b22_", Bidegree22Fourfold);
+    if n == 6 then return ("hsf_", HodgeSpecialFourfold);
+    error("invalid fourfold type identifier " | (toString n) | "; expected an integer between 0 and 6");
 );
 fourfoldTypeId HodgeSpecialFourfold := X -> (
     if instance(X,DoublySpecialCubicFourfold) then return 0;
@@ -100,7 +101,8 @@ fourfoldTypeId HodgeSpecialFourfold := X -> (
     if instance(X,GushelMukaiFourfold) then return 2;
     if instance(X,IntersectionOfThreeQuadricsInP7) then return 3;
     if instance(X,VerraFourfold) then return 4;
-    5
+    if instance(X,Bidegree22Fourfold) then return 5;
+    6
 );
 
 sortNamesOfExamples = L -> last \ sort apply(L,s -> (
@@ -109,7 +111,7 @@ sortNamesOfExamples = L -> last \ sort apply(L,s -> (
 ));
 
 availableExamplesWithPrefix = pfx -> sortNamesOfExamples apply(select(readDirectory examplesDir(), s -> #s > #pfx + 4 and substring(s,0,#pfx) == pfx and substring(s,#s-4,4) == ".dat"), s' -> substring(s',#pfx,#s'-4-#pfx));
-availableExamples = () -> flatten for i to 5 list apply(availableExamplesWithPrefix first fourfoldTypeId i, a -> (i,a));
+availableExamples = () -> flatten for i to 6 list apply(availableExamplesWithPrefix first fourfoldTypeId i, a -> (i,a));
 
 LocalExamplesArchive = new Type of Nothing;
 globalAssignment LocalExamplesArchive;
@@ -127,7 +129,7 @@ displayLocalExamplesArchive = () -> (
     A' := unique apply(pairs memoizeValues exampleMem, p -> reverse take(first p,2));
     s := "-- Number of examples: " | (toString length A) | " (loaded: " | (toString length A') | ")";
     local B; local B';
-    for i to 5 do (
+    for i to 6 do (
         B = apply(select(A, a -> first a == i), last);
         B' = apply(select(A', a -> first a == i), last);
         if #B > 0 then (
@@ -160,7 +162,8 @@ displayLocalExamplesArchive = () -> (
 -- Fourfold types:
 -- 0 = doubly special cubic fourfolds, 1 = cubic fourfolds,
 -- 2 = Gushel-Mukai fourfolds, 3 = intersections of three quadrics in ℙ⁷,
--- 4 = Verra fourfolds, 5 = generic Hodge-special fourfolds/// << endl;
+-- 4 = Verra fourfolds, 5 = hypersurfaces of bidegree (2,2) in ℙ²×ℙ³,
+-- 6 = generic Hodge-special fourfolds/// << endl;
 );
 
 displayDatesAndSizes = () -> (
@@ -177,7 +180,7 @@ displayDatesAndSizes = () -> (
     local E';
     local F;
     z := "-- Creation times and file sizes:";
-    for n to 5 do (
+    for n to 6 do (
         E' = apply(select(E, e -> first e === n), last);
         if #E' == 0 then continue;
         for str in E' do (
@@ -355,13 +358,13 @@ forgetType = method();
 forgetType (String,ZZ,LocalExamplesArchive) := (str,n,A) -> (
     oldFile := examplesDir() | "/" | (first fourfoldTypeId n) | str | ".dat";
     if not fileExists oldFile then error "example not found in the local examples archive";
-    newFile := examplesDir() | "/" | (first fourfoldTypeId 5) | str | ".dat";
-    if n == 5 then return localExamplesArchive();
+    newFile := examplesDir() | "/" | (first fourfoldTypeId 6) | str | ".dat";
+    if n == 6 then return localExamplesArchive();
     if fileExists newFile then error "cannot forget type: target example already exists";
     copyFile(oldFile,newFile,Verbose=>true);
     if not fileExists newFile then error "failed to move example";
     delete(str,n,A);
-    << "-- example(\"" << str << "\"," << n << ") moved to example(\"" << str << "\",5)" << endl;
+    << "-- example(\"" << str << "\"," << n << ") moved to example(\"" << str << "\",6)" << endl;
     localExamplesArchive()
 );
 

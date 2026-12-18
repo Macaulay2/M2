@@ -19,6 +19,7 @@ specialFourfold (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety,EmbeddedPro
     if not (dim V == 5 and isSubset(X,V)) then error "expected a fivefold containing the fourfold";
     if dim S != 2 then error "expected a surface";
     if dim ambient X == 9 and degrees X == {({2},10)} and codim V == 4 and degrees V == {({2},9)} and degree V == 6 then return verraFourfold(S,X,V,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+    if dim ambient X == 11 and degrees X == {({2},19)} and codim V == 6 and degrees V == {({2},18)} and degree V == 10 then return bidegree22Fourfold(S,X,V,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim ambient X == 5 and degrees X == {({3},1)} and codim V == 0 then return cubicFourfold(S,X,NumNodes=>o.NumNodes,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     i := o.InputCheck;
     if not(instance(i,ZZ) and i >= -1) then error inputCheckMessage;
@@ -56,6 +57,8 @@ specialFourfold (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety) := o -> (S
     if dim X == 4 and dim ambient X == 9 and degrees X == {({2},10)} and degree X == 12 and dim varietyDefinedBylinearSyzygies X == 5 then return verraFourfold(S,X,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim X == 5 and (degrees X == {({2},2)} or degrees X == {({3},1)}) then return specialFourfold(S,X * random(2,S),X,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim X == 5 and dim ambient X == 9 and degrees X == {({2},9)} and degree X == 6 then return verraFourfold(S,X * random(2,S),X,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+    if dim X == 4 and dim ambient X == 11 and degrees X == {({2},19)} and degree X == 20 then return bidegree22Fourfold(S,X,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+    if dim X == 5 and dim ambient X == 11 and degrees X == {({2},18)} and degree X == 10 then return bidegree22Fourfold(S,X * random(2,S),X,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim X != 4 then error "expected a fourfold";
     if dim ambient X == 7 and degrees X == {({2},3)} and degree X == 8 then return specialFourfold(S,X,if X.cache#?"AmbientFivefold" then X.cache#"AmbientFivefold" else random({{2},{2}},X),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim ambient X == 6 and degrees X == {({2},1),({3},1)} and degree X == 6 then return specialFourfold(S,X,if X.cache#?"AmbientFivefold" then X.cache#"AmbientFivefold" else random(3,X),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
@@ -84,13 +87,20 @@ specialFourfold EmbeddedProjectiveVariety := o -> S -> (
     if dim ambient S == 6 then return specialFourfold(S,random({{2},{3}},S),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim ambient S == 7 then return specialFourfold(S,random({{2},{2},{2}},S),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim ambient S == 9 and member(dim ambientVariety S,{4,5}) then return verraFourfold(S,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+    if dim ambient S == 11 and member(dim ambientVariety S,{4,5}) then return bidegree22Fourfold(S,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     if dim ambient S == 8 or dim ambientVariety S == 5 or dim ambientVariety S == 6 then return gushelMukaiFourfold(S,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     error "no valid input provided";
 );
 
 specialFourfold MultiprojectiveVariety := o -> S -> (
     if shape S === {2,2} then return verraFourfold(S,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
-    error "expected a surface in a projective space or in PP^2 x PP^2";
+    if shape S === {2,3} then return bidegree22Fourfold(S,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+    error "expected a surface in a projective space, in PP^2 x PP^2 or in PP^2 x PP^3";
+);
+
+specialFourfold (MultiprojectiveVariety,MultiprojectiveVariety) := o -> (S,X) -> (
+    if shape S === {2,3} then return bidegree22Fourfold(S,X,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+    error "expected a surface and a hypersurface of bidegree (2,2) in PP^2 x PP^3, or varieties in a projective space";
 );
 
 specialFourfold Ideal := o -> idS -> specialFourfold(makeSubvariety idS,NumNodes=>o.NumNodes,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
