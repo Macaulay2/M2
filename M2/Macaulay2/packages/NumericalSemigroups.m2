@@ -2042,7 +2042,7 @@ Description
 
    returns the list of all numerical semigroups with precisely g
    gaps. It is known that the number of these grows
-   assymptotically as ((1 +\sqrt 5)/2)g. The current version
+   asymptotically as ((1 +\sqrt 5)/2)g. The current version
    of this function, written by Mingyang Cen, is much faster
    than that included in previous versions of this package.
 
