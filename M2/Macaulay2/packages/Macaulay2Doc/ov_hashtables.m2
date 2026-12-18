@@ -113,6 +113,7 @@ doc///
  Subnodes
    VirtualTally
    OptionTable
+   Descent
 ///
 
 document {
@@ -134,7 +135,6 @@ document {
     Subnodes => {
 	TO CacheTable,
 	TO IndexedVariableTable,
-	TO Descent,
     },
 }
 
