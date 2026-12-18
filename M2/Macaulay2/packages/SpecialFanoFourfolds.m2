@@ -10,7 +10,7 @@
 newPackage(
     "SpecialFanoFourfolds",
     Version => "2.8.2",
-    Date => "December 16, 2026",
+    Date => "December 18, 2026",
     Authors => {{Name => "Giovanni Staglianò", Email => "giovanni.stagliano@unict.it" }},
     Headline => "Hodge-special fourfolds",
     Keywords => {"Algebraic Geometry"},
@@ -104,6 +104,8 @@ load "./SpecialFanoFourfolds/GushelMukai.m2";
 load "./SpecialFanoFourfolds/IntersectionOfThreeQuadrics.m2";
 
 load "./SpecialFanoFourfolds/VerraFourfolds.m2";
+
+load "./SpecialFanoFourfolds/Bidegree22Fourfolds.m2";
 
 load "./SpecialFanoFourfolds/DSCF.m2";
 
