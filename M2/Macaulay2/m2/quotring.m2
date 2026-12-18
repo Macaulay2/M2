@@ -30,7 +30,7 @@ isSkewCommutative QuotientRing := R -> isSkewCommutative ambient R
 
 coefficientRing QuotientRing := (cacheValue coefficientRing) (R -> coefficientRing ambient R)
 ambient QuotientRing := Ring => (cacheValue ambient) (R -> last R.baseRings)
-monoid QuotientRing := o -> (cacheValue monoid) (S -> monoid ambient S)
+monoid QuotientRing := o -> S -> S.monoid
 ideal QuotientRing := R -> R.ideal
 
 degreesRing   QuotientRing := (cacheValue degreesRing)   (S -> degreesRing   ambient S)
@@ -55,17 +55,11 @@ expression QuotientRing := S -> (
     if hasAttribute(S, ReverseDictionary)
     then expression getAttribute(S, ReverseDictionary)
     else new Divide from { unhold expression ambient S, unhold expression printRels S })
-QuotientRing#AfterPrint = R -> (
-    M := monoid R;
-    (
-        class R,
-        if #M.Options.SkewCommutative > 0 then (", ", #M.Options.SkewCommutative, " skew commutative variable(s)"),
-        if #M.Options.WeylAlgebra > 0 then (", ", #M.Options.WeylAlgebra, " differential variable(s)"),
-        if R.?homogenize then (" and one homogenizing variable")
-    )
+QuotientRing#AfterPrint = S -> (
+    if ambient S === ZZ then (class S, ", ", ZZ, "/", (ideal S)_0)
+        else PolynomialRing#AfterPrint S
 )
-
------------------------------------------------------------------------------
+-- -----------------------------------------------------------------------------
 
 savedQuotients = new MutableHashTable
 
@@ -171,8 +165,10 @@ EngineRing / Ideal := QuotientRing => (R,I) -> I.cache.QuotientRing = (
      S.baseRings = append(R.baseRings,R);
      commonEngineRingInitializations S;
      S.relations = gensI;
+     S.monoid = R.monoid;
      S.isCommutative = R.isCommutative;
      if R.?SkewCommutative then S.SkewCommutative = R.SkewCommutative;
+     if R.?homogenize then S.homogenize = R.homogenize;
      S.generators = apply(generators S, m -> promote(m,S));
      if R.?generatorSymbols then S.generatorSymbols = R.generatorSymbols;
      if R.?generatorExpressions then S.generatorExpressions = R.generatorExpressions;
