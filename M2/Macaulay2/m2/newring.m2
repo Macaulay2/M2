@@ -256,13 +256,57 @@ flattenRing PolynomialRing := opts -> (cacheValue (symbol flattenRing => opts)) 
      (p,q) = (map(T,R, vars T), map(R,T, vars R | promote(matrix q,R)));
      r := flatCoerce(R, resultTemplate,(I',p,q))))
 
-isWellDefined RingMap := f -> (
+-- Check the defining multiplication rules, including commutation of images
+-- of ordinary polynomial variables when the target is noncommutative.
+respectsProducts := f -> (
+    R := source f;
+    T := target f;
+    if not (R.?SkewCommutative or R.?WeylAlgebra or T.?SkewCommutative or T.?WeylAlgebra)
+    then return true;
+    X := first entries raw matrix f;
+    skew := set (R.SkewCommutative ?? {});
+    pairs := set (R.WeylAlgebra ?? {});
+    -- Use exterior parity, which need not agree with the grading.
+    -- Odd elements square to zero and anticommute, even elements are central.
+    if T.?SkewCommutative and #pairs == 0 then (
+        varsT := set T.SkewCommutative;
+        w := apply(T.numallvars, j -> if isMember(j,varsT) then 1 else 0);
+        if all(#X, i -> rawIsZero X#i or (
+            (lo,hi) := rawWeightRange(w,X#i);
+            expected := isMember(i,skew);
+            if lo == hi then odd lo === expected
+            else all(last rawPairs(raw T.BaseRing,X#i), m ->
+                odd sum(rawSparseListFormMonomial m,(j,e) -> w#j * e) === expected)))
+        then return true);
+    -- Other images can still satisfy the relations, e.g. in a quotient.
+    unit := if R.?homogenize then X#(R.homogenize)^2 else raw 1_T;
+    all(keys skew,i -> rawIsZero(X#i * X#i)) and
+    all(#X,i -> all(i,j -> (
+        a := X#i;
+        b := X#j;
+        if isMember(i,skew) and isMember(j,skew) then a*b == -(b*a)
+        else if isMember({j,i},pairs) then a*b == b*a + unit
+        else a*b == b*a))))
+
+isWellDefined RingMap := (cacheValue symbol isWellDefined) (f -> (
+     if not respectsProducts f then return false;
      R := source f;
-     (S,p,q) := flattenRing(R,Result=>3);
-     T := ambient S;
-     I := ideal S;
-     g := f * q * map(S,T);
-     g I == 0)
+     T := target f;
+     K := R.BaseRing ?? R;
+     -- A partial reduction of rational coefficients need not define
+     -- a homomorphism on the entire coefficient field.
+     if K.?char and K.char > 0 and K.char * 1_T != 0 then return false;
+     if K === QQ and (char T > 1 or (T.BaseRing ?? T) === ZZ and char T === 0) then return false;
+     if K =!= R and instance(K,GaloisField) then (
+         images := take(first entries matrix f,-numgens K);
+         if not isWellDefined map(T,K,images) then return false);
+     if not (isQuotientRing R or R#?"has quotient elements" or instance(R,GaloisField))
+     then return true;
+     S := first flattenRing(R,Result=>3);
+     -- Composing with the projection would reduce the generators before
+     -- applying their prescribed images, concealing linear relations.
+     g := map(target f,ambient S,matrix f);
+     g ideal S == 0))
 
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/m2 "
