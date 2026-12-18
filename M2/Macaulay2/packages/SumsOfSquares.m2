@@ -69,7 +69,7 @@ importFrom(SemidefiniteProgramming, {"StatusInaccurate"})
 
 protect NormalizeTrace -- an internal option of rawSolveSOS (sosInIdeal)
 protect Multiples -- an internal option of rawSolveSOS (lowerBound with equations)
-protect ReduceMonomials -- an internal option of rawSolveSOS (the retry without reductions)
+protect ReduceMonomials -- an internal option of rawSolveSOS: true, "multiples" (the forced zeros stay in), false
 protect KernelForm -- an internal option of rawSolveSOS (the SDP in kernel form)
 -- the SDP in kernel form: false, true (every exact
 -- problem; for tests), or "auto" (feasibility problems where it is smaller)
@@ -456,21 +456,24 @@ rawSolveSOS(Matrix,Matrix,Matrix) := o -> (F,objP,mon) -> (
     -- reduce the monomial vector: absorbed multiples (lowerBound with
     -- equations, see absorbMultiples), then forced zeros (see forcedZeros).
     -- The Gram matrix of the reduced problem is padded with zeros; the moment
-    -- matrix X is mapped back by v = M w (zeros for the forced zeros).
+    -- matrix X is mapped back by v = M w.  The reduced problem does not
+    -- determine the moments of a forced zero, and X gets zeros there.
     n := numRows mon;
     (A0,B0,b0) := kernelModel(F,mon);
     -- (not in quotient rings over RR, where the exact zero tests would read
     -- floating point noise)
-    reduce := o.ReduceMonomials and (isExactField kk or not isQuotientRing ring F);
+    reduce := o.ReduceMonomials =!= false and (isExactField kk or not isQuotientRing ring F);
     (keep,M) := if reduce then absorbMultiples(mon,o.Multiples) else (toList(0..n-1),null);
     (A1,B1,b1) := subModel(A0,B0,b0,n,keep);
-    keep' := if reduce then forcedZeros(A1,B1,b1,#keep) else toList(0..#keep-1);
+    keep' := if reduce and o.ReduceMonomials === true then forcedZeros(A1,B1,b1,#keep) else toList(0..#keep-1);
     if keep'===null then (
         -- decided without the solver; the status is the one the solvers give
         -- for an infeasible Gram problem (the dual in SemidefiniteProgramming)
         verbose1("No Gram matrix exists. Terminate.", o);
         return sdpResult(mon,,,,"SDP solved, dual infeasible");
         );
+    varDropped := any(toList(set(0..#keep-1) - set keep'), k -> sum degree mon_(keep#k,0) == 1);
+    forcedDropped := #keep' < #keep;
     (A2,B2,b2) := subModel(A1,B1,b1,#keep,keep');
     keep = keep_keep';
     if M===null then M = id_(QQ^n);
@@ -481,7 +484,37 @@ rawSolveSOS(Matrix,Matrix,Matrix) := o -> (F,objP,mon) -> (
         map((ring Q)^n, (ring Q)^n, (i,j) -> if pos#?i and pos#?j then Q_(pos#i,pos#j) else 0));
     padX := X -> if X===null or #keep==n then X else (
         MR := sub(M, ring X); MR * X * transpose MR);
-    result := (m,Q,X,p,st) -> sdpResult(m,padQ Q,padX X,p,st);
+    -- recoverSolution reads the moments of first and second order of the
+    -- variables.  The reduced problem does not determine the moments of a
+    -- forced zero, and it can leave moments of second order of the kept
+    -- variables free that the problem with the forced zeros determines.  So
+    -- the moment matrix of a solved optimisation problem is that of the
+    -- problem with the forced zeros (the absorbed multiples stay out) in two
+    -- cases: a variable is a forced zero (then there is no moment matrix if
+    -- the solver fails on that problem), or the first moments vanish next
+    -- to the second ones, as for two points p and -p.  The Gram matrix and
+    -- the parameters stay those of the reduced problem.
+    optim := np>0 and objP!=0 and not o.TraceObj;
+    fullMoments := () -> (
+        verbose2("Solving the problem with the forced zeros for the moment matrix.", o);
+        full := rawSolveSOS(F00,objP,mon,o ++ {ReduceMonomials => "multiples", RoundTol => infinity});
+        if full#Status === "SDP solved, primal-dual feasible" then full#MomentMatrix);
+    centred := X -> (
+        mons := flatten entries mon;
+        i0 := position(mons, m -> m==1);
+        I := positions(mons, m -> sum degree m==1);
+        if i0===null or #I==0 or X_(i0,i0)<=0 then return false;
+        trY := sum(I, j -> X_(j,j));
+        trY > MedPrecision * X_(i0,i0) and sum(I, j -> (X_(i0,j))^2) <= LowPrecision * X_(i0,i0) * trY);
+    result := (m,Q,X,p,st) -> (
+        Xp := padX X;
+        if Q=!=null and optim and forcedDropped then (
+            if varDropped then Xp = fullMoments()
+            else if Xp=!=null and centred Xp then (
+                Xf := fullMoments();
+                if Xf=!=null then Xp = Xf;
+                ));
+        sdpResult(m,padQ Q,Xp,p,st));
 
     -- build SOS model --
     -- (the image model as vectors; the matrices A_i are built only for the
@@ -611,7 +644,6 @@ rawSolveSOS(Matrix,Matrix,Matrix) := o -> (F,objP,mon) -> (
         "U" => U0, "V" => V0, "c" => smat2vec C0, "p0" => p00,
         "coords" => apply(coords, c -> c/mx),
         "cone" => o.NormalizeTrace};
-    optim := np>0 and objP!=0 and not o.TraceObj;
     (ok,Qp,pVec) := roundSolution(imageData,pVec0,Q,A,B,b,if optim then objP,
         RoundTol=>o.RoundTol,Verbosity=>o.Verbosity);
     if ok then return result(mon,unscale Qp,X,noPars pVec,sdpstatus);
@@ -1416,6 +1448,7 @@ sosdecTernary(RingElement) := o -> (f) -> (
     checkCSDP o;
     if numgens ring f =!= 3 then error "polynomial must involve 3 variables";
     if not isHomogeneous f then error "polynomial must be homogeneous";
+    if f==0 then error "Expected nonzero inputs.";
     fi := f;
     S := {};
     di := first degree fi;
@@ -1445,12 +1478,17 @@ sosdecTernary(RingElement) := o -> (f) -> (
 recoverSolution = method()
 recoverSolution(Matrix,Matrix) := (mon,X) -> (
     if X===null then return {};
-    I := positions(flatten entries mon, y -> sum degree y==1);
+    mons := flatten entries mon;
+    I := positions(mons, y -> sum degree y==1);
     if #I==0 then(
         print "The monomial vector does not contain variables";
         return {};
         );
     var := mon^I;
+    occurring := unique flatten apply(mons, support);
+    missing := select(gens ring mon, v -> member(v, occurring) and not member(v, flatten entries var));
+    if #missing > 0 then
+        print("Variables not in the monomial vector (no value returned): " | demark(", ", toString \ missing));
     if not instance(ring X, RealField) then X = sub(X,RR);
     -- The moment matrix of a point x* is c * m(x*) m(x*)^T with c > 0
     -- (c = 1 for polynomials, c = 1/q(x*) for a rational function p/q).
@@ -1458,24 +1496,62 @@ recoverSolution(Matrix,Matrix) := (mon,X) -> (
     emax := max e;
     if emax<=0 or min e < -MedPrecision*emax then
         error "Moment matrix is not positive semidefinite";
-    i0 := position(flatten entries mon, y -> y==1);
+    i0 := position(mons, y -> y==1);
     -- the rank defect is compared with the moment of 1 as well: when it is
     -- small (a large denominator at x*), the point is not reliable
     sc := if i0=!=null then min(emax, X_(i0,i0)) else emax;
-    if #select(e, ei -> ei > LowPrecision*sc) > 1 then
-        print "Moment matrix is not rank one, solution might not be correct.";
-    -- with the monomial 1: x* = (moments of degree one) / c
-    if i0=!=null and X_(i0,i0) > HighPrecision*emax then
-        return for j to #I-1 list var_(j,0) => X_(i0,I#j)/X_(i0,i0);
-    -- otherwise: the leading eigenvector of the block of the variables
+    rankOne := #select(e, ei -> ei > LowPrecision*sc) <= 1;
     Y := submatrix(X,I,I);
     (eY,V) := eigenvectors(Y,Hermitian=>true);
-    if eY#(-1)<=0 then return for j to #I-1 list var_(j,0) => 0_RR;
+    warning := () -> print "Moment matrix is not rank one, solution might not be correct.";
+    point := v -> for j to #I-1 list var_(j,0) => v#j;
+    if i0=!=null and X_(i0,i0) > HighPrecision*emax then (
+        -- with the monomial 1: the moments of degree one and two, divided by c
+        c := X_(i0,i0);
+        mean := apply(I, j -> X_(i0,j)/c);
+        lam := eY#(-1)/c;
+        -- the part of the second moments of the variables that the first
+        -- moments do not explain (0 for a point); a test of the rank that
+        -- does not depend on the scale of the variables
+        spread := if trace Y <= MedPrecision*c then 0 else 1 - sum(mean, a -> a^2) * c / trace Y;
+        -- The moment matrix of the two points p and -p with equal weights
+        -- has first moments 0 and the block c p p^T at the variables.  The
+        -- same block arises from a single point at 0 and a moment of second
+        -- order that the problem leaves free, but then along one variable,
+        -- and 0 lies in the support.  So p is returned if it lies in the
+        -- support, and if 0 does not or p has two nonzero coordinates.
+        -- A point lies in the support if its monomial vector is orthogonal
+        -- to the kernel of the moment matrix (computed with the diagonal
+        -- scaled to 1; rows without moments are left out).
+        v := flatten entries V_{#I-1};
+        nm := sqrt sum(mean, a -> a^2);
+        if spread > 100*LowPrecision and lam > MedPrecision and nm <= sqrt LowPrecision * sqrt lam
+            and (#I==1 or eY#(-2) <= 100*LowPrecision*eY#(-1)) then (
+            warning();
+            sgn := if v#(maxPosition apply(v, abs)) < 0 then -1 else 1;
+            p := apply(v, a -> sgn * sqrt lam * a);
+            J := select(numRows X, i -> X_(i,i) > HighPrecision*c);
+            D := diagonalMatrix apply(J, i -> 1/sqrt X_(i,i));
+            (en,W) := eigenvectors(D * submatrix(X,J,J) * D, Hermitian=>true);
+            K := W_(positions(en, l -> l < LowPrecision * max en));
+            len := A -> sqrt sum(flatten entries A, a -> a^2);
+            supported := q -> #missing > 0 or numColumns K == 0 or (
+                m := D * (sub(mon, point q))^J;
+                len(transpose K * m) <= sqrt LowPrecision * len m);
+            offAxis := #select(v, a -> abs a > sqrt LowPrecision) > 1;
+            return point if supported p and (offAxis or not supported mean) then p else mean;
+            );
+        if not rankOne or spread > 100*LowPrecision then warning();
+        return point mean;
+        );
+    if not rankOne then warning();
+    -- without the monomial 1: the leading eigenvector of the block of the variables
+    if eY#(-1)<=0 then return point toList(#I:0_RR);
     vv := sqrt(eY#(-1)) * V_{#I-1};
-    sol := for j to #I-1 list ( var_(j,0) => vv_(j,0) );
+    sol := point flatten entries vv;
     if #I < numRows X then(
         x0 := sub(mon,sol);  X0 := x0 * transpose x0;
-        sol1 := for j to #I-1 list ( var_(j,0) => -vv_(j,0) );
+        sol1 := point flatten entries(-vv);
         x1 := sub(mon,sol1);  X1 := x1 * transpose x1;
         if norm(X-X1) < norm(X-X0) then sol = sol1;
         );
