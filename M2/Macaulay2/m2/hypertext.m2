@@ -418,7 +418,8 @@ hypertext = method(Dispatch => Thing, TypicalValue => Hypertext)
 hypertext Hypertext := identity
 hypertext Descent := d -> (
     render := nodes -> SPAN prepend("style" => "display:inline-table;text-align:left", -- TODO move style to CSS
-        splice apply(nodes, v -> append(if d#?v then (v, " : ", render d#v) else sequence v,BR{})));
+        splice apply(sortByName nodes,
+            v -> append(if d#?v then (v, " : ", render d#v) else sequence v, BR{})));
     render descentRoots d)
 hypertext Time := x -> DIV { x#1, DIV ("-- ", toString x#0, " seconds", "class" => "token comment") }
 SAMPc = c -> x -> SAMP {toString x,"class"=>"token "|c}

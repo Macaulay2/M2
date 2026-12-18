@@ -17,6 +17,12 @@ assert(set subclasses A === set{B,C})
 
 assert(toString net d === "Thing : A : B\n            C")
 
+-- Order siblings by name, independently of their HTML or TeX representation.
+assert match(regexQuote(html QQ) | ".*" | regexQuote(html ZZ),
+    html showStructure {ZZ,QQ})
+assert match("(?s)" | regexQuote(texMath CCi) | ".*" | regexQuote(texMath RR),
+    texMath showStructure {RR,CCi})
+
 emptyTree = showStructure {}
 assert(class emptyTree === Descent and #emptyTree === 0)
 assert(descentRoots emptyTree === {})
