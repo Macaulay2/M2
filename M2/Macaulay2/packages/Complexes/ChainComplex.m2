@@ -396,6 +396,84 @@ directSum Complex := C -> directSum(1 : C)
 components Complex := C -> if C.cache.?components then C.cache.components else {C}
 formation  Complex := C -> if C.cache.?formation  then C.cache.formation
 
+labelHomologicalDegrees = method()
+labelHomologicalDegrees Complex := C -> (
+    terms := for i from min C to max C list directSum(i => C_i);
+    if length C == 0 then complex(first terms, Base => min C)
+    else complex(for i from 1 to length C list
+            map(terms_(i-1),terms_i,C.dd_(i+min C)), Base => min C))
+
+directSumWithLabels Complex := C -> Complex.directSumWithLabels (1:C)
+Complex.directSumWithLabels = args -> (
+    L := toList args;
+    C := directSum L;
+    terms := for i from min C to max C list (
+        active := select(L,X -> min X <= i and i <= max X);
+        if #active == 0 then (ring C)^0 else directSumWithLabels apply(active,X -> X_i));
+    D := if length C == 0 then complex(first terms, Base => min C)
+    else complex(for i from 1 to length C list
+        map(terms_(i-1),terms_i,C.dd_(i+min C)),Base => min C);
+    D.cache.components = L;
+    D.cache.formation = FunctionApplication {directSumWithLabels,args};
+    -- A term can have several labels from one input complex. Its outer
+    -- inclusion and projection still select that whole input as a block.
+    D.cache#directSumWithLabels = C;
+    D)
+
+tensorWithLabels (Ring,List,ZZ,ZZ) := (R,L,lo,hi) -> (
+    if #L == 0 or not all(L,C -> instance(C,Complex)) then error "expected a nonempty list of complexes";
+    if lo > hi then error "expected lower bound <= upper bound";
+    S := ring first L;
+    if not all(L,C -> ring C === S) then error "expected complexes over the same ring";
+    p := #L;
+    lows := apply(L,min);
+    highs := apply(L,max);
+    prefixLows := accumulate(plus,0,lows);
+    prefixHighs := accumulate(plus,0,highs);
+    bottom := last prefixLows;
+    top := last prefixHighs;
+    -- Vary the last degree first in increasing order, as in compositions.
+    -- Only visit choices whose prefix can attain the remaining total.
+    local degreeWords;
+    degreeWords = (j,total) -> (
+        if j == 0 then return {{total}};
+        low := max(lows#j,total-prefixHighs#(j-1));
+        high := min(highs#j,total-prefixLows#(j-1));
+        flatten for k from low to high list
+            apply(degreeWords(j-1,total-k),w -> append(w,k)));
+    terms := hashTable for i from lo to hi list i => (
+        words := if i < bottom or i > top then {} else degreeWords(p-1,i);
+        if #words == 0 then R^0 else directSum for w in words list
+            w => tensor(R,tensor apply(p,j -> (L_j)_(w_j))));
+    maps := for i from lo+1 to hi list (
+        T := terms#(i-1);
+        U := terms#i;
+        if T == 0 or U == 0 then map(T,U,0) else
+        map(T,U,matrix table(indices T,indices U,(v,w) -> (
+            delta := w-v;
+            j := position(delta,a -> a == 1);
+            if j === null or any(delta,a -> a < 0) then
+                return map(component(T,v),component(U,w),0);
+            factors := apply(p,k -> if k == j then (L_k).dd_(w_k)
+                else id_((L_k)_(w_k)));
+            map(component(T,v),component(U,w),(-1)^(sum take(w,j)) * tensor(R,tensor factors))))));
+    result := if lo == hi then complex(terms#lo,Base => lo) else complex(maps,Base => lo);
+    if lo == bottom and hi == top and R === S then result.cache.tensor = toSequence L;
+    result)
+
+tensorWithLabels (List,ZZ,ZZ) := (L,lo,hi) -> (
+    if #L == 0 or not all(L,C -> instance(C,Complex)) then error "expected a nonempty list of complexes";
+    tensorWithLabels(ring first L,L,lo,hi))
+tensorWithLabels Complex := X -> tensorWithLabels({X},min X,max X)
+tensorWithLabels List := L -> (
+    if #L == 0 or not all(L,C -> instance(C,Complex)) then error "expected a nonempty list of complexes";
+    tensorWithLabels(L,sum apply(L,min),sum apply(L,max)))
+tensorWithLabels (Ring,Complex) := (R,C) -> (
+    terms := for i from min C to max C list tensorWithLabels(R,C_i);
+    if length C == 0 then complex(first terms,Base => min C)
+    else complex(for i from 1 to length C list
+        map(terms_(i-1),terms_i,tensor(R,C.dd_(i+min C))),Base => min C))
+
 trans := (C,v) -> (
     if C.cache.?indexComponents then (
 	    Ci := C.cache.indexComponents;
@@ -411,7 +489,9 @@ Complex _ Array := ComplexMap => (C,v) -> (
     v = trans(C,v);
     D := directSum apply(toList v, j -> C.cache.components#j);
     (lo,hi) := D.concentration;
-    maps := hashTable for i from lo to hi list i => C_i_v;
+    outer := C.cache#directSumWithLabels ?? C;
+    maps := hashTable for i from lo to hi list i =>
+        if outer === C then C_i_v else map(C_i,D_i,(outer_i)_v);
     result := map(C,D,maps);
     result.cache.isCommutative = true;
     result
@@ -421,7 +501,9 @@ Complex ^ Array := ComplexMap => (C,v) -> (
     v = trans(C,v);
     D := directSum apply(toList v, j -> C.cache.components#j);
     (lo,hi) := C.concentration;
-    maps := hashTable for i from lo to hi list i => C_i^v;
+    outer := C.cache#directSumWithLabels ?? C;
+    maps := hashTable for i from lo to hi list i =>
+        if outer === C then C_i^v else map(D_i,C_i,(outer_i)^v);
     result := map(D,C,maps);
     result.cache.isCommutative = true;
     result

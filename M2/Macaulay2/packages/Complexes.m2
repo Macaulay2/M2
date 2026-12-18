@@ -42,6 +42,7 @@ export {
     "homotopyMap",
     "horseshoeResolution",
     "koszulComplex",
+    "labelHomologicalDegrees",
     "longExactSequence",
     "isComplexMorphism",
     "isFree", -- TODO: move to Core, use for freemodules too

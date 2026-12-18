@@ -383,6 +383,109 @@ Option.directSum = args -> (
 	  M.source.cache.indices = M.target.cache.indices = labels;
 	  );
      M)
+-- Ordered summand labels use the same components and indices as directSum.
+-- Cache tables compare equal even for differently labeled copies of a
+-- presentation. Retain the original embedding used by inducedMap, but
+-- compute projections and inclusions on the new object.
+moduleWithFreshCache = M -> (
+    parts := new MutableHashTable from M;
+    c := parts.cache = new CacheTable from {cache => new MutableHashTable};
+    if M.cache.?Monomials then c.Monomials = M.cache.Monomials;
+    if M.cache.?formation then c.formation = M.cache.formation;
+    new Module of Vector from parts)
+
+-- Some decompositions, such as the tensor of two direct sums, have
+-- interleaved generators in the original basis. Positions are in the cover.
+summandGeneratorPositions = M -> (
+    if M.cache#?summandGeneratorPositions then return M.cache#summandGeneratorPositions;
+    offset := 0;
+    for N in components M list offset .. (offset = offset + numgens N) - 1)
+
+moduleWithSummandPositions = (M,parts,ks,positions) -> (
+    N := moduleWithFreshCache M;
+    N.cache.components = parts;
+    if positions =!= null then N.cache#summandGeneratorPositions = positions;
+    if ks =!= null then (
+        N.cache.indices = ks;
+        N.cache.indexComponents = hashTable apply(#ks,i -> ks#i => i));
+    N)
+
+isLabeledDirectSum = method(TypicalValue => Boolean)
+isLabeledDirectSum Module := M -> isDirectSum M and M.cache.?indices
+
+summandLabels = method(TypicalValue => List)
+summandLabels Module := M -> if isDirectSum M then indices M else {null}
+
+labeledComponents = method(TypicalValue => List)
+labeledComponents Module := M -> apply(summandLabels M, components M, (k,N) -> (k,N))
+
+summandsByLabel = method(TypicalValue => HashTable)
+summandsByLabel Module := M -> (
+    ks := summandLabels M;
+    if #set ks != #ks then error "expected distinct summand labels";
+    hashTable apply(ks, components M, (k,N) -> k => N))
+
+unlabelSummands = method(TypicalValue => Module)
+unlabelSummands Module := M -> (
+    -- Build a new outer sum; preserve the old inclusions and projections.
+    if not isLabeledDirectSum M then M
+    else if M.cache#?summandGeneratorPositions then
+        moduleWithSummandPositions(M,components M,null,summandGeneratorPositions M)
+    else Module.directSum toSequence components M)
+
+relabelSummands = method(TypicalValue => Module)
+relabelSummands(Module,Function) := (M,f) -> (
+    ks := apply(summandLabels M,f);
+    if #set ks != #ks then error "expected distinct new labels";
+    if M.cache#?summandGeneratorPositions then
+        moduleWithSummandPositions(M,components M,ks,summandGeneratorPositions M)
+    else directSum apply(ks,components M,(k,N) -> k => N))
+
+directSumWithLabels = method(Dispatch => Thing)
+directSumWithLabels Module := M -> Module.directSumWithLabels (1:M)
+directSumWithLabels List := L -> directSumWithLabels toSequence L
+directSumWithLabels Sequence := applyUniformMethod(symbol directSumWithLabels, "labeled direct sum")
+Module.directSumWithLabels = args -> (
+    L := toList args;
+    named := any(L,isLabeledDirectSum);
+    interleaved := any(L,M -> M.cache#?summandGeneratorPositions);
+    if not named and not interleaved then return directSum flatten apply(L,components);
+    -- A module explicitly labeled as a single summand retains its own label
+    -- when it becomes a component of a larger direct sum.
+    parts := flatten apply(L,M ->
+        if isLabeledDirectSum M and #components M == 1 then {(first indices M) => M}
+        else apply(labeledComponents M,(k,N) -> k => N));
+    ks := if named then apply(parts,first) else null;
+    if named and #set ks != #parts then error "expected distinct summand labels";
+    if not interleaved then return directSum parts;
+    offset := 0;
+    positions := flatten for M in L list (
+        blocks := if isLabeledDirectSum M and #components M == 1 then {0..numgens M-1}
+            else summandGeneratorPositions M;
+        shifted := apply(blocks,b -> apply(b,i -> offset+i));
+        offset = offset + numgens M;
+        shifted);
+    moduleWithSummandPositions(Module.directSum args,parts/last,ks,positions))
+
+tensorWithLabels = method()
+tensorWithLabels(Ring,Module) := Module => (R,M) -> (
+    -- A computed decomposition can record an indecomposable as its own
+    -- component. Distinguish that case from a labeled singleton wrapper,
+    -- which can compare equal to its component but has a separate cache.
+    changed := new MutableHashTable;
+    change := N -> (
+        if not isDirectSum N then return tensor(R,N);
+        key := N.cache.cache;
+        if changed#?key then return if changed#key === null then tensor(R,N) else changed#key;
+        changed#key = null;
+        parts := apply(components N,change);
+        ks := if isLabeledDirectSum N then indices N else null;
+        changed#key = if N.cache#?summandGeneratorPositions then
+            moduleWithSummandPositions(tensor(R,N),parts,ks,summandGeneratorPositions N)
+            else if ks === null then directSum parts
+            else directSum apply(ks,parts,(k,P) -> k => P));
+    change M)
+
 Matrix ++ Matrix := Matrix => directSum
 Module ++ Module := Module => directSum
 

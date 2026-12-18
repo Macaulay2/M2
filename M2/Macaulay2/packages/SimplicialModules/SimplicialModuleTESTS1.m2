@@ -1365,3 +1365,59 @@ assert isShortExactSequence(symmetricQuotient(K, 4), exteriorInclusion(K, 4))
 assert isWellDefined symmetricQuotient(Q^2)
 ///
 
+TEST ///
+-- Tensor summands with several generators interleave in the usual tensor
+-- basis. Compare each block with the tensor of the actual inclusions.
+Q = QQ[x]
+P = coker diagonalMatrix{x^2,x}
+X = directSum("z" => P,"a" => Q^2)
+X2 = directSum("q" => P,"r" => Q^2)
+Y = directSum("b" => coker matrix{{x^3}},"a" => Q^1)
+D = tensorwithComponents(X,Y)
+D2 = tensorwithComponents(X2,Y)
+ambiguous = directSum("v" => Q^1,{"v"} => Q^2)
+assert(try (tensorwithComponents(ambiguous,Y); false) else true)
+assert(indices D == {{"z",0},{"z",1},{"a",0},{"a",1}})
+assert(indices D2 == {{"q",0},{"q",1},{"r",0},{"r",1}})
+assert(not isDirectSum(X**Y))
+assert(D === X**Y)
+scan(indices D,key -> (
+    u := key#0; v := (indices Y)#(key#1);
+    inc := tensorwithComponents(X_[u],Y_[v]);
+    proj := tensorwithComponents(X^[u],Y^[v]);
+    assert(inc == D_[key] and proj == D^[key]);
+    assert(isWellDefined inc and isWellDefined proj);
+    assert(inc == X_[u]**Y_[v] and proj == X^[u]**Y^[v]);
+    assert(proj * inc == tensorwithComponents(X^[u]*X_[u],Y^[v]*Y_[v]))))
+assert(sum(indices D,k -> D_[k]*D^[k]) == id_D)
+assert(D_[{"a",1},{"z",0}] == matrix{{X_["a"]**Y_["a"],X_["z"]**Y_["b"]}})
+-- The published example restricts an inclusion to its rank-eight block.
+L = directSum{Q^2,Q^3,Q^4}
+f = L_[0,2]
+phi = tensorwithComponents(f,f)
+assert(phi^[{0,2}]_[{0,1}] == id_(Q^8))
+T = tensorwithComponents {X,Y,Y}
+assert(T_[{"z",1,0}] == (X_["z"]**Y_["a"])**Y_["b"])
+
+-- Generator positions belong to the cover, including for a submodule
+-- with three generators in a free ambient module of rank one.
+S = QQ[a,b]
+J = image gens ideal(a^2,a*b,b^2)
+X = directSum("J" => J,"S" => S^1)
+Y = directSum("U" => S^2,"V" => S^1)
+D = tensorwithComponents(X,Y)
+assert(numgens D == 12 and numgens ambient D == 6)
+assert(D_[{"J",0}] == X_["J"]**Y_["U"] and D^[{"J",1}] == X^["J"]**Y^["V"])
+assert(sum(indices D,k -> D_[k]*D^[k]) == id_D)
+///
+
+TEST ///
+-- Dold-Kan's matrices need not carry the same grouping of generators as
+-- the indicated degree terms. Faces and degeneracies use those terms.
+Q = QQ[x]
+C = complex {matrix{{x,0},{0,x}}}
+V = simplicialModule(C,2,Degeneracy=>true)
+W = simplicialTensor({V,V})
+assert(isWellDefined W and isSimplicialModule W)
+assert((dd^W_(2,1))*(ss^W_(1,0)) == id_(W_1))
+///

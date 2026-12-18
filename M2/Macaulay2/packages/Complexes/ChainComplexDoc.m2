@@ -3,6 +3,116 @@
 --------------------------------------------------------------------
 
 doc ///
+Key
+ labelHomologicalDegrees
+ (labelHomologicalDegrees,Complex)
+Headline
+ label each term of a chain complex by its homological degree
+Usage
+ labelHomologicalDegrees C
+Description
+ Text
+  Giving $C_i$ the label $i$ lets later direct sums and tensor products
+  record which homological term each summand came from. The whole term
+  receives one label, regardless of its rank, and its differential keeps
+  the same matrix.
+ Example
+  S = QQ[x,y];
+  C = labelHomologicalDegrees complex koszul vars S;
+  summandLabels C_1
+  (C_0)^[0] * C.dd_1 * (C_1)_[1]
+  C.dd_2
+ Text
+  The output @TT "{1}"@ names the entire rank-two term
+  $C_1=S(-1)^2$. Restricting $d_1$ to that term and projecting to
+  the term labeled $0$ gives the Koszul row $(x,y)$. The next matrix
+  sends the generator of $C_2$ to the relation $(-y,x)^{\mathsf T}$.
+SeeAlso
+ directSumWithLabels
+ tensorWithLabels
+///
+
+doc ///
+Key
+ (directSumWithLabels,Complex)
+Headline
+ combine labeled summands of complexes in each homological degree
+Usage
+ directSumWithLabels {C,D}
+Description
+ Text
+  The direct sum of two complexes has terms $C_i\oplus D_i$ and
+  differential $d_C\oplus d_D$. Labels let one select either diagonal
+  block and identify the maps between different constituents.
+ Example
+  S = QQ[x,y];
+  C = complex {map(directSum("a" => S^1),directSum("a" => S^{-1}),{{x}})};
+  D = complex {map(directSum("b" => S^1),directSum("b" => S^{-1}),{{y}})};
+  E = directSumWithLabels {C,D};
+  summandLabels E_1
+  E.dd_1
+  (E_0)^["a"] * E.dd_1 * (E_1)_["b"]
+  i = E_[0]; i_1
+  E^[0]*i == id_C
+ Text
+  The labels @TT "a"@ and @TT "b"@ order the two summands in both
+  degrees of $E$. The matrix sends $(u,v)$ to $(xu,yv)$. Restricting to
+  the second source and projecting to the first target gives the zero
+  off-diagonal block. At the level of complexes, @TT "E_[0]"@
+  includes the first input $C$ with all its summands. The column
+  $(1,0)^{\mathsf T}$ is its degree-one component. Composing with the
+  projection @TT "E^[0]"@ recovers the identity of $C$. If the input complexes
+  have a gap between their homological ranges, the sum has a zero term there.
+SeeAlso
+ directSumWithLabels
+///
+
+doc ///
+Key
+ (tensorWithLabels,Complex)
+ (tensorWithLabels,List)
+ (tensorWithLabels,List,ZZ,ZZ)
+ (tensorWithLabels,Ring,List,ZZ,ZZ)
+ (tensorWithLabels,Ring,Complex)
+Headline
+ label the tensor terms of complexes by tuples of homological degrees
+Usage
+ tensorWithLabels C
+ tensorWithLabels L
+ tensorWithLabels(L,lo,hi)
+ tensorWithLabels(R,L,lo,hi)
+ tensorWithLabels(R,C)
+Description
+ Text
+  In total degree $n$, a tensor product of two complexes has summands
+  $C_i\otimes D_j$ indexed by $i+j=n$. Their labels retain the pair $(i,j)$,
+  so one can read which factor contributes each part of the differential.
+  Longer tensor products use the full tuple of degrees.
+ Example
+  S = QQ[x]; C = complex {vars S};
+  D = tensorWithLabels({C,C},1,2);
+  summandLabels D_1
+  summandLabels D_2
+  D.dd_2
+  (D_1)^[{0,1}] * D.dd_2 * (D_2)_[{1,1}]
+ Text
+  Write $d(e)=x$ in $C$. In the chosen degrees of $C\otimes C$, the labels in degree one
+  put $e\otimes 1$ before $1\otimes e$, while @TT "{1,1}"@ names
+  $e\otimes e$. The Leibniz rule gives
+  $d(e\otimes e)=x(1\otimes e)-x(e\otimes 1)$, so the column is
+  $(-x,x)^{\mathsf T}$. Projecting to @TT "{0,1}"@ selects its second
+  entry, multiplication by $x$.
+ Text
+  The optional endpoints @TT "lo"@ and @TT "hi"@ specify the first and
+  last total homological degrees to include. An additional ring argument
+  forms these maps over that ring. Base change of an existing complex
+  preserves its summand labels.
+SeeAlso
+ labelHomologicalDegrees
+ directSumWithLabels
+///
+
+doc ///
     Key
         Complexes
     Headline

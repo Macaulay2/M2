@@ -68,6 +68,15 @@ Option ** Option := (x,y) -> (
      (a,b) := (x#0,y#0);			 -- the labels
      (M,N) := (x#1,y#1);			 -- the objects (modules, etc.)
      T := M ** N;
+     -- Attach factor labels independently of the cached tensor product.
+     if instance(T,Module) then T = moduleWithFreshCache T
+     else if instance(T,Matrix) then (
+          -- Tensoring with a rank-one identity can return an input matrix.
+          parts := new MutableHashTable from T;
+          parts.source = moduleWithFreshCache source T;
+          parts.target = moduleWithFreshCache target T;
+          parts.cache = new CacheTable;
+          T = new Matrix from parts);
      labels := T.cache.indices = {a,b};
      ic := T.cache.indexComponents = new HashTable from {a => 0, b => 1};
      -- now, in case T is a map (i.e., has a source and target), then label the source and target objects of the tensor product
@@ -304,13 +313,10 @@ Module ^ Array := Matrix => (M, w) -> M.cache#(symbol ^, w) ??= (
 	  w = apply(w, i -> if ic#?i 
 		    then ic#i 
 		    else error "expected an index of a component of a direct sum"));
-     -- if the components of M have 3,4,5 generators, then
-     -- we want to construct { (0,1,2), (3,4,5,6), (7,8,9,10,11) } for quick access
-     k := 0;
-     v := apply(M.cache.components, N -> k .. (k = k + numgens N) - 1);
+     v := summandGeneratorPositions M;
      newcomps := M.cache.components_w;
      if oldw =!= null then newcomps = apply(oldw,newcomps,(i,M) -> i => M); -- warning: duplicate entries in oldw will lead to inaccessible components
-     map(directSum newcomps, M, (cover M)^(splice apply(w, i -> v#i))))
+     map(directSum newcomps, M, (cover M)^(splice apply(w, i -> toSequence v#i))))
 
 Module _ Array := Matrix => (M, w) -> M.cache#(symbol _, w) ??= (
      -- we don't splice any more because natural indices include pairs (i,j).
@@ -322,13 +328,10 @@ Module _ Array := Matrix => (M, w) -> M.cache#(symbol _, w) ??= (
 	  w = apply(w, i -> if ic#?i 
 		    then ic#i 
 		    else error "expected an index of a component of a direct sum"));
-     -- if the components of M have 3,4,5 generators, then
-     -- we want to construct { (0,1,2), (3,4,5,6), (7,8,9,10,11) } for quick access
-     k := 0;
-     v := apply(M.cache.components, N -> k .. (k = k + numgens N) - 1);
+     v := summandGeneratorPositions M;
      newcomps := M.cache.components_w;
      if oldw =!= null then newcomps = apply(oldw,newcomps,(i,M) -> i => M); -- warning: duplicate entries in oldw will lead to inaccessible components
-     map(M, directSum newcomps, (cover M)_(splice apply(w, i -> v#i))))
+     map(M, directSum newcomps, (cover M)_(splice apply(w, i -> toSequence v#i))))
 
 -----------------------------------------------------------------------------
 Module ^ List := Matrix => (M, rows) -> submatrix(map(cover M, M, id_M), rows,)

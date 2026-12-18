@@ -3354,7 +3354,7 @@ doc ///
 	(tensorwithComponents, Matrix, Matrix)
 	(tensorwithComponents, List)
     Headline
-        compute the tensor product of direct summands, caching the components for easy access
+        identify the direct summands of a tensor product
     Usage
         tensorwithComponents(M, N)
     Inputs
@@ -3363,15 +3363,21 @@ doc ///
             Two modules whose tensor product of direct summands is to be computed.
     Outputs
         :Module
-            The tensor product of M and N, with cached components for easier access
+            the tensor product of $M$ and $N$ with labeled summands
     Description
         Text
-            This function computes the tensor product of two modules M and N, but additionally caches the components based on the component indices of the original modules.
-	    This caching is particularly useful for easily accessing induced maps on components of tensor products of direct sums.
+            If $M=\bigoplus_i M_i$ and $N=\bigoplus_j N_j$, the result is
+            the tensor product with summands $M_i\otimes N_j$, listed in
+            that order. The tensor keeps its usual basis. The generators
+            of one summand can occupy nonconsecutive positions in it.
         Text
-            If M and N have cached index components, then this function will use those indices. This function
-	    is mostly used for extracting components of the simplicial tensor product, since the full
-	    face/degeneracy maps are typically much too large to be displayed on their own.
+            A block label appends the position of the summand of $N$, counting
+            from zero, to the label of the summand of $M$. A summand of $M$
+            without an explicit label uses its position. The right factor
+            contributes its position even when it has an explicit label.
+            The resulting labels must be distinct. For instance, a left
+            label @TT "1"@ and a left label @TT "{1}"@ would both give
+            @TT "{1,0}"@ at right position zero.
         Example
             Q = ZZ/101[a..b]
 	    M = Q^2++Q^3
@@ -3381,7 +3387,9 @@ doc ///
 	    components T
 	    indices T
 	Text
-	    This method also works for lists of modules, for purposes of iterating:
+	    The four summands have ranks $6,8,9,12$. For instance, the block
+	    labeled @TT "{0,1}"@ is $Q^2\otimes Q^4$. For a list of modules,
+            each additional factor appends one position to the label.
 	Example
 	    tensorwithComponents {M,M,M}
 	    indices oo
@@ -3393,6 +3401,10 @@ doc ///
             f = L_[0,2]
 	    phi = tensorwithComponents(f, f)
 	    phi^[{0,2}]_[{0,1}]
+        Text
+            The inclusion $f$ takes its second summand to the third summand
+            of $L$. The displayed block of $f\otimes f$ therefore identifies
+            $Q^2\otimes Q^4$ in the source with the same summand of the target.
 ///
 
 

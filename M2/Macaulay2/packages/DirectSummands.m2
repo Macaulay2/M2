@@ -68,7 +68,7 @@ importFrom_Core {
     "rawNumberOfRows",
     "localRandom",
     "tryHooks",
-    "sortBy",
+    "sortBy", "moduleWithSummandPositions", "summandGeneratorPositions",
     }
 
 -----------------------------------------------------------------------------
@@ -416,14 +416,27 @@ splitByDegrees = M -> M.cache#"DegreeSummands" ??= (
 -- TODO: get projection/inclusion maps working
 splitPIDModule = M -> components directSum apply(numgens M, i -> prune image M_{i})
 
+-- A declared sum keeps its Core block indexing, including positional
+-- indices. The splitting algorithm needs its own slots for finer factors.
+declaredSum = M -> instance(M,Module) and isDirectSum M and not M.cache.?splittingModule and (
+    isLabeledDirectSum M or M.cache#?summandGeneratorPositions
+    or ((f := formation M) =!= null and f#0 === directSum))
+
+splittingModule = M -> if not declaredSum M then M else (
+    V := moduleWithSummandPositions(M,components M,null,M.cache#summandGeneratorPositions ?? null);
+    V.cache.splittingModule = true;
+    V)
+
 -- helper for splitting a module with known components
 -- (in particular, the components may also have summands)
 -- TODO: can we sort the summands here?
 splitComponents = (M, comps, splitfunc) -> (
+    M = splittingModule M;
     n := #comps;
     c := -1; -- summand counter
     projs := if 1 < n then apply(n, i -> try M^[i]) else { id_M };
     flatten apply(comps, projs, (N, p) -> (
+	N = splittingModule N;
 	L := splitfunc N;
 	-- Projection maps to the summands
 	try if #L > 1 then apply(#L, i ->
@@ -443,7 +456,7 @@ splitComponentsBasic = (M, ends, opts) -> (
 -- these are computed on-demand from the cached split surjection
 oldinclusions = lookup(symbol_, Module, Array)
 Module _ Array := Matrix => (M, w) -> M.cache#(symbol _, w) ??= (
-    if not M.cache#?(symbol ^, w) then oldinclusions(M, w)
+    if declaredSum M or not M.cache#?(symbol ^, w) then oldinclusions(M, w)
     else rightInverse(M.cache#(symbol ^, w),
 	DegreeLimit       => degree 0_M,
 	MinimalGenerators => true))
@@ -494,6 +507,7 @@ directSummands CoherentSheaf := List => opts -> F -> apply(
 -- TODO: cache projection/inclusion maps
 -- TODO: cache this
 directSummands(Module, Module) := List => opts -> (L, M) -> (
+    M = splittingModule M;
     checkRecursionDepth();
     if ring L =!= ring M then error "expected objects over the same ring";
     if rank L  >  rank M
