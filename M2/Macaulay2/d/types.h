@@ -29,7 +29,7 @@
 #include <setjmp.h>
 #ifdef _POSIX_C_SOURCE
 # define JMPBUF sigjmp_buf
-# define SETJMP(env) sigsetjmp(env, TRUE)
+# define SETJMP(env) sigsetjmp(env, true)
 # define LONGJUMP(env) siglongjmp(env, 1)
 #else
 # define JMPBUF jmp_buf

@@ -95,7 +95,7 @@ public:
     return nullptr;
   }
 
-  M2_bool matrix_lift(const Matrix *m,
+  bool matrix_lift(const Matrix *m,
                               const Matrix /* or null */ **result_remainder,
                               const Matrix /* or null */ **result_quotient) override
   {

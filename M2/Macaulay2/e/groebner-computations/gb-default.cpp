@@ -53,11 +53,11 @@ exponents_t gbA::exponents_make()
 }
 
 gbA *gbA::create(const Matrix *m,
-                 M2_bool collect_syz,
+                 bool collect_syz,
                  int n_rows_to_keep,
                  M2_arrayint gb_weights,
                  int strategy,
-                 M2_bool use_max_degree_limit,
+                 bool use_max_degree_limit,
                  int max_degree_limit,
                  int max_reduction_count)
 {
@@ -2749,9 +2749,9 @@ const Matrix /* or null */ *gbA::matrix_remainder(const Matrix *m)
   return minimal_gb->matrix_remainder(m);
 }
 
-M2_bool gbA::matrix_lift(const Matrix *m,
-                         const Matrix /* or null */ **result_remainder,
-                         const Matrix /* or null */ **result_quotient)
+bool gbA::matrix_lift(const Matrix *m,
+                      const Matrix /* or null */ **result_remainder,
+                      const Matrix /* or null */ **result_quotient)
 {
   minimalize_gb();
   return minimal_gb->matrix_lift(m, result_remainder, result_quotient);

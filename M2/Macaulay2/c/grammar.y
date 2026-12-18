@@ -228,7 +228,7 @@ int registerop(char *s, int token){
      struct TOKENTREE *p;
      if (tokentree == NULL) tokentree = new(struct TOKENTREE);
      p = tokentree;
-     while (TRUE) {
+     while (true) {
 	  int c = (*s++) & 0x7f;
 	  if (*s == 0) {
 	       if (p->token[c] != 0) return ERROR;
@@ -299,7 +299,7 @@ static int token;
 int tokenlength(char *s, int len) {
      struct TOKENTREE *p = tokentree;
      int n = 0, m = 0;
-     while (TRUE) {
+     while (true) {
 	  int c;
 	  if (len == 0) break;
 	  if (p == NULL) break;
@@ -456,7 +456,7 @@ static int yylex() {
 		    }
 	       return IDENTIFIER;
 	       }
-	  default: assert(FALSE); return 0;
+	  default: assert(false); return 0;
 	  }
      }
 

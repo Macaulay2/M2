@@ -53,9 +53,9 @@ static void undefine(node s){
 
 void init_dictionary(scope v){
      unsigned int i;
-     keyword_T = newtype(NULL,NULL,TRUE);
+     keyword_T = newtype(NULL,NULL,true);
      interntype(keyword_T);
-     type__T = newtype(NULL,NULL,TRUE);
+     type__T = newtype(NULL,NULL,true);
      interntype(type__T);
      #define register_keyword(name,S,K) {			\
 	  node sym = newsymbol(S = UniqueString(name),		\
@@ -80,11 +80,11 @@ void init_dictionary(scope v){
      double_T = basictype(double_K);
      package_T = basictype(package_K);
      bool_T = basictype(bool_K);
-     bool_T->body.type.Cname = "char";
+     bool_T->body.type.Cname = "bool";
      true_K->body.symbol.type = bool_T;
-     true_K->body.symbol.Cname = "1";
+     true_K->body.symbol.Cname = "true";
      false_K->body.symbol.type = bool_T;
-     false_K->body.symbol.Cname = "0";
+     false_K->body.symbol.Cname = "false";
      void_T = basictype(void_K);
      returns_T = basictype(returns_K);
      exits_T = basictype(exits_K);
@@ -175,7 +175,7 @@ void checkfordeferredsymbols(void){
 	  node s = CAR(p);
 	  assertpos(s->tag == symbol_tag,s);
 	  if (s->body.symbol.flags & errmsg_given_F) continue;
-	  bool def = !!(s->body.symbol.flags & (defined_F|import_F));
+	  bool def = s->body.symbol.flags & (defined_F|import_F);
 	  bool dec = type(s) != deferred__T;
 	  if (!def && !dec)
 	       errorpos(s,"symbol never defined nor declared");
@@ -298,7 +298,7 @@ char *totoken(char *s){
 	       case '}': laydown("rbrace",&p); break;
 	       case '.': laydown("period",&p); break;
 	       case ',': laydown("comma",&p); break;
-	       default : assert(FALSE);
+	       default : assert(false);
 	       }
 	  assert(p < buf + sizeof(buf));
 	  }

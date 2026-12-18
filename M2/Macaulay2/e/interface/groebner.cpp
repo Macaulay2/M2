@@ -89,10 +89,10 @@ const Matrix *rawKernelOfGB(const Matrix *M)
 ///////////////////////////////////////////////////////////////////////////////////
 Computation /* or null */ *IM2_GB_make(
     const Matrix *m,
-    M2_bool collect_syz,
+    bool collect_syz,
     int n_rows_to_keep,
     M2_arrayint gb_weights,
-    M2_bool use_max_degree,
+    bool use_max_degree,
     int max_degree,
     int algorithm,
     int strategy,
@@ -122,13 +122,13 @@ Computation /* or null */ *IM2_GB_make(
 }
 
 Computation /* or null */ *IM2_res_make(const Matrix *m,
-                                        M2_bool resolve_cokernel,
+                                        bool resolve_cokernel,
                                         int max_level,
-                                        M2_bool use_max_slanted_degree,
+                                        bool use_max_slanted_degree,
                                         int max_slanted_degree,
                                         int algorithm,
                                         int strategy,
-                                        M2_bool parallelizeByDegree)
+                                        bool parallelizeByDegree)
 {
   try
     {
@@ -230,14 +230,14 @@ Computation /* or null */ *rawGroebnerWalk(const Matrix *gb,
 
 Computation /* or null */ *IM2_Computation_set_stop(
     Computation *G,
-    M2_bool always_stop,
+    bool always_stop,
     M2_arrayint degree_limit,
     int basis_element_limit,
     int syzygy_limit,
     int pair_limit,
     int codim_limit,
     int subring_limit,
-    M2_bool just_min_gens,
+    bool just_min_gens,
     M2_arrayint length_limit) /* TODO */
 /* LongPolynomial, Sort, Primary, Inhomogeneous, Homogeneous */
 /* Res: SortStrategy, 0, 1, 2, 3 ?? */
@@ -447,10 +447,10 @@ const Matrix /* or null */ *rawGBMatrixRemainder(Computation *C,
   }
 }
 
-M2_bool IM2_GB_matrix_lift(Computation *C,
-                           const Matrix *m,
-                           const Matrix /* or null */ **result_remainder,
-                           const Matrix /* or null */ **result_quotient)
+bool IM2_GB_matrix_lift(Computation *C,
+                        const Matrix *m,
+                        const Matrix /* or null */ **result_remainder,
+                        const Matrix /* or null */ **result_quotient)
 {
   try
     {
@@ -593,7 +593,7 @@ int IM2_Resolution_status(Computation *C,
 enum ComputationStatusCode IM2_Resolution_status_level(
     Computation *C,
     int level,
-    M2_bool minimize,
+    bool minimize,
     int *complete_up_through_this_degree)
 {
   (void) C;

@@ -15,14 +15,14 @@ ResolutionComputation::ResolutionComputation() {}
 ResolutionComputation::~ResolutionComputation() {}
 ResolutionComputation *ResolutionComputation::choose_res(
     const Matrix *m,
-    M2_bool resolve_cokernel,
+    bool resolve_cokernel,
     int max_level,
-    M2_bool use_max_slanted_degree,
+    bool use_max_slanted_degree,
     int max_slanted_degree,
     int algorithm,
     int strategy,
     int numThreads,  // only used for algorithms supporting parallelism.  0 means use TBB default.
-    M2_bool parallelizeByDegree) // only used for algorithms supporting parallelism.  0 means use TBB default.
+    bool parallelizeByDegree) // only used for algorithms supporting parallelism.  0 means use TBB default.
 {
   // The following modification is because some algorithms do not work if
   // max_level is 0.

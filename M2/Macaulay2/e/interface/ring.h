@@ -180,14 +180,14 @@ const Ring /* or null */ *rawARingTower2(const Ring *R1,
 const Ring /* or null */ *rawARingTower3(const Ring *R1,
                                          engine_RawRingElementArray eqns);
 
-M2_bool IM2_Ring_is_field(const Ring *K); /* drg: connected rawIsField*/
+bool IM2_Ring_is_field(const Ring *K); /* drg: connected rawIsField*/
 /* Returns true if K is a field, or has been declared to be one.
    In the latter case, if an operation shows that K cannot be a field,
    then this function will thereafter return false, and
    rawGetNonUnit(K) can be used to obtain a non-unit, if one
    has been found. */
 
-M2_bool IM2_Ring_declare_field(const Ring *K);
+bool IM2_Ring_declare_field(const Ring *K);
 /* drg: connected rawDeclareField*/
 /* Declare that K is a field.  The ring K can then be used as the coefficient
    ring for computing Groebner bases,etc.  If false is returned, then
@@ -235,7 +235,7 @@ bool findConwayPolynomial(long charac,
 M2_arrayintOrNull rawConwayPolynomial(
     long charac,
     long deg,
-    M2_bool find_random_if_no_conway_poly_available);
+    bool find_random_if_no_conway_poly_available);
 
 #  if defined(__cplusplus)
 }

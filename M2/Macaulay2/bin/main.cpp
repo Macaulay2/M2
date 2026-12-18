@@ -81,8 +81,8 @@ int main(/* const */ int argc, /* const */ char *argv[], /* const */ char *env[]
 
   system_cpuTime_init();
 
-  abort_jmp.is_set = FALSE;
-  interrupt_jmp.is_set = FALSE;
+  abort_jmp.is_set = false;
+  interrupt_jmp.is_set = false;
 
   signal(SIGPIPE,SIG_IGN); /* ignore the broken pipe signal */
 
@@ -175,7 +175,7 @@ void* interpFunc(ArgCell* vargs)
   interp_setupargv();
 
   SETJMP(abort_jmp.addr); /* longjmp to this point when aborted */
-  abort_jmp.is_set = TRUE;
+  abort_jmp.is_set = true;
 
   signal(SIGSEGV, segv_handler);  /* dump the stack trace and exit */
   signal(SIGUSR1, trace_handler); /* log the stack trace to file */
@@ -249,7 +249,7 @@ void interrupt_handler(int sig) {
 
       if (isatty(STDIN) && isatty(STDOUT)) {
 
-	while (TRUE) {
+	while (true) {
 	  char buf[10];
 	  printf("\nExit (y=yes/n=no/a=abort/b=backtrace)? ");
 	  fflush(stdout);
@@ -269,8 +269,8 @@ void interrupt_handler(int sig) {
 	      interrupts_clearAlarmedFlag();
 	      interrupts_clearInterruptFlag();
 
-	      interrupts_interruptPending = FALSE;
-	      interrupts_interruptShield = FALSE;
+	      interrupts_interruptPending = false;
+	      interrupts_interruptShield = false;
 
 	      interrupts_determineExceptionFlag();
 	      LONGJUMP(abort_jmp.addr);
@@ -300,7 +300,7 @@ void interrupt_handler(int sig) {
     } else {
 
       if (THREADLOCAL(interrupts_interruptShield, bool)) {
-	THREADLOCAL(interrupts_interruptPending, bool) = TRUE;
+	THREADLOCAL(interrupts_interruptPending, bool) = true;
       } else {
 	if (THREADLOCAL(tokens_stopIfError, bool)) {
 	  int interruptExit = 2; /* see also interp.d */

@@ -679,7 +679,7 @@ class PathTracker : public MutableEngineObject
   Matrix* solutions;        /**< \brief Matrix of solutions passed to top level */
 
   // parameters
-  M2_bool is_projective;
+  bool is_projective;
   gmp_RR init_dt, min_dt;
   gmp_RR dt_increase_factor, dt_decrease_factor;
   int num_successes_before_increase;
@@ -720,7 +720,7 @@ class PathTracker : public MutableEngineObject
 
   // raw "friends"
   friend void rawSetParametersPT(PathTracker* PT,
-                                 M2_bool is_projective,
+                                 bool is_projective,
                                  gmp_RR init_dt,
                                  gmp_RR min_dt,
                                  gmp_RR dt_increase_factor,
@@ -735,7 +735,7 @@ class PathTracker : public MutableEngineObject
       StraightLineProgram* slp_pred,
       StraightLineProgram* slp_corr,
       const Matrix* start_sols,
-      M2_bool is_projective,
+      bool is_projective,
       gmp_RR init_dt,
       gmp_RR min_dt,
       gmp_RR max_dt,

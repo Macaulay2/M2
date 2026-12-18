@@ -5,8 +5,6 @@
 #include <stdarg.h>
 #define ERROR (-1)
 #define STDERR 2
-#define TRUE 1
-#define FALSE 0
 
 static char errfmt[] = "%s:%d:%d: %s";
 static char errfmtnc[] = "%s:%d: %s";

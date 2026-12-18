@@ -6,8 +6,8 @@
 #include "grammar.h"
 #include "getmem.h"
 int ERRLIMIT = 64;
-int abs_links = TRUE;
-int verbose = FALSE;
+bool abs_links = true;
+bool verbose = false;
 extern FILE *yyin, *yyout;
 extern int yyparse(void);
 #ifndef NDEBUG
@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
   /*    yydebug = 1; */
 # endif
   GC_init();
-  while (TRUE) {
+  while (true) {
     if (argc > i+1 && 0 == strcmp("--root",argv[i])) {
       rootname = argv[i+1];
       i += 2;
@@ -127,11 +127,11 @@ int main(int argc, char **argv) {
       i++;
     }
     else if (argc > i && 0 == strcmp("--no-absolute-links",argv[i])) {
-      abs_links = FALSE;
+      abs_links = false;
       i++;
     }
     else if (argc > i && 0 == strcmp("--verbose",argv[i])) {
-      verbose = TRUE;
+      verbose = true;
       i++;
     }
     else if (argc > i && 0 == strcmp("--help",argv[i])) {

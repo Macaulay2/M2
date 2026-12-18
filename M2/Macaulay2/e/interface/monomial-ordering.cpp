@@ -32,7 +32,7 @@ MonomialOrdering* rawNClexMonomialOrdering(int nvars)
   return MonomialOrderings::NCLex(nvars);
 }
 
-MonomialOrdering* rawPositionMonomialOrdering(M2_bool upOrDown)
+MonomialOrdering* rawPositionMonomialOrdering(bool upOrDown)
 {
   return upOrDown ? MonomialOrderings::PositionUp() : MonomialOrderings::PositionDown();
 }

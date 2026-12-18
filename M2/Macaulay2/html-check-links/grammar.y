@@ -139,8 +139,8 @@ static void yyerror(char *s) {
      }
 
 static int strseg(char *s, char *t) {
-  while (*t) if (*s++ != *t++) return FALSE;
-  return TRUE;
+  while (*t) if (*s++ != *t++) return false;
+  return true;
 }
 
 static void demangle_error(char *msg,char *s) {
