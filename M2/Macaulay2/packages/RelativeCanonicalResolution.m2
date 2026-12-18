@@ -70,10 +70,10 @@ factorsPoly (RingElement) := (f) -> (
 coordinatesPoly = method()
 coordinatesPoly (RingElement) := (l) -> ( 
      S := ring l;
-     if rank source (coefficients(l))#0 == 2 then
-     matrix{{-(coefficients l)_1_(1,0), (coefficients l)_1_(0,0)}}
-     else if sub((coefficients(l))#0,S) - map(S^1,S^1,(entries vars S)_0#0) == 0 then matrix{{0,1}}
-     else if sub((coefficients(l))#0,S) - map(S^1,S^1,(entries vars S)_0#1) == 0 then matrix {{1,0}}	  
+     (M,C) := coefficients(l,CoefficientRing => S);
+     if rank source M == 2 then matrix{{-C_(1,0), C_(0,0)}}
+     else if M - map(S^1,S^1,(entries vars S)_0#0) == 0 then matrix{{0,1}}
+     else if M - map(S^1,S^1,(entries vars S)_0#1) == 0 then matrix{{1,0}}
      ); 
  
 

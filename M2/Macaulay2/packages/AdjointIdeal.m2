@@ -342,7 +342,7 @@ gl:=substitute(ib,RE);
 n:=rank source ib;
 -- the coefficient matrix mR of the integral basis
 perm:=(entries(matrix({deepSplice({-(n-1)..0})})*-1))#0;
-mR:=(transpose(coefficients(gl,Variables=>{R_0}))#1)_perm;
+mR:=(transpose(coefficients(gl,Variables=>{RE_0}))#1)_perm;
 mRI:=(substitute(mR,QRx))^-1;
 traceMatrix(ib,mRI,{A,R,RE,QRx}));
 --traceMatrix(I,ib)

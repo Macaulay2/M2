@@ -1853,26 +1853,21 @@ static vec coeffs_of_vec(exponent_table *E,
 }
 
 Matrix /* or null */ *Matrix::coeffs(M2_arrayint vars,
-                                     const Matrix *monoms) const
+                                     const Matrix *monoms,
+                                     bool checkMonomials) const
 {
-  // Given an array_ of variable indices, 'vars', and given
-  // that 'monoms' and 'this' both have one row, makes a matrix
-  // having number of rows = ncols(monoms),
-  //        number of cols = ncols(this),
-  // whose (r,c) entry is the coefficient (in the other variables)
-  // of this[0,c] in the monomial monoms[0,r].
+  if (monoms->get_ring() != get_ring() || monoms->n_rows() != n_rows())
+    {
+      ERROR("expected 'Monomials' over the input ring with the same number of rows");
+      return nullptr;
+    }
 
-  // Step 0: Do some error checking
+  // Each monomial column supplies a monomial and a row of this matrix.
   const PolynomialRing *P = get_ring()->cast_to_PolynomialRing();
   if (P != nullptr)
     {
       int nvars = P->n_vars();
       int nelements = monoms->n_cols();
-      if (monoms->n_rows() != n_rows())
-        {
-          ERROR("expected matrices with the same number of rows");
-          return nullptr;
-        }
       for (unsigned int i = 0; i < vars->len; i++)
         if (vars->array[i] < 0 || vars->array[i] >= nvars)
           {
@@ -1886,23 +1881,39 @@ Matrix /* or null */ *Matrix::coeffs(M2_arrayint vars,
 
       // The extra size in monomial refers to the component:
       exponent_table *E = exponent_table_new(nelements, 1 + vars->len);
-      exponent EXP = newarray_atomic(int, nvars);
+      std::vector<int> exp(nvars);
+      auto K = P->getCoefficients();
       for (int i = 0; i < nelements; i++)
         {
-          vec v = monoms->elem(i);
+          const auto v = monoms->elem(i);
           if (v == nullptr)
             {
-              ERROR("expected non-zero column");
+              ERROR("expected nonzero 'Monomials' columns");
               return nullptr;
             }
-          ring_elem f = v->coeff;
-          const_monomial m = P->lead_flat_monomial(f);
-          P->getMonoid()->to_expvector(m, EXP);
+          const auto f = v->coeff.get_poly();
+          if (checkMonomials &&
+              (v->next != nullptr || f->next != nullptr || !K->is_equal(f->coeff, K->one())))
+            {
+              ERROR("expected a monic monomial in one row of each 'Monomials' column");
+              return nullptr;
+            }
+          P->getMonoid()->to_expvector(f->monom, exp.data());
 
           // grab only that part of the monomial we need
           exponent e = newarray_atomic(int, 1 + vars->len);
-          get_part_of_expvector(vars, EXP, v->comp, e);
-          exponent_table_put(E, e, i + 1);
+          get_part_of_expvector(vars, exp.data(), v->comp, e);
+          if (checkMonomials &&
+              std::any_of(exp.begin(), exp.end(), [](int power) { return power != 0; }))
+            {
+              ERROR("expected 'Monomials' to use only the selected variables");
+              return nullptr;
+            }
+          if (exponent_table_put(E, e, i + 1) != 0 && checkMonomials)
+            {
+              ERROR("expected distinct 'Monomials' columns");
+              return nullptr;
+            }
         }
 
       // Step 2: for each vector column of 'this'
@@ -1912,6 +1923,7 @@ Matrix /* or null */ *Matrix::coeffs(M2_arrayint vars,
       for (int i = 0; i < n_cols(); i++)
         mat.append(coeffs_of_vec(E, vars, rows(), elem(i)));
 
+      exponent_table_free(&E);
       return mat.to_matrix();
     }
   const M2FreeAlgebraOrQuotient* Q = dynamic_cast<const M2FreeAlgebraOrQuotient*>(get_ring());

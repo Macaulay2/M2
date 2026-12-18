@@ -1304,7 +1304,7 @@ getBoundaryPreimage (DGAlgebra,List) := (A,boundaryList) -> (
    local retVal;
    isBoundary := true;
    if Anbasis == {} then retVal = 0 else (
-      boundaryVec := (coefficients(matrix{boundaryList}, Monomials => Anbasis))#1;
+      boundaryVec := last coefficients(matrix{boundaryList}, Monomials => Anbasis, CoefficientRing => A.natural);
       degreeList := apply(degrees target boundaryVec, l -> -drop(l,1));
       boundaryVec = map((A.ring)^degreeList,(A.ring)^(rank source boundaryVec), sub(boundaryVec,A.ring));
       retVal = boundaryVec // dnplus1;
@@ -1660,7 +1660,9 @@ toComplexMap (DGAlgebraMap,ZZ) := opts -> (f,n) -> (
       -- sVars is so that the coefficients are in the same order as the generators
       -- chosen in pushForward
       h2 := map(R,Tbar,matrix map(R^1,R^(numgens S),0_R) | matrix {gens R});
-      entriesOverR := apply(entries sCoeffMatrix, row -> h2(last coefficients(matrix{row / h}, Variables=>take(gens Tbar, numgens R),Monomials=>sVars)));
+      -- The first block is the target's variables. Use indices since J can identify generators.
+      sIndices := toList(0..numgens S-1);
+      entriesOverR := apply(entries sCoeffMatrix, row -> h2(last coefficients(matrix{row / h}, Variables=>sIndices,Monomials=>sVars)));
       sPushForward := pushForward(f.ringMap,source bDiff);
       sRank := rank target first entriesOverR;
       rRank := rank source aDiff;
@@ -1683,12 +1685,13 @@ pushForward(RingMap,Matrix) := opts -> (f,M) -> (
    if (Tbar =!= S) then I = image matrix {drop(gens Tbar,numgens S)};
    Tbarbar := Tbar/I;
    phi := map(Tbar,Tbarbar);
-   h := map(Tbar,S,matrix {take(gens Tbar,numgens R)});
+   h := map(Tbar,S,matrix {take(gens Tbar,numgens S)});
    sVars := (flatten entries basis Tbarbar) / (z -> phi(z));
    -- sVars is so that the coefficients are in the same order as the generators
    -- chosen in pushForward (is this true?)
    h2 := map(R,Tbar,matrix map(R^1,R^(numgens S),0_R) | matrix {gens R});
-   MEntriesOverR := apply(entries M, row -> apply(row, p -> h2(last coefficients(matrix{h(p)*sVars}, Variables=>take(gens Tbar, numgens R),Monomials=>sVars))));
+   sIndices := toList(0..numgens S-1);
+   MEntriesOverR := apply(entries M, row -> apply(row, p -> h2(last coefficients(matrix{h(p)*sVars}, Variables=>sIndices,Monomials=>sVars))));
    targetM := pushForward(f,target M,opts);
    sourceM := pushForward(f,source M,opts);
    sRank := #sVars;

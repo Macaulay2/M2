@@ -311,9 +311,9 @@ dual(Character,RingMap) := Character => alexopts >> o -> (c,phi) -> (
     -- create hash table for raw dual
     H := applyPairs(c.characters,
 	(k,v) -> (
-	    (M,C) := coefficients v;
+	    (M,C) := coefficients(v,CoefficientRing=>F);
 	    M = inv M;
-	    C = promote(phi(lift(C,F)),DR);
+	    C = promote(phi C,DR);
 	    -- M2 1.26.06 changes degrees of M*C
 	    -- use map to set those degrees back to 0
 	    (-k, map(DR^1,DR^(numColumns C),M*C))
@@ -396,7 +396,7 @@ Character ^ List := Character => (c,degs) -> (
 	mons := apply(exps, e -> DR_e);
 	-- extract those monomials from character
 	H := applyValues(c.characters, v -> (
-		(M,C) := coefficients(v,Monomials=>mons);
+		(M,C) := coefficients(v,Monomials=>mons,CoefficientRing=>DR);
 		M*C
 		)
 	    );
@@ -1420,7 +1420,7 @@ prepCharacter := c -> c.cache.print ??= (
 	    m := first mons;
 	    d := c.degreeRepresentative first exponents m;
 	    orbit := select(mons, f -> c.degreeRepresentative first exponents f == d);
-	    C := lift(last coefficients(raw, Monomials=>orbit),F);
+	    C := last coefficients(raw,Monomials=>orbit,CoefficientRing=>F);
 	    h#(k,d) = matrix{toList (numRows C:1_F)} * C;
 	    mons = mons - set(orbit);
 	    );
@@ -1494,7 +1494,7 @@ prepDecomposition := D -> D.cache.print ??= (
 	    m := first mons;
 	    d := D.degreeRepresentative first exponents m;
 	    orbit := select(mons, f -> D.degreeRepresentative first exponents f == d);
-	    C := lift(last coefficients(raw, Monomials=>orbit),F);
+	    C := last coefficients(raw,Monomials=>orbit,CoefficientRing=>F);
 	    h#(k,d) = matrix{toList (numRows C:1_F)} * C;
 	    mons = mons - set(orbit);
 	    );

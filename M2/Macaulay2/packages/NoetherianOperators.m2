@@ -196,7 +196,7 @@ nextTDD (ZZ,TruncDualData,Number) := opts -> (d,H,t) -> (
         H.BMmatrix = M; H.BMintegrals = E;
         H.BMcoefs = myKernel(M, opts, Tolerance=>t);
         --print(M,H.BMcoefs);
-        I := basisIndices(last coefficients E*H.BMcoefs, t);
+        I := basisIndices(last coefficients(E*H.BMcoefs, CoefficientRing => ring E), t);
         H.BMbasis = submatrix(H.BMcoefs, I);
         H.dBasis = if H.syl then dehomog(E*H.BMcoefs) else H.dBasis | E*H.BMcoefs;
         if numcols H.BMcoefs == 0 then break;
@@ -1037,11 +1037,9 @@ noetherianOperatorsViaMacaulayMatrix (Ideal) := List => true >> opts -> (I) -> n
 liftColumns = (M,R') -> (
     if instance(ultimate(coefficientRing, ring M), InexactField) then return sub(M,R');
 	cols := transpose entries M;
+    coeffs := f -> flatten entries last coefficients(f, CoefficientRing => coefficientRing ring f);
     lcms := cols / (col -> (
-    	col / 
-    	flatten @@ entries @@ last @@ coefficients // 
-    	flatten / 
-    	(c -> lift(c, coefficientRing ring c)) /
+        col / coeffs // flatten /
     	denominator //
     	lcm
     	));
@@ -1515,7 +1513,7 @@ reducedNoetherianOperators (Module, Module, Ideal) := List => true >> opts -> (a
 
     punctualDual := M -> (
         diffMat := diff(transpose gens M, mons);
-        coe := last coefficients(diffMat);
+        coe := last coefficients(diffMat, CoefficientRing => ring diffMat);
         kernel sub(coe, coefficientRing S)
     );
     

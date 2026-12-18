@@ -44,7 +44,7 @@ toDividedPowers RingElement := p -> (
     --where a^(n) is represented as a^n.
     S := ring p;
     sub0 := map(S,S,0_S*vars S);
-    (monoms, coeffs) := coefficients p;
+    (monoms, coeffs) := coefficients(p,CoefficientRing=>S);
     D := sub0 diff(monoms, transpose monoms);
     (flatten entries (monoms*D*coeffs))_0
 )
@@ -61,7 +61,7 @@ fromDividedPowers RingElement := p -> (
     --and changes it to a polynomial written in the monomial basis.
     S := ring p;
     sub0 := map(S,S,0_S*vars S);
-    (monoms, coeffs) := coefficients p;
+    (monoms, coeffs) := coefficients(p,CoefficientRing=>S);
     D := sub0 diff(monoms, transpose monoms);
     (flatten entries (monoms*(inverse D)*coeffs))_0
 )

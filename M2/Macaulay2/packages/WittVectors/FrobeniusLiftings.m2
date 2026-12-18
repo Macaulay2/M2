@@ -101,7 +101,10 @@ createEquations(ZZ, Ideal) := opts -> (d, I) -> (
     C := ((ZZ/p)[gens T|gens Bcc])[gens S];
     Cflatmap := inverse last flattenRing(C);
     Cflat := source Cflatmap;
-    J := sub(ideal for j in constraint_* list (inverse Cflatmap)( ideal last coefficients Cflatmap sub(j, Cflat)), Cflat);
+    J := sub(ideal for j in constraint_* list (
+        coeffs := last coefficients(Cflatmap sub(j, Cflat), CoefficientRing => C);
+        (inverse Cflatmap) ideal coeffs
+    ), Cflat);
     elimList := (for i in gens Bcc list sub(i, Cflat)) | (for i in gens S list sub(i, Cflat));
     sub(eliminate(elimList, J), (ZZ/p)[gens T])
 )

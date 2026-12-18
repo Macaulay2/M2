@@ -115,7 +115,7 @@ flattener = (I, m) -> (
      J := substitute(I,RU);
      -- Collect lead coefficients of GB
      leads := leadTerm(1,generators gb J);
-     ret := coefficients(leads, Variables => toList(0..n-d-1));
+     ret := coefficients(leads, Variables => toList(0..n-d-1), CoefficientRing => RU);
      -- coefficients returns two things.  The first is the
      -- list of coefficients.  The second is the 
      -- corresponding list of monomials.

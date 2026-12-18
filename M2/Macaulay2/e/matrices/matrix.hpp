@@ -139,7 +139,8 @@ class Matrix : public EngineObject
 
   // Matrix /* or null */ *coeffs(const int *vars, Matrix *&result_monoms) const;
 
-  Matrix /* or null */ *coeffs(M2_arrayint vars, const Matrix *monoms) const;
+  Matrix /* or null */ *coeffs(M2_arrayint vars, const Matrix *monoms,
+                              bool checkMonomials) const;
 
   Matrix /* or null */ *monomials(M2_arrayint vars) const;
 

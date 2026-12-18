@@ -164,6 +164,17 @@ Number - Vector := RingElement - Vector := (r,v) -> vector(r - matrix v)
      symbol cache => new CacheTable
      }
 
+columnShiftedSource := (n, dif) -> (
+     N := source n;
+     if not isFreeModule N then return null;
+     labels := hashTable apply(#dif, i -> dif#i => i);
+     cols := rawMatrixColumnLabels(raw n, toSequence apply(dif, d -> labels#d));
+     if cols === null then return null;
+     ds := degrees N;
+     -- A zero column imposes no constraint on its source degree.
+     shifted := apply(ds, cols, (d, i) -> if i == -1 then d else d + dif#i);
+     if shifted === ds then N else (ring N)^(-shifted))
+
 Matrix * Matrix := Matrix => (m,n) -> (
      if source m === target n then (
 	  M := target m;
@@ -196,7 +207,12 @@ Matrix * Matrix := Matrix => (m,n) -> (
 	  then error "maps not composable";
 	  dif := degrees P - degrees Q;
 	  deg := degree m + degree n;
-	  if #dif > 0 then if same dif then N = N ** S^{-dif#0} else deg = toList (degreeLength S:0);
+	  if #dif > 0 then (
+	       if same dif then N = N ** S^{-dif#0}
+	       else (
+		    N' := columnShiftedSource(n, dif);
+		    if N' === null then deg = toList (degreeLength S:0) else N = N';
+		    ));
 	  f := m.RawMatrix * n.RawMatrix;
 	  f = rawMatrixRemake2(rawTarget f, rawSource f, deg, f, 0);
 	  f = reduce(M,f);

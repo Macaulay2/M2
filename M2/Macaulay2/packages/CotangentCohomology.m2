@@ -139,7 +139,7 @@ arborescentResolution (ArborescentResolution,ZZ) := ArborescentResolution => opt
 
 --replaces any polynomial with the terms of degree at most 1
 degreeOnePart := f->(
-    C := coefficients f;
+    C := coefficients(f,CoefficientRing=>ring f);
     pL := positions(flatten entries C_0,i->member(i,{1_(ring f)}|gens ring f));
     (((C_0)_pL)*(C_1)^pL)_(0,0))
 
