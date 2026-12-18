@@ -139,6 +139,12 @@ F = frac (ZZ[x,y]/x^2)
 try (1_F/x)^2
 assert( getNonUnit F === x )
 
+clearAll
+frac(QQ[a,b])
+assert ( a == denominator(b/a) )
+assert ( b == numerator(b/a) )
+assert ( 1 == numerator(b/b) )
+
 end
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/packages/Macaulay2Doc/test frac.out"

@@ -61,3 +61,15 @@ gives (gave) this:  fixed 11/7/08
     o7 : Sequence
 
 The difference between the two fields is that the larger one is constructed without using rawGaloisField
+
+R = ZZ/5[t]/(t^2+t+1)
+assert (not isPrimitive t)
+assert isPrimitive (t-1)
+assert (not isPrimitive 0_R)
+
+L = ZZ/5[t]
+M = L/(t^2+t+1)
+G = GF(M,Variable => v,PrimitiveElement => t-1)
+assert( lift(v,M) + 1 == lift (v+1,M) )
+assert( lift(v^6,M) == (lift(v,M))^6 )
+assert( lift(v^7,M) == (lift(v,M))^7 )

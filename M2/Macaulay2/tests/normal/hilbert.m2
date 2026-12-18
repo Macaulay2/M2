@@ -86,3 +86,16 @@ assert(truncateSeries(3, {1,1}, Divide{1_R,Product{Power{1+x,1},Power{1-y,1}}}) 
 -- used to crash M2 (#4100)
 R = QQ[]
 assert(zero poincare ideal 1_R)
+
+scan(3, n -> scan(-3 .. 3, d -> (
+    h := projectiveHilbertPolynomial(n,d);
+    scan(3, i -> assert( h i === binomial(n+d+i,n) )))))
+
+R = ZZ/101[a,b,c]/c^4
+assert ( genera R == {3,3} )
+assert ( genus R == 3 )
+assert ( eulers R == {-2,4} )
+assert ( euler R == -2 )
+R = ZZ/101[a,b,c]/c^3
+assert ( genera R == {1,2} )
+assert ( eulers R == {0,3} )

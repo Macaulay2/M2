@@ -2411,3 +2411,121 @@ TEST ///
   C9 = constantStrand(C, 9)
   assert isWellDefined C9
 ///
+
+TEST ///
+  R = QQ[x,y,z]
+  C = res coker vars R
+  D = C ++ C
+  assert(D^[0] * D_[0] == id_C)
+  assert(ker D_[0] == 0)
+  assert(prune coker D_[0] == C)
+  assert(prune image D_[0] == C)
+  assert(prune coimage D_[0] == C)
+///
+
+TEST ///
+  R=ZZ/101[a..d]
+  C=resolution cokernel vars R
+  D = C ++ C[1] ++ C[2]
+  assert(betti D == betti C + betti C[1] + betti C[2])
+  assert( degree HH_1 D === 0 )
+  assert( degree HH_0 D === 1 )
+  assert( degree HH_-1 D === 1 )
+  assert( degree HH_-2 D === 1 )
+///
+
+TEST ///
+  R = ZZ/101[a..c]
+  I = image vars R
+  J = image symmetricPower (2,vars R)
+  g = extend( resolution (R^1/I), resolution (R^1/J), id_(R^1))
+  E = cone g
+  assert isWellDefined E
+  assert(apply(5, i -> rank E_i) == {1,4,9,9,3})
+  assert all({0,2,3}, i -> HH_i E == 0)
+  assert(dim HH_1 E == 0 and degree HH_1 E == 3)
+///
+
+TEST ///
+  -- here we test the commutativity of the pentagon of associativities!
+  C = QQ^1[0] ++ QQ^1[-1]
+  assert(
+       (tensorAssociativity(C,C,C) ** C) * tensorAssociativity(C,C**C,C) * (C ** tensorAssociativity(C,C,C))
+       ==
+       tensorAssociativity(C**C,C,C) * tensorAssociativity(C,C,C**C)
+       )
+///
+
+TEST ///
+  R = ZZ/101[a,b,c,d]
+  f = matrix {{c^3-b*d^2, b*c-a*d, b^3-a^2*c, a*c^2-b^2*d}}
+  M = cokernel f
+  assert( codim M === 2 )
+  assert( dim M === 2 )
+  E = Ext^2(M, R^1)
+  T = (degreesRing R)_0
+  p = poincare E
+  assert ( p == 3*T^(-3)-5*T^(-2)+1*T^(-1)+1 )
+  assert( dim E === 2 )
+  assert( dim Ext^1(M,R^1) === -1 )
+  -- assert ( poincare prune Ext^2(M,M) == (4T^-3 + 2T^-2 - 5T^-1 + 3) (1 - T)^2 )
+
+  F = Ext^3(M, R^1)
+  assert( dim F === 0 )
+  assert( degree F === 1 )
+
+  assert( Ext^4(M,R^1) == 0 )
+
+  k = cokernel vars R
+  N = cokernel matrix {{1_R}}
+  assert( dim Ext^2(N,k) === -1 )
+
+  g = vars R
+  P = (image g) / (image matrix {{a^2, b^2, c^2, d^2}})
+
+  assert( degree Hom(P,k) === 4 )
+  assert( degree P === 15 )
+  assert( dim P === 0 )
+  assert( pdim P === 4 )
+
+  assert( degree Ext^4(P,P) === 15 )
+
+  assert(degree(image g / image(g**g**g)) == 14)
+///
+
+TEST ///
+  eg1 = () -> (
+    R = ZZ/101[a..d];
+    m = matrix {{a*d - b*c, a^2*c - b^3, c^3 - b*d^2, a*c^2 - b^2*d}};
+    C = resolution cokernel m;
+    E2 = Ext^2(cokernel m, R)
+    )
+  eg1()
+  assert(apply(4, i -> rank C_i) == {1,4,4,1})
+  assert(dim E2 == 2)
+
+  eg2 = () -> (
+    -- gbTrace = 3;
+    R = ZZ/101[a..f];
+    m = matrix {{a*b*c - d*e*f, a*b*d - c*e*f, a*e*f - b*c*d}};
+    C = resolution cokernel m;
+    -- topComponents m
+    )
+  eg2()
+  assert(HH_0 C == cokernel m)
+  assert(apply(4, i -> rank C_i) == {1,3,4,2})
+///
+
+TEST ///
+  Q = ZZ/101[x,y]
+  I = ideal(x^3,y^5)
+  R = Q/I
+  N = cokernel random (R^3, R^{2:-2})
+  M = cokernel random (R^3, R^{2:-2})
+  E = Ext(N,M)
+  scan(4, d -> (
+       bd := basis Ext^d(N,M);
+       assert(
+            tally splice apply(-10..10,i -> rank source basis({-d,i},E) : {i}) ===
+            tally apply(rank source bd, i -> degree bd_i))))
+///

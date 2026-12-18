@@ -229,3 +229,35 @@ basis({3},oo)
 R = QQ[x,y,z]/(x^3,y^2,z^5);                                                                           
 basis(-infinity,4,R)                                                                                   
 basis(5,infinity,R)                                                                                   
+
+-- Using this for basis(d, f), where f is a map of modules
+R = ZZ/101[a..d]
+M = matrix"a,b;c,d"
+-- let's compute basis(1,M):
+G = source M
+F = target M
+monsF = basis(1,F)
+monsG = basis(1,G)
+assert(last coefficients(M * monsG, Monomials=>monsF) == matrix basis(1,M)) -- this is it!
+
+-- Another example
+R = ZZ/101[a..e]
+I = ideal"ab,bc,cd,de,ea"
+S = reesAlgebra I
+T = ambient S
+L = ideal S
+describe S
+C = res L
+f = C.dd_2
+f1 = basis(1,target f)
+f2 = basis(1,source f)
+assert(last coefficients(f * f2, Monomials=>f1) == matrix basis(1,f))
+f * f2
+f
+f2
+
+f = C.dd_1
+f1 = basis(2,target f)
+f2 = basis(2,source f)
+assert(last coefficients(f * f2, Monomials=>f1) == matrix basis(2,f))
+f * f2

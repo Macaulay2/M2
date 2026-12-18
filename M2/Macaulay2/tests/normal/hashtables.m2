@@ -42,6 +42,9 @@ assert(select(2, x, odd) == set {1, 3})
 
 assert(hashTable ((0, 1), (1, 2)) === hashTable {(0, 1), (1, 2)})
 
+assert( toString tally {1,1,1,2,1,3,2} === "new Tally from {1 => 4, 2 => 2, 3 => 1}" )
+assert( tally {1,1,1,2,1,3,2} === new Tally from {(1,4),(2,2),(3,1)} )
+
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/packages/Macaulay2Doc/test hashtables.out"
 -- End:
