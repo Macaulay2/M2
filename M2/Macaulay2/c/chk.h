@@ -9,7 +9,7 @@ node chklist(node e, scope v);
 void init_chk(void);
 extern node headerstrings;
 extern node declarationsstrings;
-void printtypecodes();
+void printtypecodes(void);
 node leftOperator(node);
 node rightOperator(node);
 node prefixOperator(node);
