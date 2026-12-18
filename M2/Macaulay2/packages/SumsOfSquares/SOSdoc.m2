@@ -216,6 +216,12 @@ doc /// -- SDPResult
       Text
         The fields can be extracted with the operator @TO symbol #@.
         The field {\tt Parameters} is null if the problem has no parameters.
+        The moment matrix is a solution of the dual semidefinite program; its rows and columns
+        are indexed by the monomials, like those of the Gram matrix.
+        A monomial whose diagonal entry is zero in every Gram matrix is removed before the solver is called.
+        The rows and columns of such monomials are zero in the Gram matrix and in the moment matrix.
+        If one of them is a variable of an optimization problem, the moment matrix is the one of the problem with all monomials
+        (or null if the solver fails on that problem), so that @TO recoverSolution@ finds the moments of the variables.
       Example
         sol#GramMatrix
       Text
@@ -698,6 +704,9 @@ doc /// --recoverSolution
         If the monomial vector contains $1$, the point consists of the moments of degree one divided by the moment of $1$
         (for a rational function the moment matrix is scaled by the value of the denominator).
         If the moment matrix is not rank one, a warning is printed and the point might not be optimal.
+        If it is the moment matrix of two points $p$ and $-p$, for example the two minimizers of an even polynomial,
+        the warning is printed and one of the two points is returned.
+        A variable that occurs in the monomial vector without being one of its entries gets no value, and a message lists these variables.
         For a result without moment matrix, the empty list is returned.
       Example
         R = RR[x,y];
