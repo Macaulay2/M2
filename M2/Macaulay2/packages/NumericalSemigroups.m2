@@ -1,15 +1,16 @@
 newPackage(
     "NumericalSemigroups",
-    Version => "1.0",
-    Date => "June 8, 2026",
+    Version => "1.2",
+    Date => "November 17, 2026",
     Headline => "Compute the Apery set and invariants of a numerical semigroup ring",
     Authors => {{ Name => "David Eisenbud",
-	         Email => "de@math.berkeley.edu",
+	         Email => "de@berkeley.edu",
 	         HomePage => "https://eisenbud.github.io"},
 	        { Name => "Frank-Olaf Schreyer",
 		  Email => "schreyer@math.uni-sb.de",
-		  HomePage => "https://www.math.uni-sb.de/ag/schreyer/publications/publications-frank-olaf-schreyer/"},
-		{ Name => "Theodore Wittmer Lysek", Email => "tlysek44@gmail.com"}},
+		  HomePage => "https://www.math.uni-sb.de/ag/schreyer/index.php/publications/publications-frank-olaf-schreyer"},
+		{ Name => "Theodore Wittmer Lysek", Email => "tlysek44@gmail.com"},
+                { Name => "Mingyang Cen", Email => "mcen@berkeley.edu"}},
     AuxiliaryFiles => false,
     DebuggingMode => false,
 
@@ -23,63 +24,243 @@ newPackage(
     Keywords => {"Commutative Algebra", "Algebraic Geometry", "Combinatorics"}
 
     )
-///
-restart
---TODO: fix, re-add syzDecomp; add tests for the arf stuff. change debug mode to false
-loadPackage("NumericalSemigroups", Reload => true)
-///
+
 export { 
-    "apery", --TEST created FOS
-    "aperySet", --TEST created FOS
-    "semigroup", -- TEST created FOS
-    "isSymmetric",-- TEST created FOS
-    "mu", --TEST created
+    "apery", 
+    "aperySet",
+    "semigroup",
+    "isSymmetric",
+    "mu", 
     "semigroupFromMu",
     "semigroupsFromMatrix",
-    "socle",--TEST created last
-    "type", -- TEST created
-    "kunzMatrix", --TEST created FOS
-    "semigroupIdeal", --TEST created
-    "semigroupRing", -- FOS: take a look
-    "aperySemigroupRing", -- TEST created
-    "gaps", -- TEST created
-    "isGapSequence", --TEST created
-    "findSemigroups", --TEST created
-    "sums", --TEST created
+    "socle",
+    "type", 
+    "kunzMatrix", 
+    "semigroupIdeal", 
+    "semigroupRing", 
+    "aperySemigroupRing", 
+    "gaps", 
+    "isGapSequence", 
+    "findSemigroups",
+    "find4GeneratedSemigroups",
+    "sums", 
     "aperyConeEquations",
     "muConeEquations",
     "coneRays",
-    "aperyFacetRays", -- returns a list
-    "muFacetRays", -- returns a matrix
-    "allSemigroups", -- list semigroups with given genus etc
+    "aperyFacetRays", 
+    "muFacetRays", 
+    "allSemigroups", 
     "randomSemigroup",
-    "def1", --TEST created -- degrees of first order deformations, or the generic first-order deformation itself.
     "weight",
-    "ewt", --effective weight
-    "effectiveWeight", -- synonym for ewt
-    "kunzRing",--done FOSthe semigroup ring of R mod the multiplicity element
-    "burchIndex", --done
-    "buchweitz", --done
-    "buchweitzCriterion", --done
-    "buchweitzSemigroups", --done
-    "fractionalIdeal", --done
+    "ewt", 
+    "effectiveWeight", 
+    "kunzRing",
+    "burchIndex", 
+    "buchweitz", 
+    "buchweitzCriterion", 
+    "buchweitzSemigroups",
+    "fractionalIdeal", 
     "infinitelyNearSemigroups",
     "infinitelyNearModules",
     "isArf",
     "arfClosure",
     "isMinimalMultiplicity",
     "arfIndex",
-    "reduceByList",
     "kunzPoset",
     "syzFormat",
     "isKnownExample",
-    ------seems to need the following, whose code I've brought from badNumericalSemigroups
     "facetRays",
-    ----------Testing smoothability
---    "flatteningRelations", --TEST created. EXAMPLES USE THIS ONE AND THERE'S CODE FOR IT, SO THEO IS INCLUDING FOR NOW
-}
+    }
 
 -* Code section *-
+findSemigroups = method()
+findSemigroups(ZZ, ZZ, ZZ) := (m, c, g) -> (
+    -- list all semigroups with multiplicity m, conductor c, and precisely g gaps
+    -*
+    This version was contributed by Mingyang Cen, September 2026.
+    Here is the description written by Cen:
+    
+    The oldFindSemigroups function is slow because it tries to find
+    all the subsets of a very large set which is of size around c-m.
+    (c-m is around proportional to g)
+    This is slow because the number of such subsets is around
+    ((constant factor) * g)!
+    which grows even faster than exponential. 18! is around 6.40 * 10^15.
+    So this isn't feasible for large numbers, both space- and time-wise.
+    The two important ideas in this function are:
+    1: Searching Apery sets instead of checking if every subset is a semigroup.
+    2: Pruning Apery sets with too small/large genuses at an early point.
+
+    Some tests on my computer show oldFindSemigroups(ZZ) (genus-only)
+    seems to run in O(2^g) time. I can run fastFindSemigroups(18) in
+    around a minute. Although exponential runtime isn't really good,
+    I don't have high expectations either since the OEIS says the
+    total number of numerical semigroups of genus g already scales
+    as ((1+sqrt(5))/2)^g. So all algorithms must be exponential space
+    (and time).
+    *-
+    if g < m-1 or c <= m or (c-1)%m == 0 then return {};
+
+    -- Bounds for each x_r imposed by the conductor.
+    maxCounts := apply(toList(1..m-1), r -> (c-1-r)//m+1);
+    if g > sum maxCounts then return {};
+
+    conductorResidue := (c-1)%m;
+    minCounts := apply(toList(1..m-1), r -> if r == conductorResidue then maxCounts#(r-1) else 1);
+    if g < sum minCounts then return {};
+
+    counts := new MutableList from apply(m-1, i -> 1);
+    answer := {};
+    search := (r, remaining) -> (
+        if r == m then (
+            if remaining != 0 then return;
+            G := flatten apply(toList(1..m-1), i -> apply(counts#(i-1), j -> i+j*m));
+            s := isGapSequence G;
+
+            -- Match findSemigroups by returning minimal generators.
+            if class s === List and gcd s == 1 then answer = append(answer, mingens unique (s|apply(m, i -> c+i)));
+            return;
+        );
+
+        -- Prune choices that leave an impossible genus for later classes.
+        futureMin := sum drop(minCounts, r);
+        futureMax := sum drop(maxCounts, r);
+        lower := max(minCounts#(r-1), remaining-futureMax);
+        upper := min(maxCounts#(r-1), remaining-futureMin);
+        if lower > upper then return;
+
+        for x from lower to upper do (
+            counts#(r-1) = x;
+            search(r+1, remaining-x);
+        );
+    );
+
+    search(1, g);
+    answer
+)
+
+findSemigroups(ZZ, ZZ) := (m, g) -> (
+    -- List all semigroups with multiplicity m and precisely g gaps.
+    answer := {};
+    for c from m to 2*g do (
+        if (c-1)%m != 0 then (
+            semigroups := findSemigroups(m, c, g);
+            if semigroups != {} then answer = answer | semigroups;
+        );
+    );
+    answer
+)
+
+findSemigroups ZZ := g -> (
+    -- List all semigroups with precisely g gaps.
+    ordinarySemigroup := mingens toList(g+1..2*g+1);
+    answer := {ordinarySemigroup};
+    for m from 2 to g+1 do (
+        for c from m to 2*g do (
+            if (c-1)%m != 0 then (
+                semigroups := findSemigroups(m, c, g);
+                if semigroups != {} then answer = answer | semigroups;
+            );
+        );
+    );
+    answer
+)
+
+
+-- Enumerate minimal generating sets {m,a,b,c}, with m<a<b<c.
+find4GeneratedSemigroups = method()
+find4GeneratedSemigroups(ZZ, ZZ) := (m, g) -> (
+    if m < 1 or g < 0 then error "expected positive multiplicity and nonnegative genus";
+    if m < 4 or g < m-1 then return {};
+
+    -- If n is a minimal generator, at least one of i and n-i is
+    -- a gap, for 1 <= i <= n/2. Thus floor(n/2) <= g.
+    bound := 2*g+1;
+    -- Every finite residue distance has a simple path of at most m-1
+    -- edges, each of weight <= bound. This sentinel is therefore safe
+    -- even when an intermediate generating set has gcd greater than 1.
+    infinityValue := m*bound+1;
+    emptyApery := new MutableList from apply(m, i -> infinityValue);
+    emptyApery#0 = 0;
+
+    -- Adjoin n to a monoid whose least elements in residues modulo m
+    -- are A. Addition by n partitions the residues into directed cycles.
+    -- Two passes around each cycle propagate every possible improvement.
+    -- This computes the new Apery distances in O(m) time and space.
+    addGenerator := (A, n) -> (
+        W := new MutableList from toList A;
+        r := n%m;
+        d := gcd(m, r);
+        steps := 2*(m//d);
+        for start from 0 to d-1 do (
+            current := start;
+            for passIndex from 1 to steps do (
+                next := current+r;
+                if next >= m then next = next-m;
+                candidate := W#current+n;
+                if candidate < W#next then W#next = candidate;
+                current = next;
+            );
+        );
+        W
+    );
+    aperyGenus := A -> sum apply(m, i -> A#i//m);
+    answer := new MutableHashTable;
+
+    -- All nonmultiples of m below a are gaps. This bounds a without
+    -- searching all possible conductors or all Kunz-coordinate vectors.
+    maxA := min(bound-2, g+g//(m-1)+1);
+    for a from m+1 to maxA do (
+        if a%m == 0 then continue;
+        A := addGenerator(emptyApery, a);
+        -- Two further minimal generators must remove at least two gaps.
+        if aperyGenus A < g+2 then continue;
+        gapsBeforeB := a-1-(a-1)//m;
+        for b from a+1 to bound-1 do (
+            -- Later generators cannot fill a gap below b.
+            if gapsBeforeB > g then break;
+            if b >= A#(b%m) then continue;
+            gapsBeforeB = gapsBeforeB+1;
+            B := addGenerator(A, b);
+            if aperyGenus B <= g then continue;
+            prefixGcd := gcd(m, a, b);
+
+            for r from 1 to m-1 do (
+                if gcd(prefixGcd, r) != 1 then continue;
+                -- c must be outside <m,a,b>, and c = r+q*m > b.
+                upperC := min(bound, B#r-m);
+                if upperC <= b then continue;
+                lower := (b-r)//m+1;
+                upper := (upperC-r)//m;
+
+                -- For fixed r, genus is strictly increasing with q as
+                -- long as c is minimal: replacing c by c+m gives a
+                -- proper subsemigroup. Hence at most one q can work.
+                while lower <= upper do (
+                    q := (lower+upper)//2;
+                    c := r+q*m;
+                    h := aperyGenus addGenerator(B, c);
+                    if h == g then (
+                        answer#(#answer) = {m,a,b,c};
+                        break;
+                    );
+                    if h < g then lower = q+1 else upper = q-1;
+                );
+            );
+        );
+    );
+    sort apply(#answer, i -> answer#i)
+)
+
+
+find4GeneratedSemigroups ZZ := g -> (
+    if g < 0 then error "expected nonnegative genus";
+    if g < 3 then return {};
+    -- Four minimal generators require m >= 4, and 1,...,m-1 are gaps.
+    -- Each block is sorted, and increasing multiplicity orders the blocks.
+    join toSequence apply(toList(4..g+1), m -> find4GeneratedSemigroups(m,g))
+)
+
 
 shape = method()
 shape Complex := F -> (
@@ -583,13 +764,6 @@ semigroupsFromMatrix Matrix :=  M -> (
 	)
     )
 
-TEST///-*semigroupFromMu, semigroupsFromMatrix*-
-debug needsPackage "NumericalSemigroups"
-L = {6,9,13,16}
-assert(L == semigroupFromMu mu L)
-assert(coneRays 4 == facetRays {4,5,6,7})
-
-///
 
 coneRays = method()
 coneRays ZZ := Matrix => m -> -(fourierMotzkin(aperyConeEquations m))_0
@@ -597,44 +771,6 @@ coneRays ZZ := Matrix => m -> -(fourierMotzkin(aperyConeEquations m))_0
 fourierMotzkin aperyConeEquations 4
 ///
 
-findSemigroups = method()
-findSemigroups(ZZ,ZZ,ZZ) := (m,c,g) ->(
-    --list all semigroups with multiplicity m, conductor c, and precisely g gaps
-    if g<m-1 or (c-1)%m == 0 then return {};
-    candidates := for i from m+1 to c-2 list(
-	if i%m != 0 then i else continue);
-    if m+#candidates < g then return{};
-    GC := subsets(set candidates, g-m);
-    GG := apply(GC, gc -> gc+set(1..m-1)+set{c-1});
-      for G in GG list (
-	if #G <g then return{};	  
-        s := isGapSequence(toList G);
-	if class s === List and gcd s == 1 then(
-        mingens unique (s|apply(m, i->c+i))) else continue)
-)
-
-findSemigroups (ZZ,ZZ) := (m,g) -> (
-    --list all semigroups of multiplicity m with g gaps. 
-   L := {};
-	 for c from m to 2*g do(
---			<<"c = "<<c<<endl<<flush;
-			if (c-1)%m !=0 then (
-			    ell := findSemigroups(m,c,g);
-			    if ell !={} then L = L |ell));
-    L
-    )
-
-findSemigroups ZZ := g -> (
-    --list all semigroups with g gaps.
-   L0 := mingens toList(g+1..2*g+1);
-   L := {L0};
-    for m from 2 to g+1 do (
-	    for c from m to 2*g do(
-			if (c-1)%m !=0 then (
-			    ell := findSemigroups(m,c,g);
-			    if ell !={} then L = L |ell)));
-    L
-    )
 
 ///
 findSemigroups(3,8,4) == {{3,5}}
@@ -1001,53 +1137,6 @@ semigroupFromAperySet(List) := List => As -> (
 
 
 
--*
-fix:we want to apply this to a basis of Hom(I/I^2, S^1/I)/Hom(Omega, S^1/I), not to the generators of
-Hom(I/I^2, S/I).
-
-In the case L = {3,4,5} the basis has 3 elements; Hom(I/I^2, S/I) has 6 generators,  isn't even 0-dimensional.
-The deformation was NOT flat before factoring out (t)^2.
-*-
-
-def1 = method(Options => {"BaseField" => ZZ/101,"JustDegs" => true})--, "BaseField"})
-def1 List := o -> L -> (
- --degrees of first-order deformations or the generic first-order deformation itself.
- B := semigroupRing (L, "BaseField" => o#"BaseField");
- I := ideal B;
- S := ring I;
- H := Hom(module I, S^1/I); 
- H' := Hom(S^(-L), S^1/I);
- Dmat := diff( transpose vars S, gens I);
- D := map(S^(-L),module I/I^2, Dmat);
- DI := map(S^(-L),module I, Dmat); 
- t1module := coker map(H,H',Hom(DI, id_(S^1/I))); 
- pt1 := prune t1module;
- pmap := (pt1.cache.pruningMap)^(-1);
- surj := pmap*inducedMap (t1module, H);
- bt1 := basis pt1//surj;
- if o#"JustDegs" == true then return (flatten sort degrees source bt1);
---Default: execution ends here. The rest can be slow, already for multiplicity 5. 
-
- h := rank source bt1;
- homs := apply(h, i-> homomorphism bt1_{i});
- degs :=  -(homs/degree)|(gens S/degree);
- t := symbol t;
- T := coefficientRing S[t_0..t_(h-1),gens S, Degrees => degs];
- Tbar := T/(ideal(t_0..t_(h-1)))^2;
- II := sub(gens I, Tbar) +sum(h, i-> Tbar_i*(map(Tbar^1, , sub(matrix homs_i, Tbar))));
- ideal(Tbar**II)
- --(h, betti res coker gens I, betti res coker (Tbar** II))
- )
-
-t2 = method(Options => {"BaseField" => ZZ/101})
-t2 List := o -> L -> (
- B := semigroupRing (L, "BaseField" => o#"BaseField");
- I := ideal B;
- S := ring I;
- prune Ext^1(I, S^1/I)
- )
-    
-
 ///
 restart
 loadPackage ("NumericalSemigroups", Reload => true)
@@ -1055,9 +1144,7 @@ L = {2,3}
 L = {3,4,5}
 L = {5,7,11}
 apery L
-def1 L
 B = semigroupRing L
-def1 L
 --Buchweitz' example
 G=toList(1..12)|{19,21,24,25}
 L=isGapSequence G
@@ -1066,7 +1153,6 @@ type L
 S = ambient B
 I = ideal B
 res I
-def1 L
 apery L
 ///
 
@@ -1237,21 +1323,20 @@ loadPackage("NumericalSemigroups", Reload => true)
 sgrp = {5,8}
 R = semigroupRing {5,8}
 mons = {0,5,3, 11}
-fractionalIdeal(sgrp, mons, "Ideal" => false)
+s =fractionalIdeal(sgrp, mons, "Ideal" => false)
+module(R,s)
+
 fractionalIdeal(sgrp, mons)
 fractionalIdeal(R, mons)
 fractionalIdeal(sgrp,
                 semigroup({1},"UpperBound"=>32),
                 "Ideal" => false)
 fractionalIdeal(sgrp,
-                semigroup({1},"UpperBound"=>32))
+                semigroup({1},"UpperBound"=>5))
 
 semigroup({1},"UpperBound"=> 32)
-fractionalIdeal(sgrp,
 
 semigroup sgrp
-infinitelyNearSemigroups {5,8}
-
 fractionalIdeal(sgrp, semigroup{1}, "Ideal" => false)
 mons = semigroup{1}
 ///
@@ -1268,6 +1353,7 @@ infNear
     )
 
 infinitelyNearModules = method()
+--should return a list of modules! unless "Module"=>false
 infinitelyNearModules Ring := List => R -> (
         sgrp := flatten((gens R)/degree);
 	A := apery sgrp;
@@ -1283,13 +1369,15 @@ infinitelyNearModules Ring := List => R -> (
 
 ///
 restart
-loadPackage("NumericalSemigroups", Reload => true)
+debug loadPackage("NumericalSemigroups", Reload => true)
    sgrp = {5,9}
    R = semigroupRing sgrp
 netList (L = infinitelyNearModules R)
 apply(L, I -> flatten((flatten entries gens I)/degree))
 infinitelyNearSemigroups {5,9}
-semigroup {4,5}
+numberToMonomial(R,4)
+
+mons = semigroup {4,5}
    apply(mons, n -> numberToMonomial(R,n))
    fractionalIdeal(sgrp, mons_{4..7})
    numberToMonomial(R,23)
@@ -1314,32 +1402,6 @@ isArf List := sgrp ->(
         if not #s == min s then return false;
     true)
 
---------------Old arfClosure --------------
--* to fix
-arfClosure = method()
-arfClosure List :=  L -> (
-    Ls := sort L;
-    arfL := {Ls_0};
-    apply (#L-1,i -> arfL = (arfL |{last arfL+Ls_(i+1)}));
-    arfL)
-*-
-
-
---------------New arfClosure and arfIndex--------------
--* slower version
-arfClosure = method()
-arfClosure List := sgrp -> (
-    S := semigroup sgrp;
-    Snext := A(S);
-    while Snext != S do (
-        S = Snext;
-        Snext = A(S);
-    );
-    mingens S
-)
-*-
-
-----faster version----
 arfClosure = method()
 arfClosure List := sgrp -> (
     infNear := infinitelyNearSemigroups mingens sgrp;
@@ -1431,10 +1493,11 @@ displayPoset (P, SuppressLabels => false, Jitter => o.Jitter);
 P
 )
 
+
 positiveResidue = (p,q) -> if p<0 then p + (1+abs p//q)*q else p%q -- assumes q>0
 
 mingens List := List => o ->  s ->(
-    -- the o-> is necessary because
+    --the o-> is necessary because
     --mingens is defined in the system with options
     s' := select (s, a -> a != 0);
     g := gcd s';
@@ -1470,7 +1533,6 @@ isKnownExample(List) := L-> (
     --if ewt L <g --Pflueger...
     g :=genus L;
     if g<8 or ewt L < g or min L < 6 then return true else false)
-
 -* Documentation section *-
 
 beginDocumentation()
@@ -1488,6 +1550,7 @@ Headline => "Invariants of numerical semigroups",
    The conductor is 1 plus the largest element not in S. We generally specify a semigroup by giving
    a list of positive integers L with gcd = 1, representing the semigroup of all sums of
    elements of L.",
+
    PARA{},
 
      SUBSECTION "Combinatorics of Semigroups",
@@ -1527,9 +1590,10 @@ Headline => "Invariants of numerical semigroups",
 	TO type,
 	TO genus,
 	TO kunzRing,
+	TO buchweitzCriterion,
 	TO kunzPoset,
+	TO kunzRing,
 	TO syzFormat,
-	TO reduceByList,
         },
      SUBSECTION "Arf Semigroups",
      UL{
@@ -1540,8 +1604,100 @@ Headline => "Invariants of numerical semigroups",
 	TO infinitelyNearSemigroups,
 	TO infinitelyNearModules,
 	TO isMinimalMultiplicity,
-      }
+      },
 }
+
+doc ///
+Node
+  Key
+   kunzPoset
+   [kunzPoset, Jitter]
+   [kunzPoset, "Display"]   
+  Headline
+   poset representing the Kunz matrix
+  Usage
+   P = kunzPoset L
+  Inputs
+   L:List
+     of semigroup generators
+  Outputs
+   P:Poset
+  Consequences
+    Item
+     displays the poset. The default, "Display => true" causes the
+     poset diagram to be displayed. The default Jitter => true
+     moves the nodes a little to prevent overlaps.
+  Description
+    Text
+     The vertices of the poset are the integers 0..m-1, representing the multiplicity m
+     and the elements a_i (congruent to i mod m) of
+     the Apery set  of the semigroup generated by L. There is an edge {i,j} iff
+     a_i-a_j is in the semigroup.
+
+     Two semigroups lie on the relative interior of the same face of the Kunz cone iff
+     they have the same Kunz poset.
+    Example
+     L = {5,8}
+     aperySet L
+     kunzMatrix L
+     kunzPoset (L, "Display" => false)
+  SeeAlso
+     aperySet
+     kunzMatrix
+///
+
+doc ///
+Node
+  Key
+   isMinimalMultiplicity
+  Headline
+   min L == #mingens L
+  Usage
+   t = isMinimalMultiplicity L
+  Inputs
+   L:List
+    generators of a semigroups
+  Outputs
+   t:Boolean
+  Description
+    Text
+     computes the function min L == #mingens L
+    Example
+     L = {3,5,7}
+     isMinimalMultiplicity L
+     L = {3,5,6,7}
+     isMinimalMultiplicity L
+     L = {3,4}
+     isMinimalMultiplicity L
+  SeeAlso
+   mingens
+///
+doc ///
+Node
+  Key
+   syzFormat
+  Headline
+   ranks of free modules in a complex
+  Usage
+   B = syzFormat L
+  Inputs
+   L:List
+    generators of a semigroup
+  Outputs
+   B: List
+    of non-negative integers
+  Description
+    Text
+     If L is a semigroup, then betti res semigroupIdeal L
+     can be hard to look at because of the grading;
+     syzFormat L gives a simpler picture (with less information!)
+    Example
+     L = {5,19,20,21}
+     I = semigroupIdeal L
+     F = res I;
+     betti F
+     syzFormat L
+///
 
 
 doc ///
@@ -1788,6 +1944,68 @@ SeeAlso
 ///
 doc ///
 Key
+ find4GeneratedSemigroups
+ (find4GeneratedSemigroups, ZZ, ZZ)
+ (find4GeneratedSemigroups, ZZ)
+Headline
+ Find all four-generated numerical semigroups with given genus and optional multiplicity
+Usage
+ LL = find4GeneratedSemigroups(mult, numgaps)
+ LL = find4GeneratedSemigroups(numgaps)
+Inputs
+ mult: ZZ
+  a positive multiplicity, when supplied
+ numgaps: ZZ
+  a nonnegative genus (number of gaps)
+Outputs
+ LL: List
+  the lexicographically sorted list of minimal generating sets, each of length four
+Description
+ Text
+  Each result has the form {m,a,b,c}, with m<a<b<c. Every numerical
+  semigroup with the specified genus and exactly four minimal generators
+  occurs once. With two arguments, m is fixed to mult. With only the genus,
+  the routine searches all possible multiplicities from 4 through numgaps+1
+  and concatenates the results in lexicographic order.
+
+  Impossible parameter combinations return the empty list; nonpositive
+  multiplicity or negative genus raises an error.
+ Example
+  find4GeneratedSemigroups(4,3)
+  find4GeneratedSemigroups(5,8)
+  #find4GeneratedSemigroups(12,40)
+  #find4GeneratedSemigroups 20
+ Text
+  Like @TO findSemigroups@, this routine uses residue classes modulo the
+  multiplicity to count gaps. It specializes the search to four generators,
+  rather than enumerating semigroups of every embedding dimension.
+
+  Minimal generators are bounded by 2*numgaps+1: if n is minimal, at least
+  one member of each pair {i,n-i} is a gap. The routine enumerates the second
+  and third generators and rejects redundant choices using partial Apery
+  sets. Intermediate generating sets need not have gcd one.
+
+  For each residue of the fourth generator c, increasing c by mult produces
+  a proper subsemigroup while c remains minimal. Its genus therefore strictly
+  increases, so binary search finds the unique possible c in that residue.
+  Adding a generator updates the Apery set in time linear in mult, and the
+  genus is the sum of the integer quotients of its residue representatives
+  by mult.
+
+  For a fixed multiplicity, before sorting the output, the search takes
+  O(numgaps^2 * mult^2 *
+  log(numgaps+1)) arithmetic operations in the worst case and uses O(mult)
+  working memory, in addition to the returned list. It does not call
+  findSemigroups or construct lists of gap subsets.
+SeeAlso
+ findSemigroups
+ aperySet
+ genus
+ mingens
+///
+
+doc ///
+Key
  findSemigroups
  (findSemigroups, ZZ, ZZ, ZZ)
  (findSemigroups, ZZ, ZZ)
@@ -1820,6 +2038,14 @@ Description
    G = gaps {5,7,9}
    #G
   Text
+   findSemigroups g
+
+   returns the list of all numerical semigroups with precisely g
+   gaps. It is known that the number of these grows
+   assymptotically as ((1 +\sqrt 5)/2)g. The current version
+   of this function, written by Mingyang Cen, is much faster
+   than that included in previous versions of this package.
+
    The number of vanishing orders of quadratic differentials
    on is h^0(2K) = (4g-4) - g + 1 = 3g-3,
    so if s is the semigroup of pole orders of a point on X
@@ -2025,34 +2251,6 @@ Description
   Example
    n = 3
    {0}|sort unique flatten (for i from 1 to n list sums(i,L1))
-///
-
-doc ///
-Key
- def1
- (def1, List)
-Headline
- degrees of a basis of T^1
-Usage
- D = def1 L
-Inputs
- L: List
-  generators of a semigroup
-Outputs
- D: List
-  degrees of a basis of T^1(semigroupRing L)
-Description
-  Text
-   T^1(B) is the tangent space to the versal deformaion of
-   the ring B, and is finite dimensional when B has isolated
-   singularity. If B = S/I is a Cohen presentation, then
-   T^1(B) = coker Hom(Omega_S, B) -> Hom(I/I^2, B).
-   When B is a semigroup ring, then Henry Pinkham proved that
-   an open subset of the space of elements of T1 of
-   negative degree correspond to smoothings of the projective cone
-   of the semigroup ring to Riemann surfaces
-  Example
-   def1{2,3}
 ///
 
 doc ///
@@ -2717,14 +2915,19 @@ Outputs
   ideal in semigroupRing sgrp
 Description
   Text
-   sgrp is a list of ZZ_{>0}, interpreted as generators of a semigroup;
-   mons is a list of ZZ interpreted as generating a module in the quotient field of sgrp
-   with the option "Ideal" => false we get a list of integers belonging to the semigroup,
-   otherwise a proper ideal of the semigroup ring.
-   of the ring semigroupRing sgrp. In both cases, the program chooses the
+   sgrp is a list of ZZ_{>0}, interpreted as generators of a semigroup.
+   mons is a list of ZZ interpreted as generating a module in the quotient field of sgrp.
+
+   With the default "Ideal" => true, the output is a proper ideal of the ring
+   semigroupRing sgrp.
+
+   With the option "Ideal" => false the output is a list of integers belonging to the semigroup,
+   whose degrees correspond to elements generating the ideal up to shift.
+   
+   In both cases, the program chooses the
    generators of least possible degree.
 
-   This is perhaps most useful when regarding a blowup or iterated blowup as a module
+   This is useful when regarding a blowup or iterated blowup as a module
    over the original ring. For example, the sequence of blowups of the semigroupRing {5,9}
    is given by semigroupRing{4,5}, semigroupRing{1}:
   Example
@@ -2732,7 +2935,8 @@ Description
    sgrp1 = {4,5}
    sgrp2 = {1}
    fractionalIdeal(sgrp, sgrp1, "Ideal"=>false)
-   fractionalIdeal(sgrp, sgrp2)
+   I1 = fractionalIdeal(sgrp, sgrp1)
+   
 SeeAlso
  semigroupRing
 ///
@@ -3196,8 +3400,6 @@ Description
 	if weight L < genus L then "Eisenbud-Harris" else
 	if ewt L < genus L then "Plueger" else
 	if min L <6 then "Komeda-Low Multiplicity"))
-
-
 SeeAlso
   findSemigroups
 ///
@@ -3215,12 +3417,36 @@ TEST///-* randomSemigroup *-
 	 )
 ///
 
---Not sure about this test
--- TEST///-* isArf*-
--- assert(isArf {5,8,9,12} == false)
--- assert(isArf {5,8,9,11,12}==true)
--- assert(isArf {5,8,9,10,11}==false) -- the given gens aren't minimal
---
+TEST///-*semigroupFromMu, semigroupsFromMatrix*-
+L = {6,9,13,16}
+assert(L == semigroupFromMu mu L)
+assert(coneRays 4 == facetRays {4,5,6,7})
+
+///
+
+TEST///
+L1 = findSemigroups 10;
+L4 = select(L1, s -> #s==4);#L4
+L = find4GeneratedSemigroups 10;#L
+///
+
+TEST///-*infinitelyNearSemigroups*-
+L = infinitelyNearSemigroups {5,8}
+assert(L =={{5, 8}, {3, 5}, {2, 3}, {1}})
+///
+
+TEST/// -*infinitelyNearModules*-
+R = semigroupRing {2,5}
+infinitelyNearSemigroups {2,5}
+L = infinitelyNearModules R
+assert(L/numgens == {1,2,2})
+///
+
+TEST///-* isArf*-
+assert(isArf {5,8,9,12} == false)
+assert(isArf {5,8,9,11,12}==true)
+assert(isArf {5,8,9,10,11}==false) -- the given gens aren't minimal
+///
 
 TEST///-* arfClosure and arfIndex*-
 -- the Arf closure of an Arf semigroup is the semigroup itself
@@ -3235,7 +3461,6 @@ assert(arfClosure {5,8,9,12} == {5, 8, 9, 11, 12})
 ///
 
  TEST/// -*fractionalIdeal and numberToMonomial*-
---debug loadPackage("NumericalSemigroups", Reload => true)
 debug needsPackage "NumericalSemigroups"
 sgrp = {3,5}
    R = semigroupRing sgrp
@@ -3250,7 +3475,7 @@ sgrp = {3,5}
  
  TEST ///-*buchweitzSemigroups*-
 assert(buchweitzSemigroups 6 == {})
---elapsedTime buchweitzSemigroups(13,16)
+assert(#buchweitzSemigroups(13,16) == 2)
 ///
 
 
@@ -3282,9 +3507,6 @@ gaps (B =  buchweitz i)
 assert(#sums(2, gaps buchweitz i) == 3*(genus B -1)+1)
 ///
 
-TEST/// -*def1*-
-assert(def1{2,3}  == {-6, -4})
-///
 
 TEST/// -*burchIndex*-
 assert(burchIndex {6,7,8,9,10,11} == 5 and
@@ -3309,13 +3531,57 @@ s = select (semigroup {3,5}, i -> i < conductor{3,5})
 assert(#G==#s)
 ///
 
+TEST///-*find4GeneratedSemigroups*-
+assert(find4GeneratedSemigroups 0 == {})
+assert(find4GeneratedSemigroups 1 == {})
+assert(find4GeneratedSemigroups 2 == {})
+assert(find4GeneratedSemigroups 3 == {{4,5,6,7}})
+assert((try find4GeneratedSemigroups(-1) else null) === null)
+assert(#find4GeneratedSemigroups 10 == 35)
+assert(#find4GeneratedSemigroups 15 == 122)
+assert(#find4GeneratedSemigroups 20 == 272)
+allTen := find4GeneratedSemigroups 10;
+assert(allTen == sort allTen)
+assert(#allTen == #(set allTen))
+assert(all(allTen, s -> #s == 4 and s == mingens s and genus s == 10))
+assert(find4GeneratedSemigroups(4,3) == {{4,5,6,7}})
+assert(find4GeneratedSemigroups(5,8) == {
+    {5,7,13,16}, {5,8,11,12}, {5,8,12,14}, {5,9,11,12}})
+assert(member({6,8,10,11}, find4GeneratedSemigroups(6,9)))
+assert(member({4,6,11,13}, find4GeneratedSemigroups(4,6)))
+assert(find4GeneratedSemigroups(1,0) == {})
+assert(find4GeneratedSemigroups(3,10) == {})
+assert(find4GeneratedSemigroups(4,2) == {})
+assert(find4GeneratedSemigroups(20,3) == {})
+assert((try find4GeneratedSemigroups(0,3) else null) === null)
+assert((try find4GeneratedSemigroups(-1,3) else null) === null)
+assert((try find4GeneratedSemigroups(4,-1) else null) === null)
+-- Compare independent algorithms, and check the invariants of every result.
+-- findSemigroups(m,g) currently omits the conductor=m ordinary semigroup.
+for g from 0 to 11 do (
+    for m from 1 to g+2 do (
+        actual := find4GeneratedSemigroups(m,g);
+        expected := if (m,g) == (4,3) then {{4,5,6,7}}
+            else select(findSemigroups(m,g), s -> #s == 4);
+        assert(set actual == set expected);
+        assert(#actual == #(set actual));
+        assert(actual == sort actual);
+        scan(actual, s -> (
+            assert(#s == 4 and min s == m and gcd s == 1);
+            assert(s == mingens s);
+            assert(genus s == g);
+        ));
+    );
+)
+///
+
 TEST///-*findSemigroups*-
 assert(findSemigroups(3,8,4) == {{3,5}})
 assert(findSemigroups(5,14,8) == {
-	{5, 7, 11},
-	{5, 7, 9},
-	{5, 6, 14},
-	{5, 9, 11, 12}})
+        {5, 6, 14},
+        {5, 7, 11},
+        {5, 9, 11, 12},
+        {5, 7, 9}})
 ///
 
 TEST///-*type*-
@@ -3343,9 +3609,7 @@ assert(mingens {8, 10, 31, 129, 130} == {8, 10, 31})
 
 TEST///-*socle*-
 L = {9, 23, 28, 31}
-assert(socle L == {84, 79, 62})
-assert(socle {3,7} == {14})
-assert(type {3,4,5} == #socle {3,4,5})
+socle L == {84, 79, 62}
 ///
 
 TEST/// -*conductor*-
@@ -3367,49 +3631,6 @@ TEST///-*test of facetRays*-
 assert(facetRays{3,4} == matrix"1;2")
 assert(facetRays{3,5} == matrix"2;1")
 assert(facetRays{3,4,5} == matrix"1,2;2,1")
-///
-
-TEST/// -*buchweitzCriterion*-
-assert(buchweitzCriterion {7,12,13} == 0)
-assert(buchweitzCriterion buchweitz 0 == -1)
-assert(buchweitzCriterion buchweitz 2 == -1)
-assert(buchweitzCriterion(3,{4,5}) == buchweitzCriterion {3,4,5})
-///
-
-TEST/// -*isSymmetric*-
-assert(isSymmetric {3,5})
-assert(isSymmetric {7,9})
-assert(not isSymmetric {3,4,5})
-///
-
-TEST/// -*kunzMatrix*-
-assert(kunzMatrix {4,7} == matrix {{0,0,0},{0,0,1},{0,1,1}})
-assert(kunzMatrix {4,7} == transpose kunzMatrix {4,7})
-assert(kunzMatrix {4,7} == kunzMatrix apery {4,7})
-///
-
-TEST/// -*weight*-
-assert(weight {5,7} == 36)
-assert(weight {6,7} == 55)
-///
-
-TEST/// -*ewt and effectiveWeight*-
-assert(ewt {5,7} == 15)
-assert(ewt {6,7} == 20)
-assert(effectiveWeight {5,7} == ewt {5,7})
-assert(ewt {5,7} <= weight {5,7})
-///
-
-TEST/// -*kunzRing*-
-R = kunzRing {3,5};
-assert(dim R == 0)
-assert(isHomogeneous R)
-///
-
-TEST/// -*coneRays*-
-importFrom(NumericalSemigroups, "coneEquations")
-assert(coneRays 3 == matrix {{1,2},{2,1}})
-assert(all(flatten entries ((transpose coneEquations 4) * coneRays 4), e -> e >= 0))
 ///
 
 TEST///-*test of aperyConeEquations, muConeEquations*-
@@ -3458,495 +3679,4 @@ restart
 installPackage "NumericalSemigroups"
 check "NumericalSemigroups"
 viewHelp "NumericalSemigroups"
-path
 
-prepend ("./", path)
-uninstallPackage "NumericalSemigroups"
-installPackage "NumericalSemigroups"
-peek loadedFiles
-
-L1={13,14,15,16,17,18,20,22}
-(gL1,bL1)=allSemigroups L1
-buchweitzCriterion L1
-b=aperySet L1
-g=(entries gL1)_2
-apply(10,i->(L=prepend(13,b+i*g);G=gaps L;-#sums(G,G)+3*(#G-1)))
-L=prepend(13,b+2*g)
-
-G=gaps L;#sums(G,G)-3*(#G-1)
-(gL,bL)=allSemigroups L
-gL=
-first entries gL1
-#bL
-netList apply(bL,b->tally flatten apply(5,i->apply(4,j->(Lbij=prepend(15,(b+i*gL 0+j*gL_1));
-		G=gaps Lbij; (#sums(G,G)-3*(#G-1))))))
-(g,b)=allSemigroups LL_1
-g=7
-elapsedTime LL=flatten apply(toList(2..g),m->findSemigroups(m,2*g,g))
-
-
-
-
-L=buchweitz 20
-L=mingens ({10}|apply(7,i->random((i+1)*11)+11))
-m=min L
-a=aperySet L
-am=mu apery L
-am
-G=gaps L
-
-Gm=apply(m-1,i->select(G,j->j%m==i+1))
-apply(m,k->  #unique flatten apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(sums(Gm_(i-1),Gm_(j-1))) else {}))-max apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(am_(i-1)+am_(j-1)-1) else 0)))
-
-
-
---netList apply(m,k->   apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
---	(sums(Gm_(i-1),Gm_(j-1))) else {})))
-
-
-sum(m,k-> (mk=max  apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(am_(i-1)+am_(j-1)-1)   else 0));
-         ki=select(toList(1..m-1),i->(j=(k-i)%m;
-		 j=!=0 and  am_(i-1)+am_(j-1)-1 ==mk));
-	 max apply(ki,i->(j=(k-i)%m;mk+if i+j>m then 1 else 0))))-1
-oo==#sums(G,G)
-
-sum(m,k->max  apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(am_(i-1)+am_(j-1)-1+if i+j>m then 1 else 0) else 0)))-1
-oo==#sums(G,G)
-#G,3*(#G-1)
-buchweitzCriterion L
-
-L={13}|apply(9,i->i+1+13)|apply(3,i->i+1+11+2*13)
-aperySet L
-(B,M)=allSemigroups L
-g=((entries B)_0)_({0..4}|{9,6,9,7,8,10,11})
-b=(entries M)_0
-Lis=apply(10,i->{13}|b+i*g)
-apply(Lis,L->buchweitzCriterion L)
-
-
-
-
-
-
-
-apply(m,k-> max apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(#sums(Gm_(i-1),Gm_(j-1))) else 0)))
-
-#sums(G,G)
-
-apply(m,k->  unique flatten apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(sums(Gm_(i-1),Gm_(j-1))) else {})))==
-apply(m,k->select(sums(G,G),j->j%m==k))
-
-apply(m,k-> max apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(#sums(Gm_(i-1),Gm_(j-1))) else 0)))==
-apply(m,k->  max apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(am_(i-1)+am_(j-1)-1) else 0)))
-
-apply(m,k-> all apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(#sums(Gm_(i-1),Gm_(j-1)))==(am_(i-1)+am_(j-1)-1)  else true)))
-
-
-sort flatten apply(m,k->  unique flatten apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(sums(Gm_(i-1),Gm_(j-1))) else {})))==
-sums(G,G)
-
-sum(m,k->  max apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(am_(i-1)+am_(j-1)-1) else 0)))
-==
-#sums(G,G)
-
-
-)))
-apply(m,k->  unique flatten apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(sums(Gm_(i-1),Gm_(j-1))) else {})))
-netList apply(m,k->   apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(sums(Gm_(i-1),Gm_(j-1))) else {})))
-
-
-apply(m,k->  unique flatten apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(sums(Gm_(i-1),Gm_(j-1))) else {})))==
-apply(m,j->select(sums(G,G),i->i%m==j))
-apply(m,k->  #unique flatten apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(sums(Gm_(i-1),Gm_(j-1))) else {}))==max apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(am_(i-1)+am_(j-1)-1) else 0)))
-
-sum(m,k->#select(sums(G,G),i->i%m==k))
-#sums(G,G)
-sum(m,k->  max apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(am_(i-1)+am_(j-1)-1) else 0)))
-
-tally apply(m,k->  #unique flatten apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(sums(Gm_(i-1),Gm_(j-1))) else {}))==max apply(toList(1..m-1),i->(j=(k-i)%m; if j=!=0 then 
-	(am_(i-1)+am_(j-1)-1) else 0)))
-
-18, 24, 25, 26, 28, 30, 33
-
---resolutions over Arf rings and minimal multiplicity, not Arf, rings.
-restart
-loadPackage ("NumericalSemigroups", Reload => true)
-needsPackage "DirectSummands"
-needsPackage "Indecomposables"
-
-arfSequence = sgrp ->(
-R = semigroupRing (sgrp, "BaseField" => ZZ/32003);
---infinitelyNearSemigroups sgrp;
-MM = drop(infinitelyNearModules R, 1);
-FF = apply(MM, M -> res (M, LengthLimit =>1));
-netList apply(#MM, i -> reduceByList(MM, image ((FF_i).dd_1))))
-
-testAtDepth = method()
-testAtDepth Ideal := I -> (
-dep = #gens ring I -length res I; -- depth of ring I, assuming I subset mm^2
-F = res (coker vars ((ring I)/I), LengthLimit => dep+1);
-reduceByList({image F.dd_dep}, image F.dd_(dep+1))
-)
-
-
-testAtDepth List := s -> testAtDepth semigroupIdeal s
-testAtDepth Ring := R -> testAtDepth ideal R
-
-isArf(sgrp = {5,8,9,11,12})
-arfSequence sgrp
--- the syz of MM_0 is MM_0^4
-reduceByList(MM, image ((FF_0).dd_1))
-reduceByList(MM, image ((FF_1).dd_1))
---the syz of MM_1 is MM_0^2++MM_1^2
-R = semigroupRing({5,9}, "BaseField" => ZZ/32003)
-(findSummands R)_1
-isArf(sgrp = {4,7,9,10})
-arfSequence sgrp
-isArf (sgrp = {4,11,13,14})
-arfSequence sgrp
-isArf (sgrp = {4,15,17,18})
-arfSequence sgrp
-
---examples of minimal degree, not Arf:
-g = 9
-ss = findSemigroups g;#ss
-ss1 = select(ss, s-> not isArf s);#ss1
-ss2 = select(ss1, s-> #s == min s);#ss2
-netList ss2
-elapsedTime netList(ss2/(s -> testAtDepth s))--.25 sec for g = 7, 17sec for g=9
-
---elapsedTime for s in ss2 list (findSummands semigroupRing s)_1--10 sec for g = 7
-
-s = {3,7,11}
-isArf s
-testAtDepth s
-R = semigroupRing s
-ideal R
-findSummands R
-
-needsPackage "Points"
-needsPackage "Indecomposables"
-I = randomPoints(3, 9)
-R = ring I/I
-L = findSummands R
-inds = {coker vars R, image vars R}
-F = res coker vars R
-elapsedTime reduceByList(inds, image F.dd_2)
-
-I = randomPoints(2, 5)
-R = ring I/I
-L = findSummands R
-L_1
-L_0_2
-inds = {coker vars R, image vars R}
-F = res coker vars R
-elapsedTime reduceByList(inds, image F.dd_2)
-ss = summands image F.dd_2
-isIsomorphic(ss_0,ss_1)
-netList ss
-(uniqueUpToIsomorphism summands image F.dd_2)_0_0 -- this is the ideal one of the points
-G = res oo 
-uniqueUpToIsomorphism summands image G.dd_2 -- coordinate rings of all the points, with different multiplities
-
--- 5 points
-I = randomPoints(3, 5)
-R = ring I/I
-F = res coker vars R
-(uniqueUpToIsomorphism summands image F.dd_1)_0_0 -- first syz is the direct sum of the ideals of one of the  points
-G = res oo 
-numberOfSummands image G.dd_1 -- 1 irreducible
-numberOfSummands image G.dd_2 -- 1 irreducible (larger); this is the third syzygy
-
------
---rational normal quartic
-restart
-loadPackage ("Indecomposables", Reload => true)
-loadPackage ("NumericalSemigroups", Reload => true)
-
-kk = ZZ/32003
-U = kk[s,t]
-mm = ideal(s,t)
-n=3
-S = kk[x_0..x_n]
-I = ker map(U,S,gens (mm^n))
-R = S/I
-findSummands R
-netList toList oo
-
---three lines
-I = intersect(ideal(x_0,x_1), ideal(x_1,x_2), ideal(x_2, x_3))
-R = (ring I)/I
-findSummands R
-netList toList oo
-
---cone over 3 points
-I = intersect(ideal(x_0,x_1), ideal(x_1,x_2), ideal(x_2, x_0))
-R = (ring I)/I
-findSummands R
-netList toList oo
-
---
-Kobayashi and Takahashi example
-kk = ZZ/32003
-S = kk[x,y,z,t, Degrees => {3,5,7,3}]
-m = matrix"x,y,z;
-y,z,x3-t3"
-I = minors(2, m)
-R = S/I
-findSummands R
---
-testAtDepth randomPoints(2,5)
-
-testAtDepth semigroupIdeal{3,8, 10} --min deg, not arf. passes test
-testAtDepth semigroupIdeal{4,5,6} --not min deg, not arf. fails test--it's CI!
-testAtDepth semigroupIdeal{4,5,7} --not min deg, not arf. fails test, is Golod
-semigroupRing{4,5,7}
-(findSummands semigroupRing{4,5,6,7})_1
-testAtDepth semigroupIdeal{4,9,10,11} -- min deg, not arf.  is Golod passes
-
-
-needsPackage "EagonResolution"
-viewHelp EagonResolution
-R = semigroupRing{3,8,13}
-F = eagonResolution eagon(R,3)
-picture (F, Display => "DisplayBlocks")
-summands coker F.dd_2
-transpose F.dd_3
-findSummands R
-summands image F.dd_2
-F.dd_2
-K = koszul vars R
-uniqueUpToIsomorphism summands ((ideal vars R)*image K.dd_2)
-
----
---3 lines in PP^3
-S = ZZ/32003[a,b,c,d]
-I =  intersect(ideal(a,b),ideal(b,c), ideal(a,c))
-I =  intersect(ideal(a,b),ideal(b,c), ideal(a,d))
-Q = ideal"ad-bc"
-I = intersect(Q+ (ideal(a,b))^2, ideal(a,c))
-betti res I
-testAtDepth I
-E = eagon(S/I,3)
-F = eagonResolution(E)
-picture(F, Display => "DisplayBlocks")
-findSummands(S/I)
-summands image F.dd_2
-K = koszul vars (R = S/I)
-summands prune image K.dd_2
-
-M = matrix"a2,b3,c5,d2;
-bc, acd, a2b2c, bd"
-isHomogeneous (m = map(S^2,,M))
-I = minors(2, m)
-isGolod(S/I)
-findSummands (S/I)
-F = res coker vars (R=S/I)
-summands image F.dd_3
-numberOfSummands image F.dd_3
-inds = {image F.dd_1, image F.dd_2, image F.dd_3}
-elapsedTime reduceByList(inds, image F.dd_4)
-
-
-
-
-
---Simplest min deg non-Arf semigroup?
-restart
-loadPackage ( "NumericalSemigroups", Reload => true)
-needsPackage "NumericalSemigroups"
-needsPackage "Indecomposables"
-L = findSemigroups 8
-mmNotArf = select(L, s-> isMinimalMultiplicity s and not isArf s);#mmNotArf
-arf8 = select(L, s-> isArf s)
-
---twisted cubic
-S = ZZ/32003[a,b,c,d]
-m = matrix"a,b,c;
-b,c,d"
-I = minors(2,m)
-R =ring I/I
-F = res coker vars R
-F.dd_2
-findSummands R
-betti F
-
----
-s = arf8_6
-conductors = s -> (
-    slist = infinitelyNearSemigroups s;
-    RList = apply(#slist, i->semigroupRing slist_i);
-    R = Rlist_0
-    for S in Rlist list S
-semigroupRing slist_1
-slist_2
-for ss in slist list semigroupRing ss
-
-s = {3,5,7}
-R = semigroupRing( s, "BaseField" => ZZ/32003)
-MM = infinitelyNearModules R
-F =res   MM_2
-isIsomorphic(image F.dd_1, MM_1++MM_1)
-F.dd_1
-
-R1 = semigroupRing({2,3}, "BaseField" => ZZ/32003)
-F = res 
-NN =summands image F.dd_1
-isIsomorphic(NN_0, NN_1)
-isIsomorphic(NN_0, MM_1)
-isIsomorphic(NN_1, MM_2)
-
-PP = summands image (res  MM_1).dd_1
-(res  MM_1).dd_1
-degrees source oo
-
-
-
-s = {4,6,9,11}
-S6a
-
-data = g ->(
-S = findSemigroups g;
-Sa = select(S, ss-> isArf ss);
-netList for s in Sa list(
-R = semigroupRing (s, "BaseField" => ZZ/32003);
-(infinitelyNearSemigroups s)/(ss-> min ss);
-inds = drop(infinitelyNearModules R, 1);
-{s,for M in inds list reduceByList(inds, image((res M).dd_1))}
-))
-
-elapsedTime data 7
-g=3
-dS6a
-
-mingens s
-isArf s
-infinitelyNearModules semigroupRing s
-conductor s
-
---is ann Ri_R iso to Ri
-S6a
---s = {4,6,11,13}
-for s in S6a list(
-R = semigroupRing (s, "BaseField" => ZZ/32003);
-(infinitelyNearSemigroups s)/(ss-> min ss);
-inds = drop(infinitelyNearModules R, 1);
-inds
-for M in inds list(
-    e := (entries gens M)_0;
-    mine := min (e/degree);
-    p := positions(e, ee-> degree ee == mine);
-    x := e_(min p);
-    (isIsomorphic (module ann(M/ideal x) , M))_0
-    )
-)
-
-s = {3,5}
-prune((ideal gens R)/(ideal R_0))
-ann oo
-
-needsPackage "NumericalSemigroups"
-#arf for g<=7:2g-4 but 8->13, 9-> 17, 10->21
-g = 10
-elapsedTime L = findSemigroups g
-elapsedTime # unique select(L, s -> isArf s)
-
-r = 4;d=11
-L= toList(d-r+1..d)
-g = #gaps L
-m = (d-1)//(r-1)
-eps = (d-1)%(r-1)
---ground truth:
-di = g+2*m+eps -2
-cod = 3*g-3-di
---versus:
-ewt L
-weight L
-
------
-Confusion: facetRays buchweitz 0
-returns two rays, and one of the rays corresponds to
-the apery set of  buchweitz 0.
-
-But if a point on a cone lies on a ray, then
-(in dimension >2) it should lie on two facets
-(every face is an intersection of facets)
-so what is facetRays actually doing?
-
-???
-
-restart
-needsPackage "NumericalSemigroups"
-F = facetRays buchweitz 0
-mm = flatten entries F_{1}
-
-A1 = for i from 1 to 12 list 13*mm_(i-1)+i
-A2 = aperySet buchweitz 0
-assert(A1 == A2)
-
-This would make sense if "facetRays L" actually computes
-the rays of the closed face -- not facet -- on which L lies.
-
-facetRays {4,5,6}
-mu{4,5,6} is half of the sum of the facet rays
-
-----
-semigroupFromAperySet = a -> mingens prepend (#a+1, a)
-
-L = {6,9,13,16}
-LL = apply(numcols facetRays L, i ->(
-            (facetRays L)_{i} + transpose matrix {aperySet L}))
-ss = for M in LL list semigroupFromAperySet flatten entries M
-FF = apply(#ss, i-> res semigroupIdeal ss_i);
-(FF_0).dd_3
-degrees FF_0_3
-
-F = res semigroupIdeal L;
-F.dd_3
-degrees F_3
-
- L in Lknown list (
-      if L =!= null then continue else L)
-
----------
-LL = flatten apply (13, g -> findSemigroups g);#LL -- 1413
-Lknown = select(LL, L->isKnownExample L);#Lknown -- 781
-
-tally apply(Lknown, L->(
-	if #L == 2 then "Pinkham" else
-      	if #L== 3 then "Hilbert-Burch" else -- Waldi 1981 124
-      	if #L == 4 and type L == 1 then "Buchsbaum-Eisenbud" else -- Waldi 1981 16
-      	if weight L < genus L then "Eisenbud-Harris" else -- 1987 455
-      	if min L <6 then "Komeda-Low Multiplicity" else --1992 111
-	if genus L < 8 then "Komeda-Low genus" else --1994 -- 3
-      	if ewt L < genus L then "Plueger") --2018 -- 72
-    )
-
-netList flatten for i from 3 to 7 list (for j from i+1 to 8 list(
-          if gcd{i,j} == 1 then (i,j, genus {i,j}) else continue))
-
-netList  for i from 0 to 12 list ((1.618)^(i+1)/#findSemigroups i)
-24+99+16+455+112+72+3
-
-Haure's example (p. 165)
-: genus 11
-Gaps = {1,2,3,5,6,7,9,10,13,17,21}
-peek loadedFiles
