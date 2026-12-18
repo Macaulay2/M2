@@ -1,11 +1,10 @@
 newPackage(
     "SemidefiniteProgramming",
-    Version => "0.3",
-    Date => "May 2021",
+    Version => "0.4",
+    Date => "November 2026",
     Authors => {
      {Name => "Diego Cifuentes",
-      Email => "diego.cifuentes@isye.gatech.edu",
-      HomePage => "https://diegcif.github.io"},
+      Email => "diegcif@gmail.com"},
      {Name => "Thomas Kahle",
       Email => "thomas.kahle@ovgu.de",
       HomePage => "https://thomas-kahle.de/"},
@@ -128,6 +127,7 @@ StatusDFeas = "SDP solved, dual feasible"
 StatusPInfeas = "SDP solved, primal infeasible"
 StatusDInfeas = "SDP solved, dual infeasible"
 StatusFailed = "SDP failed"
+StatusInaccurate = "SDP failed, inaccurate solution"
 StatusUnknown = "Solver returns unknown message\n"
 
 -- Constants
@@ -686,7 +686,14 @@ readCSDP = (fout,fout2,n,Verbosity) -> (
     -- READ STATUS
     text = get fout2;
     s := select(lines text, l -> match("Success",l));
-    if #s==0 then( return (,,,StatusFailed) );
+    if #s==0 then(
+        -- return codes 4 to 7: CSDP stopped before reaching its tolerance
+        -- (iteration limit, stuck at the edge of primal or dual
+        -- feasibility, lack of progress); the solution file holds its best
+        -- iterate
+        if any(lines text, l -> match("^Failure: return code is [4-7]([^0-9]|$)", l)) then
+            return (X,y,Z,StatusInaccurate);
+        return (,,,StatusFailed) );
     s = first s;
     verbose2(text,Verbosity);
     if match("SDP solved",s) then
@@ -1080,6 +1087,29 @@ TEST /// --refine
     (X0,y0) = (matrix{{.71, -.5}, {-.5, .35}}, matrix{{-1.41}})
     (X1,y1) = refine(P,(X0,y0))
     assert(norm(y1+sqrt 2)<tol)
+///
+
+TEST /// -- reading CSDP's result; its best iterate when it stops before its tolerance
+    debug needsPackage "SemidefiniteProgramming"
+    -- solution file: y, then the entries of Z (matrix 1) and X (matrix 2)
+    fsol = temporaryFileName();
+    fsol << "1.0e+00 2.0e+00 \n1 1 1 1 3.0e+00 \n1 1 1 2 1.0e+00 \n1 1 2 2 2.0e+00 \n2 1 1 1 1.0e+00 \n2 1 2 2 1.0e+00 \n" << close;
+    fout = temporaryFileName();
+    readResult = msg -> (fout << "Iter: 20 Ap: 1.00e+00 Pobj: 1.0e+00\n" << msg << "\n" << close; readCSDP(fsol, fout, 2, 0));
+    (X,y,Z,st) = readResult "Success: SDP solved";
+    assert(st == "SDP solved, primal-dual feasible");
+    assert(y == matrix{{1.},{2.}} and Z == matrix{{3.,1},{1,2}} and X == id_(RR^2));
+    (X,y,Z,st) = readResult "Partial Success: SDP solved with reduced accuracy";
+    assert(st == "SDP solved, primal-dual feasible");
+    (X,y,Z,st) = readResult "Stuck at edge of primal feasibility, giving up. \nFailure: return code is 5 ";
+    assert(st == "SDP failed, inaccurate solution");
+    assert(y == matrix{{1.},{2.}} and Z == matrix{{3.,1},{1,2}} and X == id_(RR^2));
+    for r in {4, 6, 7} do (
+        (X,y,Z,st) = readResult("Failure: return code is " | r | " ");
+        assert(st == "SDP failed, inaccurate solution" and y =!= null));
+    for r in {8, 9, 10} do (
+        (X,y,Z,st) = readResult("Failure: return code is " | r | " ");
+        assert(st == "SDP failed" and X === null and y === null and Z === null));
 ///
 
 TEST /// -- issue #4104 (used to raise an error)
