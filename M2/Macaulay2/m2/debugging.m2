@@ -97,12 +97,14 @@ protect symbol descentRoot
 descentRoots = d -> d.descentRoot ?? {}
 
 net Descent := d -> (
-    render := nodes -> stack sort apply(nodes, v -> if d#?v then net v | " : " | render d#v else net v);
+    render := nodes -> stack apply(sortByName nodes,
+        v -> if d#?v then net v | " : " | render d#v else net v);
     render descentRoots d)
 texMath Descent := d -> (
     render := nodes -> (
-        rows := apply(nodes, v -> (if d#?v then texMath v | " : " | render d#v else texMath v) | "\\\\\n");
-        "\\left|\\begin{array}{l}" | concatenate sort rows | "\\end{array}\\right.");
+        rows := apply(sortByName nodes,
+            v -> (if d#?v then texMath v | " : " | render d#v else texMath v) | "\\\\\n");
+        "\\left|\\begin{array}{l}" | concatenate rows | "\\end{array}\\right.");
     render descentRoots d)
 justTypes := syms -> select(apply(syms, value), s -> instance(s, Type))
 allThingsWithNames := syms -> select(apply(syms, value), s -> hasAttribute(s,ReverseDictionary))
