@@ -421,12 +421,10 @@ export makeSymbol(t:Token):Symbol := (
      e);
 export makeErrorTree(e:ParseTree,message:string):void := (
      HadError = true;
-     printErrorMessage(treePosition(e),message);
+     reportSyntaxError(treePosition(e),message);
      );
 export makeErrorTree(e:Token,message:string):void := (
-     HadError = true;
-     printErrorMessage(e,message);
-     );
+     makeErrorTree(ParseTree(e), message));
 makeSymbol(e:ParseTree,dictionary:Dictionary):void := (
      when e
      is token:Token do (
