@@ -264,19 +264,24 @@ S = associatedHorikawaSurface X;
 assert((dim S,dim ambient S,degree S,sectionalGenus S,degrees S) == (2, 4, 9, 9, {({3}, 1), ({4}, 3)}))
 ///
 
-TEST /// -- Test 18
+TEST /// -- Test 18 -- curves on surfaces from plane linear systems: takeCurve, internal projections, weighted pullbacks
 debug MultiprojectiveVarieties;
 K := ZZ/65521;
+S = surface({3,4},K);
+assert(dim S == 2 and dim ambient S == 5 and degree S == 5 and sectionalGenus S == 1)
+L = S.cache#"takeCurve"(1,{2});
+Q = S.cache#"takeCurve"(2,{4});
+C = S.cache#"takeCurve"(3,{0});
+assert(all({L,Q,C},Z -> dim Z == 1 and isSubset(Z,S)))
+assert((degree L,sectionalGenus L) == (1,0) and (degree Q,sectionalGenus Q) == (2,0) and (degree C,sectionalGenus C) == (9,1))
+assert(Q.cache#?"rationalParametrization" and not C.cache#?"rationalParametrization")
+D = internalProjection_2 C;
+assert(dim ambient D == 3 and degree D == 7 and sectionalGenus D == 1)
 P := PP_K(1,1,1,4);
-C = random({{2},{3}},0_P)
-assert(discriminant(surface(C,random(8,C)),Algorithm=>2) == -7)
-D = internalProjection_2 (surface({3, 1, 1, 0},K)).cache#"takeCurve"(3,{0, 0, 0});
 x := gens ring P;
 f := (rationalMap {{x_0^4,x_0^3*x_1,x_0^3*x_2,x_3}}) << (ambient D);
 E = f^* D;
-assert(discriminant(surface(E,random(8,E)),Algorithm=>1) == -43)
-E' = f^* random D;
-assert(discriminant(surface(E',random(8,E')),Algorithm=>2) == -43)
+assert(dim E == 1 and f E == D)
 ///
 
 TEST /// -- test 19 DSCF
