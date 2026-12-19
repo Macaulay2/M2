@@ -110,6 +110,9 @@ fanoMap (HodgeSpecialFourfold,ZZ,ZZ) := o -> (X,e,sat) -> (
     return mu;
 );
 
+fanoRationalMap = method(Options => {Verbose => false});
+fanoRationalMap HodgeSpecialFourfold := o -> X -> rationalMap fanoMap(X,Verbose=>o.Verbose);
+
 fanoMapUsingSingular = method(Options => {Verbose => false});
 fanoMapUsingSingular (HodgeSpecialFourfold,ZZ,ZZ) := o -> (X,e,sat) -> (
     Singular := findProgram("Singular", "Singular --help");
@@ -167,15 +170,14 @@ fanoMapUsingSingular (HodgeSpecialFourfold,ZZ,ZZ) := o -> (X,e,sat) -> (
 ------------------- Fano maps for D. S. C. F. --------------------------
 ------------------------------------------------------------------------
 
-fanoMapDSCF = method(Options => {Verify => true, Verbose => true});
-fanoMapDSCF DoublySpecialCubicFourfold := o -> X -> (
+fanoRationalMap DoublySpecialCubicFourfold := o -> X -> (
     (S,T) := surfaces X;
     if S.cache#?("FanoMapDSCF",T) then return S.cache#("FanoMapDSCF",T);
-    if isFanoMapStandard X then return S.cache#("FanoMapDSCF",T) = fanoMapDSCFstandard(X,Verify=>o.Verify,Verbose=>o.Verbose);
-    if isFanoMapToP2xP2 X then return S.cache#("FanoMapDSCF",T) = fanoMapDSCFtoP2xP2(X,Verify=>o.Verify,Verbose=>o.Verbose);
+    if isFanoMapStandard X then return S.cache#("FanoMapDSCF",T) = fanoMapDSCFstandard(X,Verify=>true,Verbose=>o.Verbose);
+    if isFanoMapToP2xP2 X then return S.cache#("FanoMapDSCF",T) = fanoMapDSCFtoP2xP2(X,Verify=>true,Verbose=>o.Verbose);
     -- error "no Fano map type detected";
     setFanoMapToBeStandard(X,Verbose=>o.Verbose);
-    fanoMapDSCF(X,Verify=>o.Verify,Verbose=>o.Verbose)
+    fanoRationalMap(X,Verbose=>o.Verbose)
 );
 
 fanoMapDSCFstandard = method(Options => {Verify => true, Verbose => true});
@@ -184,7 +186,7 @@ fanoMapDSCFstandard (DoublySpecialCubicFourfold,ZZ,ZZ,ZZ) := o -> (X,d,a,b) -> (
     if S.cache#?("FanoMapDSCFstandard",T,d,a,b) then return S.cache#("FanoMapDSCFstandard",T,d,a,b);
     mu := rationalMap(a*S + b*T, d);
     if o.Verbose then (
-        << "-- computed map μ: PP^5 --> PP^" << (dim ambient target mu) << " defined by hypersurfaces of degree " << d << endl;
+        << "-- computed map μ: PP^5 --> PP^" << (dim ambient target mu) << " given by forms of degree " << d << endl;
         << "-- with multiplicities " << a << " and " << b << " along the two surfaces" << endl;
     );
     if o.Verify then (
@@ -213,21 +215,21 @@ fanoMapDSCFstandard (DoublySpecialCubicFourfold,ZZ,ZZ,ZZ) := o -> (X,d,a,b) -> (
     S.cache#("FanoMapDSCFstandard",T,d,a,b) = mu
 );
 
-startingDegreeFanoMapDSCFstandard = X -> (
-    if not X.cache#?"startingDegreeFanoMapDSCFstandard" then return 2;
-    X.cache#"startingDegreeFanoMapDSCFstandard"
+startingDegreeFanoMapStandard = X -> (
+    if not X.cache#?"startingDegreeFanoMapStandard" then return 2;
+    X.cache#"startingDegreeFanoMapStandard"
 );
 
 configureStandardFanoMap = method(Options => {Verbose => true});
 configureStandardFanoMap (DoublySpecialCubicFourfold,ZZ) := o -> (X,d) -> (
-    if X.cache#?"startingDegreeFanoMapDSCFstandard" then error "standard Fano map has already been configured";
+    if X.cache#?"startingDegreeFanoMapStandard" then error "standard Fano map has already been configured";
     (S,T) := surfaces X;
     if S.cache#?("FanoMapDSCFstandard",T) then error "cannot configure standard Fano map: the map has already been computed";
     if d < 2 then error "configureStandardFanoMap: the degree must be at least 2";
     if o.Verbose then << "-- warning: configureStandardFanoMap is intended for testing only" << endl;
     if o.Verbose then << "-- marking fourfold as unrecognized to avoid incorrect assumptions" << endl;
     X.cache#(S,T,"labelDSCF") = "NotRecognized";
-    X.cache#"startingDegreeFanoMapDSCFstandard" = d;
+    X.cache#"startingDegreeFanoMapStandard" = d;
     if o.Verbose then << "-- standard Fano map configured: starting degree for linear systems set to " << d << endl;
 );
 
@@ -242,7 +244,7 @@ fanoMapDSCFstandard DoublySpecialCubicFourfold := o -> X -> (
             <<"-- warning: fanoMap: possible infinite loop. " << (genericQuadricFiberDescription X) << endl;
         );
         if hasRationalSection X then (
-            for d from startingDegreeFanoMapDSCFstandard X do (
+            for d from startingDegreeFanoMapStandard X do (
                 if o.Verbose then << "-- fanoMap: attempting map μ with linear system of degree " << d << "..." << endl << flush;
                 try mu = fanoMapDSCFstandard(X,d,1,d-1,Verify=>true,Verbose=>o.Verbose);
                 if S.cache#("generic fiber verification fano map",T,d,1,d-1) then (
@@ -439,8 +441,10 @@ setFanoMapToBeStandard DoublySpecialCubicFourfold := o -> X -> (
     S.cache#("FanoMapDSCF",T) = mu;
 );
 
-isFanoMapStandard = E -> E.cache#?"FanoMapType" and E.cache#"FanoMapType" === "Standard";
-isFanoMapToP2xP2 = E -> E.cache#?"FanoMapType" and E.cache#"FanoMapType" === "FromP5toP2xP2";
+isFanoMapStandard = method();
+isFanoMapStandard DoublySpecialCubicFourfold := isFanoMapStandard RationalMap := E -> E.cache#?"FanoMapType" and E.cache#"FanoMapType" === "Standard";
+isFanoMapToP2xP2 = method();
+isFanoMapToP2xP2 DoublySpecialCubicFourfold := isFanoMapToP2xP2 RationalMap := E -> E.cache#?"FanoMapType" and E.cache#"FanoMapType" === "FromP5toP2xP2";
 
 getCachedFanoMapIfCompatible = method();
 getCachedFanoMapIfCompatible (DoublySpecialCubicFourfold,Thing) := (X,FanoMapTypeStr) -> (
@@ -463,4 +467,58 @@ getCachedFanoMapIfCompatible (DoublySpecialCubicFourfold,Thing) := (X,FanoMapTyp
     );
 );
 
-fanoMap DoublySpecialCubicFourfold := o -> X -> toLegacyRationalMap fanoMapDSCF(X,Verify=>o.RaiseError,Verbose=>o.Verbose); -- for compatibility
+fanoMap DoublySpecialCubicFourfold := o -> X -> toLegacyRationalMap fanoRationalMap(X,Verbose=>o.Verbose); -- for compatibility
+
+------------------------------------------------------------------------
+------------------- Fano maps for Verra fourfolds ----------------------
+------------------------------------------------------------------------
+
+configureStandardFanoMap (VerraFourfold,ZZ) := o -> (X,d) -> (
+    if X.cache#?"startingDegreeFanoMapStandard" then error "standard Fano map has already been configured";
+    S := surface X;
+    V := ambientFivefold X;
+    if S.cache#?("fanoMap",V) then error "cannot configure standard Fano map: the map has already been computed";
+    if d < 2 then error "configureStandardFanoMap: the degree must be at least 2";
+    if o.Verbose then << "-- warning: configureStandardFanoMap is intended for testing only" << endl;
+    if o.Verbose then << "-- marking fourfold as unrecognized to avoid incorrect assumptions" << endl;
+    X.cache#(S,"label") = "NotRecognized";
+    X.cache#"startingDegreeFanoMapStandard" = d;
+    if o.Verbose then << "-- standard Fano map configured: starting degree for linear systems set to " << d << endl;
+);
+
+-- D meets each PP^3 spanned by a fiber of the quadric fibration with section in a plane, where the hypersurfaces of degree d with
+-- multiplicity d-1 along D containing S restrict to the projection from the point of S: the generic fiber is expected to be a line
+fanoRationalMap VerraFourfold := o -> X -> (
+    S := surface X;
+    V := ambientFivefold X;
+    if S.cache#?("fanoMap",V) then return rationalMap S.cache#("fanoMap",V);
+    quadricFibration X;
+    D := X.cache#(S,"divisorForFanoMapVerra");
+    if o.Verbose then << "-- D: preimage in the fivefold of a general line via the other quadric fibration" << endl;
+    local mu; local C;
+    for d from startingDegreeFanoMapStandard X do (
+        if o.Verbose then << "-- attempting map μ given by forms of degree " << d << " with multiplicity 1 along S and " << d-1 << " along D..." << endl << flush;
+        mu = rationalMap((S + (d-1)*D) % V,d);
+        if dim ambient target mu >= 4 then (
+            C = mu^* mu point V;
+            if dim C == 1 and degree C == 1 and isPoint(C * S) and isPoint(C * D) then break;
+        );
+    );
+    if o.Verbose then << "-- verified: generic fiber is a line meeting S and D in one point each" << endl;
+    if dim ambient target mu == 4 then forceImage(mu,target mu) else (
+        if o.Verbose then << "-- computing image of μ : ambient fivefold in PP^9 --> PP^" << dim ambient target mu << " using 'F4' algorithm..." << endl;
+        image(mu,"F4");
+    );
+    mu = rationalMap(mu,Dominant=>true);
+    if o.Verbose then << "-- image of μ: " << ? image mu << endl << endl << flush;
+    mu.cache#"FanoMapType" = "Standard";
+    mu' := toLegacyRationalMap mu;
+    (mu'#"map").cache#"multiplicityFanoMap" = 1;
+    S.cache#("fanoMap",V) = mu';
+    mu
+);
+
+fanoMap VerraFourfold := o -> X -> toLegacyRationalMap fanoRationalMap(X,Verbose=>o.Verbose); -- for compatibility
+
+isFanoMapStandard VerraFourfold := X -> true; -- only the standard Fano map is currently available for Verra fourfolds
+isFanoMapToP2xP2 VerraFourfold := X -> false;

@@ -1,6 +1,6 @@
 
 ------------------------------------------------------------------------
---------------------- Associated K3 and Castelnuovo surfaces -----------
+--------------------- Associated K3 and Horikawa surfaces --------------
 ------------------------------------------------------------------------
 
 SurfaceAssociatedToRationalFourfold = new Type of EmbeddedProjectiveVariety;
@@ -18,10 +18,10 @@ netTexDescription WeightedSurfaceAssociatedToRationalFourfold := netTexDescripti
     );
     if o#"Short" then (
         X := recoverFourfold U;
-        S := if instance(X,CubicFourfold) or instance(X,GushelMukaiFourfold)
+        S := if instance(X,CubicFourfold) or instance(X,GushelMukaiFourfold) or instance(X,VerraFourfold)
              then "K3 surface"
              else if instance(X,IntersectionOfThreeQuadricsInP7)
-             then "Castelnuovo surface"
+             then "Horikawa surface"
              else "surface";
         if dim U == -1 then S = "not-fully-calculated " | S;
         return (
@@ -49,9 +49,9 @@ makeSurfaceAssociated = (X,mu,U,C,f) -> (
     S.cache#"construction of SurfaceAssociatedToRationalFourfold" = (mu,U,C,f);
     S.cache#"Hodge-special fourfold" = X;
     if f =!= null then (
-        if instance(X,DoublySpecialCubicFourfold) then mu.cache#("AssociatedUnderlyingK3",X) = S else X.cache#"AssociatedSurfaceCompleteData" = S;
+        if instance(X,DoublySpecialCubicFourfold) then mu.cache#("AssociatedUnderlyingK3",X) = S else X.cache#(surface X,"AssociatedSurfaceCompleteData") = S;
     ) else (
-        if instance(X,DoublySpecialCubicFourfold) then mu.cache#("AssociatedK3PartialData",X) = S else X.cache#"AssociatedSurfacePartialData" = S;
+        if instance(X,DoublySpecialCubicFourfold) then mu.cache#("AssociatedK3PartialData",X) = S else X.cache#(surface X,"AssociatedSurfacePartialData") = S;
     );
     return S;
 );
@@ -81,15 +81,15 @@ printFinalLogSurface = strSurf -> (
 );
 
 associatedK3surface = method(Options => {Verbose => false, Strategy => null, Singular => null});
-associatedCastelnuovoSurface = method(Options => {Verbose => false, Strategy => null, Singular => null});
+associatedHorikawaSurface = method(Options => {Verbose => false, Strategy => null, Singular => null});
 
-associatedK3surface CubicFourfold := associatedK3surface GushelMukaiFourfold := associatedCastelnuovoSurface IntersectionOfThreeQuadricsInP7 := o -> X -> (
-    if X.cache#?"AssociatedSurfaceCompleteData" then return X.cache#"AssociatedSurfaceCompleteData";
-    if X.cache#?"AssociatedSurfacePartialData" then (
-        UtildeP := X.cache#"AssociatedSurfacePartialData";
+associatedK3surface CubicFourfold := associatedK3surface GushelMukaiFourfold := associatedK3surface VerraFourfold := associatedHorikawaSurface IntersectionOfThreeQuadricsInP7 := o -> X -> (
+    if X.cache#?(surface X,"AssociatedSurfaceCompleteData") then return X.cache#(surface X,"AssociatedSurfaceCompleteData");
+    if X.cache#?(surface X,"AssociatedSurfacePartialData") then (
+        UtildeP := X.cache#(surface X,"AssociatedSurfacePartialData");
         return buildAssociatedSurfaceFromPartialData(UtildeP,Verbose=>o.Verbose);
     );
-    strSurf := if instance(X,IntersectionOfThreeQuadricsInP7) then "Castelnuovo " else "K3 ";
+    strSurf := if instance(X,IntersectionOfThreeQuadricsInP7) then "Horikawa " else "K3 ";
     if o.Verbose then (
         printFinalLog := printFinalLogSurface("associated "|strSurf);
         << "-- starting associated " << strSurf << "computation" << endl;
@@ -102,10 +102,12 @@ associatedK3surface CubicFourfold := associatedK3surface GushelMukaiFourfold := 
         if X.cache#(surface X,"label") === "NotRecognized" then << "-- fourfold not recognized" << endl else << "-- the fourfold has been successfully recognized" << endl;
     );
     fanoMap(X,Singular=>o.Singular,Verbose=>o.Verbose);
-    (L,C) := exceptionalCurves(X,Verbose=>o.Verbose,Strategy=>o.Strategy);
+    Str := o.Strategy;
+    if instance(X,VerraFourfold) then Str = setStrategyForUnderlyingK3(X,Str);
+    (L,C) := exceptionalCurves(X,Verbose=>o.Verbose,Strategy=>Str);
     U := ambientVariety L;
-    mu := rationalMap fanoMap X;
-    f := contractionMap(U,X,Verbose=>o.Verbose,Strategy=>o.Strategy,"ForceNormalization"=>false);
+    mu := fanoRationalMap X;
+    f := contractionMap(U,X,Verbose=>o.Verbose,Strategy=>Str,"ForceNormalization"=>false);
     Utilde := makeSurfaceAssociated(X,mu,U,{L,C},f);
     if o.Verbose then printFinalLog Utilde;
     Utilde
@@ -129,26 +131,20 @@ associatedUnderlyingK3Raw DoublySpecialCubicFourfold := o -> X -> (
     if mu === null then (
         if o.FanoMapType === "Standard" then setFanoMapToBeStandard(X,Verbose=>o.Verbose);
         if o.FanoMapType === "P2xP2" then setFanoMapToBeMapFromP5toP2xP2(X,Verbose=>o.Verbose);
-        mu = fanoMapDSCF(X,Verbose=>o.Verbose);
+        mu = fanoRationalMap(X,Verbose=>o.Verbose);
     );
     if mu.cache#?("AssociatedUnderlyingK3",X) then return mu.cache#("AssociatedUnderlyingK3",X);
     if (not isPlaneInP5 last surfaces X) and X.cache#?"fusedVersion" and (surface fuse X).cache#?("fanoMap",ambientFivefold fuse X) then (
         if ((fanoMap fuse X)#"map").cache#"multiplicityFanoMap" >= 2 then (
-            if o.Verbose then (
-                << "-------------------------------------------------------------------" << endl;
-                << "-- info: special configuration detected.                           " << endl;
-                << "--       redirecting computation to associatedK3surface(fuse X)... " << endl;
-                << "-------------------------------------------------------------------" << endl;
-            );
+            if o.Verbose then << "-- special configuration detected; redirecting to associatedK3surface(fuse X)" << endl;
             UtildeFuse := associatedK3surface(fuse X,Verbose=>o.Verbose,Strategy=>"F4");
             if o.Verbose then printFinalLog UtildeFuse;
             return UtildeFuse;
         );
     );
-    Str := setStrategyDSCFtoK3(X,o.Strategy);
+    Str := setStrategyForUnderlyingK3(X,o.Strategy);
     (L,C) := exceptionalCurves(X,Verbose=>o.Verbose,Strategy=>Str);
     U := ambientVariety L;
-    -- f := contractionMap(U,X,Verbose=>o.Verbose,Strategy=>Str,"ForceNormalization"=>isNormalizationKnownToTerminateQuickly(X));
     f := contractionMap(U,X,Verbose=>o.Verbose,Strategy=>Str,"ForceNormalization"=>false);
     Utilde := makeSurfaceAssociated(X,mu,U,{L,C},f);
     if o.Verbose then printFinalLog Utilde;
