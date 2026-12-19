@@ -7,9 +7,12 @@ LICENSEFILES = README.md COPYING
 
 PRECONFIGURE = ./autogen.sh
 
-# need to link against libpthread for configure script to find flint
-# need to build as a static library since we build flint as a static library
-CONFIGOPTIONS += LIBS=-lpthread --disable-shared
+# need -lpthread for configure to find flint on glibc < 2.34
+CONFIGOPTIONS += LIBS=-lpthread
+
+ifeq (@SHARED@,no)
+CONFIGOPTIONS += --disable-shared
+endif
 
 VLIMIT = 1500000
 
