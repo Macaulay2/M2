@@ -137,7 +137,8 @@ class ARingQQGMP : public SimpleARing<ARingQQGMP>
   bool set_from_double(ElementType& result, double a) const
   {
     bool negative, success;
-    double q, r;
+    double r;
+    volatile double q;  // drop x87 excess precision before comparing
     mpz_t c, d0, d1, n0, n1, p2, tmp;
 
     if (std::isnan(a) || std::isinf(a)) return false;
