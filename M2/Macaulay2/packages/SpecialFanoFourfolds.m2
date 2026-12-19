@@ -10,7 +10,7 @@
 newPackage(
     "SpecialFanoFourfolds",
     Version => "2.8.2",
-    Date => "December 18, 2026",
+    Date => "December 19, 2026",
     Authors => {{Name => "Giovanni Staglianò", Email => "giovanni.stagliano@unict.it" }},
     Headline => "Hodge-special fourfolds",
     Keywords => {"Algebraic Geometry"},
@@ -70,7 +70,7 @@ export{
     "mirrorFourfold",
     "Singular",
     "associatedK3surface",
-    "associatedCastelnuovoSurface",
+    "associatedHorikawaSurface",
     "building",
     "trisecantFlop",
     "GMtables",
@@ -105,8 +105,6 @@ load "./SpecialFanoFourfolds/IntersectionOfThreeQuadrics.m2";
 
 load "./SpecialFanoFourfolds/VerraFourfolds.m2";
 
-load "./SpecialFanoFourfolds/Bidegree22Fourfolds.m2";
-
 load "./SpecialFanoFourfolds/DSCF.m2";
 
 load "./SpecialFanoFourfolds/FanoMaps.m2";
@@ -129,7 +127,7 @@ load "./SpecialFanoFourfolds/utils.m2";
 
 load "./SpecialFanoFourfolds/LatexTables.m2";
 
-load "./SpecialFanoFourfolds/HodgeSpecialSurfaces.m2";
+load "./SpecialFanoFourfolds/Bidegree22Fourfolds.m2";
 
 load "./SpecialFanoFourfolds/docs.m2";
 
