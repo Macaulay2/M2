@@ -1,6 +1,6 @@
 HOMEPAGE = https://msolve.lip6.fr/
-VERSION = 0.11.0
-SHA256SUM = 0f4e8276cacc26eb6abef47982dcb39a6d98d17c5a20b34488d6fd8676d4822d
+VERSION = 0.12.0
+SHA256SUM = 59d2b3d6e9cc44e37c0fd2d9c545a2a56b0938fa0e59efade70c0584d3c6b7ba
 URL = https://github.com/algebraic-solving/msolve/archive/refs/tags
 TARFILE = v$(VERSION).tar.gz
 LICENSEFILES = README.md COPYING
