@@ -1,6 +1,6 @@
 
 ------------------------------------------------------------------------
---------------------- Associated K3 and Castelnuovo surfaces -----------
+--------------------- Associated K3 and Horikawa surfaces --------------
 ------------------------------------------------------------------------
 
 SurfaceAssociatedToRationalFourfold = new Type of EmbeddedProjectiveVariety;
@@ -21,7 +21,7 @@ netTexDescription WeightedSurfaceAssociatedToRationalFourfold := netTexDescripti
         S := if instance(X,CubicFourfold) or instance(X,GushelMukaiFourfold) or instance(X,VerraFourfold)
              then "K3 surface"
              else if instance(X,IntersectionOfThreeQuadricsInP7)
-             then "Castelnuovo surface"
+             then "Horikawa surface"
              else "surface";
         if dim U == -1 then S = "not-fully-calculated " | S;
         return (
@@ -81,15 +81,15 @@ printFinalLogSurface = strSurf -> (
 );
 
 associatedK3surface = method(Options => {Verbose => false, Strategy => null, Singular => null});
-associatedCastelnuovoSurface = method(Options => {Verbose => false, Strategy => null, Singular => null});
+associatedHorikawaSurface = method(Options => {Verbose => false, Strategy => null, Singular => null});
 
-associatedK3surface CubicFourfold := associatedK3surface GushelMukaiFourfold := associatedK3surface VerraFourfold := associatedCastelnuovoSurface IntersectionOfThreeQuadricsInP7 := o -> X -> (
+associatedK3surface CubicFourfold := associatedK3surface GushelMukaiFourfold := associatedK3surface VerraFourfold := associatedHorikawaSurface IntersectionOfThreeQuadricsInP7 := o -> X -> (
     if X.cache#?(surface X,"AssociatedSurfaceCompleteData") then return X.cache#(surface X,"AssociatedSurfaceCompleteData");
     if X.cache#?(surface X,"AssociatedSurfacePartialData") then (
         UtildeP := X.cache#(surface X,"AssociatedSurfacePartialData");
         return buildAssociatedSurfaceFromPartialData(UtildeP,Verbose=>o.Verbose);
     );
-    strSurf := if instance(X,IntersectionOfThreeQuadricsInP7) then "Castelnuovo " else "K3 ";
+    strSurf := if instance(X,IntersectionOfThreeQuadricsInP7) then "Horikawa " else "K3 ";
     if o.Verbose then (
         printFinalLog := printFinalLogSurface("associated "|strSurf);
         << "-- starting associated " << strSurf << "computation" << endl;

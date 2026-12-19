@@ -260,7 +260,7 @@ assert(toString describe X === s2)
 TEST /// -- Test 17
 X = specialFourfold "plane in PP^7";
 assert(discriminant X == 31);
-S = associatedCastelnuovoSurface X;
+S = associatedHorikawaSurface X;
 assert((dim S,dim ambient S,degree S,sectionalGenus S,degrees S) == (2, 4, 9, 9, {({3}, 1), ({4}, 3)}))
 ///
 
@@ -468,7 +468,7 @@ checkTexTable = F -> (
     texTableRaw(F,"IncludeK3Info"=>false,OpenPDF=>false);
     assert fileExists "tableAll.pdf";
     removeFile "tableAll.pdf";
-    if instance(F_0,IntersectionOfThreeQuadricsInP7) then associatedCastelnuovoSurface F_0 else associatedK3surface F_0;
+    if instance(F_0,IntersectionOfThreeQuadricsInP7) then associatedHorikawaSurface F_0 else associatedK3surface F_0;
     if instance(F_0,DoublySpecialCubicFourfold) then polarizedK3surface F_0;
     apply(F,parameterCount);
     texTableRaw(F,OpenPDF=>false);
@@ -609,4 +609,12 @@ assert(parameterCount(X,Verbose=>true) === (1,(27,21,3)))
 assert match("Parameter count: 1 = 45 - \\(21 \\+ 26 - 3\\)",toString net describe X)
 X' = new HodgeSpecialFourfold from X;
 assert(class X' === HodgeSpecialFourfold and parameterCount X' === (1,(27,21,3)))
+///
+
+TEST /// -- test 41 -- hypersurfaces of bidegree (2,2) in PP^2 x PP^3: discriminant, parameter count, and Fano map
+debug SpecialFanoFourfolds;
+X = specialFourfold surface({[1,2],3:(0,1)},ZZ/33331,ambient=>{2,3});
+assert(instance(X,Bidegree22Fourfold) and discriminant X == 36 and parameterCount X === (3,(41,17,1)))
+assert(doublePlaneLattice X == matrix{{2,10},{10,32}})
+assert match("Lattice <D,H> of the double plane",toString net describe X)
 ///

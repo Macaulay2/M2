@@ -9,13 +9,14 @@ texTables List := o -> L -> (
     if o.Verbose then << "-- building LaTeX tables with texTables()..." << endl;
     (F1,F2) := (null,null);
     if o.FileName =!= null then (F1,F2) = (o.FileName | "All", o.FileName | "K3");
-    L1 := texTableRaw(L,Verbose=>o.Verbose,KeepFiles=>o.KeepFiles,FileName=>F1,OpenPDF=>o.OpenPDF,"IncludeK3Info"=>false);
-    L2 := texTableRaw(L,Verbose=>o.Verbose,KeepFiles=>o.KeepFiles,FileName=>F2,OpenPDF=>o.OpenPDF,"IncludeK3Info"=>true);
+    tab := if #L > 0 and all(L,X -> instance(X,Bidegree22Fourfold)) then texTableBidegree22 else texTableRaw;
+    L1 := tab(L,Verbose=>o.Verbose,KeepFiles=>o.KeepFiles,FileName=>F1,OpenPDF=>o.OpenPDF,"IncludeK3Info"=>false);
+    L2 := tab(L,Verbose=>o.Verbose,KeepFiles=>o.KeepFiles,FileName=>F2,OpenPDF=>o.OpenPDF,"IncludeK3Info"=>true);
     (L1,L2)
 );
 
 texTables ZZ := o -> n -> (
-    if n < 0 or n > 5 then error("invalid example type " | (toString n) | "; expected 0 (DoublySpecialCubicFourfold), 1 (CubicFourfold), 2 (GushelMukaiFourfold), 3 (IntersectionOfThreeQuadricsInP7), 4 (VerraFourfold), or 5 (other HodgeSpecialFourfold examples)");
+    if n < 0 or n > 6 then error("invalid example type " | (toString n) | "; expected 0 (DoublySpecialCubicFourfold), 1 (CubicFourfold), 2 (GushelMukaiFourfold), 3 (IntersectionOfThreeQuadricsInP7), 4 (VerraFourfold), 5 (hypersurfaces of bidegree (2,2) in PP^2 x PP^3), or 6 (other HodgeSpecialFourfold examples)");
     A := select(availableExamples(), x -> first x === n);
     if #A == 0 then error "no examples of the specified type are available in the local examples archive";
     if o.Verbose then << "-- loading " << #A << " examples from the local examples archive..." << endl;
@@ -25,7 +26,7 @@ texTables ZZ := o -> n -> (
 texTables (ZZ,LocalExamplesArchive) := o -> (n,A) -> texTables(n,Verbose=>o.Verbose,KeepFiles=>o.KeepFiles,FileName=>o.FileName,OpenPDF=>o.OpenPDF);
 
 texTables Nothing := o -> nu -> ( --undocumented
-    N := select(5, n -> number(availableExamples(), x -> first x === n) > 0);
+    N := select(6, n -> number(availableExamples(), x -> first x === n) > 0);
     if #N == 0 then error "no examples are available in the local examples archive";
     if #N == 1 then return {(first N, texTables(first N,Verbose=>o.Verbose,KeepFiles=>o.KeepFiles,FileName=>"table",OpenPDF=>o.OpenPDF))};
     for n in N list (n, texTables(n,Verbose=>o.Verbose,KeepFiles=>o.KeepFiles,FileName=>("table"|(toString n)),OpenPDF=>o.OpenPDF))

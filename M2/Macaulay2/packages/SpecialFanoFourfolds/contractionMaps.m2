@@ -291,7 +291,7 @@ mapFromExceptionalCurves (EmbeddedProjectiveVariety,Sequence) := o -> (U,dab) ->
     (L,C) := U.cache#"exceptionalCurves";
     (d,a,b) := dab;
     withNorm := o#"Normalization";
-    (eulerExpVal,strSurf) := if o#"IsK3Type" then (2,"K3") else (4,"Castelnuovo");
+    (eulerExpVal,strSurf) := if o#"IsK3Type" then (2,"K3") else (4,"Horikawa");
     if (not withNorm) and d == 1 and a == 0 and b == 0 then (
         if o.Verbose then << "-- U is already in the target space; defining f as the identity map" << endl;
         return rationalMap super toLegacyRationalMap(1_U);
@@ -535,20 +535,20 @@ contractionMap (EmbeddedProjectiveVariety,HodgeSpecialFourfold) := o -> (U,X) ->
             f = mapFromExceptionalCurves(U,(1,0,0),Verbose=>o.Verbose,"Normalization"=>true,"IsK3Type"=>false);
             return saveAndReturnMap(f,U);
         ) else (
-            if o.Verbose then << "-- skipping computation of the map f from U to the minimal Castelnuovo surface" << endl << "-- re-run associatedCastelnuovoSurface to finalize computation" << endl;
+            if o.Verbose then << "-- skipping computation of the map f from U to the minimal Horikawa surface" << endl << "-- re-run associatedHorikawaSurface to finalize computation" << endl;
             return;
         );
     );
     if recognize X === "surf-5-10-1" then (
         if withNorm then (
             n1 := rationalMap normalization(U,Verbose=>o.Verbose);
-            if o.Verbose then << "-- computing the map f from U to the minimal Castelnuovo surface" << endl;
+            if o.Verbose then << "-- computing the map f from U to the minimal Horikawa surface" << endl;
             h1 := rationalMap(source n1,tally {n1^* (random(1,0_U)),n1^* L},Dominant=>3);
             f = rationalMap inverse legacyRationalMap(ring target h1,ring target n1,take(gens ring target h1,5));
             if not((f * (inverse f) == 1 and (inverse f) * f == 1)) then error "something went wrong";
             return saveAndReturnMap(f,U);
         ) else (
-            if o.Verbose then << "-- skipping computation of the map f from U to the minimal Castelnuovo surface" << endl << "-- re-run associatedCastelnuovoSurface to finalize computation" << endl;
+            if o.Verbose then << "-- skipping computation of the map f from U to the minimal Horikawa surface" << endl << "-- re-run associatedHorikawaSurface to finalize computation" << endl;
             return;
         );
     );

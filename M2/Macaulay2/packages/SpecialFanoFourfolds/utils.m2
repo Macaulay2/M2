@@ -54,10 +54,6 @@ normalization EmbeddedProjectiveVariety := o -> X -> (
 MinimumCodimensionForExperimentalNormalization = 7; -- 5;
 inverseNormalizationMapRaw = (Y,strY,expEulOut,verb) -> (
     if codim Y >= MinimumCodimensionForExperimentalNormalization then return inverseNormalizationMapExperimentalRaw(Y,strY,expEulOut,verb);
-    -- (
-    --     try return inverseNormalizationMapExperimentalRaw(Y,strY,expEulOut,verb);
-    --     if verb then << "-- experimental normalization failed; falling back to standard method..." << endl;
-    -- );
     if verb then << "-- computing normalization of " << strY << "..." << endl << flush;
     normU := rationalMap normalization(Y,Verbose=>false);
     X := source normU;
@@ -342,7 +338,6 @@ compStatusLatticeDisc DoublySpecialCubicFourfold := X -> (
     if (S.cache#?"euler" or isPlaneInP5 S) and (T.cache#?"euler" or isPlaneInP5 T) then return 1;
     0
 );
-compStatusLatticeDisc Bidegree22Fourfold := X -> if X.cache#?(surface X,"LatticeIntersectionMatrix") then 3 else 0;
 compStatusLatticeDisc HodgeSpecialFourfold := X -> (
     S := surface X;
     if X.cache#?(S,"discriminantFourfold") and X.cache#?(S,"LatticeIntersectionMatrix") then return 3;
@@ -365,7 +360,7 @@ computationStatus = method();
 -- -1: Fano map not found
 --  0: surface U missing from cache: no computation performed
 --  1: Fano map and U computed; exceptional curves missing
---  2: exceptional curves computed; associated K3/Castelnuovo surface missing
+--  2: exceptional curves computed; associated K3/Horikawa surface missing
 --  3: surface Utilde computed; lattice polarization missing
 --  4: computation complete
 computationStatus DoublySpecialCubicFourfold := X -> (
@@ -408,7 +403,7 @@ computationStatusLog HodgeSpecialFourfold := X -> (
           else if s == 3  then "▓▓▓▓░"
           else if s == 4  then "▓▓▓▓▓"
           else error "internal error: computationStatus returned an invalid value";
-    (if instance(X,IntersectionOfThreeQuadricsInP7) then "Castelnuovo" else "K3") | " status: " | "["|st|" / ▓▓▓▓▓]"
+    (if instance(X,IntersectionOfThreeQuadricsInP7) then "Horikawa" else "K3") | " status: " | "["|st|" / ▓▓▓▓▓]"
 );
 computationStatusLog LatticePolarizedK3SurfaceFromFourfold := S -> computationStatusLog recoverFourfold S;
 
@@ -444,7 +439,7 @@ describeMirrorFourfoldAndK3 HodgeSpecialFourfold := X -> (
     ) else if instance(X,CubicFourfold) or instance(X,GushelMukaiFourfold) or instance(X,IntersectionOfThreeQuadricsInP7) or instance(X,VerraFourfold) then (
         Utilde = X.cache#(surface X,"AssociatedSurfaceCompleteData");
     ) else error "unsupported fourfold type";
-    strSurf := if instance(X,IntersectionOfThreeQuadricsInP7) then "Castelnuovo" else "K3";
+    strSurf := if instance(X,IntersectionOfThreeQuadricsInP7) then "Horikawa" else "K3";
     (netUtilde,texUtilde) := netTexDescription(Utilde,"NumericalInvariants"=>true);
     netDescr = netDescr || ("Minimal " | strSurf | " surface Ũ: " | netUtilde);
     texDescr = texDescr | newline | "\\\\&\\text{Minimal " | strSurf | " surface }\\widetilde{U}\\text{: }" | texUtilde;
@@ -567,8 +562,8 @@ updatePackage (String,String,List) := (dir,baseURL,singleFilePkgs) -> (
     for F in singleFilePkgs do downloadSingleFile("",F);
     if member("SpecialFanoFourfolds", singleFilePkgs) then (
         makeDirectory(dir | "SpecialFanoFourfolds");
-        AuxF := {"AssociatedSurfaces", "CubicFourfolds", "DSCF", "FanoMaps", "HodgeSpecialFourfolds", "IntersectionOfThreeQuadrics", "tests", "Congruences", "docs", "examples", "GushelMukai", "HodgeSpecialSurfaces", "mirrorFourfolds", "contractionMaps", "LatticePolarizations", "LatticePolarizedK3", "utils", "LatexTables", "VerraFourfolds", "Bidegree22Fourfolds"};
-        assert(#AuxF == 20);
+        AuxF := {"AssociatedSurfaces", "CubicFourfolds", "DSCF", "FanoMaps", "HodgeSpecialFourfolds", "IntersectionOfThreeQuadrics", "tests", "Congruences", "docs", "examples", "GushelMukai", "mirrorFourfolds", "contractionMaps", "LatticePolarizations", "LatticePolarizedK3", "utils", "LatexTables", "VerraFourfolds", "Bidegree22Fourfolds"};
+        assert(#AuxF == 19);
         for F in AuxF do downloadSingleFile("SpecialFanoFourfolds/",F);
     );
     if member("Cremona", singleFilePkgs) then (

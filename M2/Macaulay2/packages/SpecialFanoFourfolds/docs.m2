@@ -53,7 +53,7 @@ SeeAlso => {(discriminant, CubicFourfold)}}
 
 undocumented{(describe, GushelMukaiFourfold)}
 
-document {Key => {Verbose, [cubicFourfold, Verbose], [gushelMukaiFourfold, Verbose], [verraFourfold, Verbose], [mirrorFourfold, Verbose], [specialFourfold, Verbose], [parameterCount, Verbose],  [associatedK3surface, Verbose], [associatedCastelnuovoSurface, Verbose], [polarizedK3surface, Verbose], [detectCongruence, Verbose], [trisecantFlop, Verbose], [example, Verbose], [texTables, Verbose]},
+document {Key => {Verbose, [cubicFourfold, Verbose], [gushelMukaiFourfold, Verbose], [verraFourfold, Verbose], [mirrorFourfold, Verbose], [specialFourfold, Verbose], [parameterCount, Verbose],  [associatedK3surface, Verbose], [associatedHorikawaSurface, Verbose], [polarizedK3surface, Verbose], [detectCongruence, Verbose], [trisecantFlop, Verbose], [example, Verbose], [texTables, Verbose]},
 Headline => "request verbose feedback"}
 
 document {Key => {InputCheck, [cubicFourfold, InputCheck], [gushelMukaiFourfold, InputCheck], [verraFourfold, InputCheck], [specialFourfold, InputCheck]},
@@ -338,30 +338,6 @@ EXAMPLE {
 "surface({[1,2],3:(0,1)},ZZ/33331,ambient=>{2,3})"},
 SeeAlso => {(legacyRationalMap,PolynomialRing,List),(gushelMukaiFourfold,Array,Array),(verraFourfold, MultiprojectiveVariety)}}
 
-typValSurf := typicalValues#surface;
-typicalValues#surface = Nothing;
-document {Key => {(surface, MultiprojectiveVariety, MultiprojectiveVariety)},
-Headline => "make a Hodge-special surface",
-Usage => "surface(C,S)",
-Inputs => {"C" => MultiprojectiveVariety => {"an irreducible curve"}, "S" => MultiprojectiveVariety => {"a smooth surface ", TEX///$S$///, " containing the curve ", TEX///$C$///}},
-Outputs => {{"the Hodge-special surface corresponding to the pair ", TEX///$(C,S)$///}},
-PARA{"The curve ",TEX///$C$///," can be recovered using the function ",TT "curve","."},
-EXAMPLE lines ///K = ZZ/65521;
-C = random PP_K^(1,3); -- random twisted cubic in P^3
-j = parametrize PP_K(1,1,1,4);
-C = (rationalMap(ambient C,source j) * j) C;
-describe C
-S = random(8,C);
-describe S
-S = surface(C,S);
-discriminant S
-parameterCount(S,Verbose=>true)
-f := map(S,1,0)
-f = quadricFibration f
-discriminant f///,
-Caveat => {"This feature is currently under development."}}
-typicalValues#surface = typValSurf;
-
 document {Key => {unirationalParametrization, (unirationalParametrization, CubicFourfold), (unirationalParametrization, CubicFourfold, EmbeddedProjectiveVariety), (unirationalParametrization, GushelMukaiFourfold), (unirationalParametrization, HodgeSpecialFourfold)},
 Headline => "unirational parametrization",
 Usage => "unirationalParametrization X",
@@ -491,11 +467,12 @@ Usage => "specialFourfold(S,X,V)"|newline|"specialFourfold(S,X)"|newline|"specia
 Inputs => {"S" => EmbeddedProjectiveVariety => {"an irreducible ",TO2{(surface,HodgeSpecialFourfold),"surface"}}, "X" => EmbeddedProjectiveVariety => {"a smooth fourfold ", TEX///$X$///, " containing the surface ", TEX///$S$///}, "V" => EmbeddedProjectiveVariety => {"optional, a ",TO2{ambientFivefold,"fivefold"}," where ",TT"X"," is a hypersurface"}},
 Outputs => {HodgeSpecialFourfold => {"which corresponds to the pair ", TEX///$(S,X)$///}},
 PARA{"This can also be used as a shortcut for ",TO cubicFourfold,", ",TO gushelMukaiFourfold,", and ",TO verraFourfold,"."},
+PARA{"Hypersurfaces of bidegree ", TEX///$(2,2)$///, " in ", TEX///$\mathbb{P}^2\times\mathbb{P}^3$///, " are also recognized, given either in ", TEX///$\mathbb{P}^2\times\mathbb{P}^3$///, " or in ", TEX///$\mathbb{P}^{11}$///, " via the Segre embedding."},
 EXAMPLE {"S = surface {3,4};", "X = specialFourfold S -- a random cubic fourfold through S", "describe X", "Y = specialFourfold \"tau-quadric\" -- a random GM fourfold through a tau-quadric", "describe Y", "T = surface {3,2};", "Z = specialFourfold T -- a random c. i. of 3 quadrics through T", "describe Z"},
 SeeAlso => {cubicFourfold, gushelMukaiFourfold, verraFourfold}}
 
 document {
-Key => {Singular, [associatedK3surface, Singular], [associatedCastelnuovoSurface, Singular], [mirrorFourfold, Singular]},
+Key => {Singular, [associatedK3surface, Singular], [associatedHorikawaSurface, Singular], [mirrorFourfold, Singular]},
 Headline => "whether to transfer computation to Singular",
 Usage => "Singular => true or false",
 PARA{"This option allows you to transfer part of the computation to Singular."},
@@ -660,14 +637,14 @@ SeeAlso => {(parameterCount, HodgeSpecialFourfold), (parameterCount, GushelMukai
 
 undocumented {(describe, VerraFourfold), (quadricFibration, VerraFourfold)}
 
-document {Key => {associatedCastelnuovoSurface, (associatedCastelnuovoSurface, IntersectionOfThreeQuadricsInP7), [associatedCastelnuovoSurface, Strategy]},
-Headline => "Castelnuovo surface associated to a rational complete intersection of three quadrics in P^7",
-Usage => "E = associatedCastelnuovoSurface X",
+document {Key => {associatedHorikawaSurface, (associatedHorikawaSurface, IntersectionOfThreeQuadricsInP7), [associatedHorikawaSurface, Strategy]},
+Headline => "Horikawa surface associated to a rational complete intersection of three quadrics in P^7",
+Usage => "E = associatedHorikawaSurface X",
 Inputs => {"X" => IntersectionOfThreeQuadricsInP7 => {"containing a surface ", TEX///$S\subset Y$///," that admits a ",TO2{CongruenceOfCurves,"congruence"}," of ",TEX///$(2e-1)$///,"-secant curves of degree ",TEX///$e$///," inside the ",TO2{ambientFivefold,"ambient fivefold"}," ",TEX///$Y$///," of the fourfold ",TEX///$X$///}},
-Outputs => {"E" => {"the (minimal) Castelnuovo surface associated to ",TEX///$X$///}},
-Consequences => {{{TT"building E"," will return the following four objects:"}, UL{{"the dominant ",TO2{RationalMap,"rational map"}," ",TEX///$\mu:Y\dashrightarrow W$///," defined by the linear system of hypersurfaces of degree ",TEX///$2e-1$///," having points of multiplicity ",TEX///$e$///," along ",TEX///$S$///,";"}, {"the ",TO2{EmbeddedProjectiveVariety,"surface"}," ",TEX///$U\subset W$///," determining the inverse map of the restriction of ",TEX///$\mu$///," to ",TEX///$X$///,";"}, {"the ",TO2{List,"list"}," of the exceptional curves on the surface ",TEX///$U$///,";"}, {"a ",TO2{RationalMap,"rational map"}," of degree 1 from the surface ",TEX///$U$///," to the minimal Castelnuovo surface ",TEX///$\widetilde{U}$///,"."}}}},
+Outputs => {"E" => {"the (minimal) Horikawa surface associated to ",TEX///$X$///}},
+Consequences => {{{TT"building E"," will return the following four objects:"}, UL{{"the dominant ",TO2{RationalMap,"rational map"}," ",TEX///$\mu:Y\dashrightarrow W$///," defined by the linear system of hypersurfaces of degree ",TEX///$2e-1$///," having points of multiplicity ",TEX///$e$///," along ",TEX///$S$///,";"}, {"the ",TO2{EmbeddedProjectiveVariety,"surface"}," ",TEX///$U\subset W$///," determining the inverse map of the restriction of ",TEX///$\mu$///," to ",TEX///$X$///,";"}, {"the ",TO2{List,"list"}," of the exceptional curves on the surface ",TEX///$U$///,";"}, {"a ",TO2{RationalMap,"rational map"}," of degree 1 from the surface ",TEX///$U$///," to the minimal Horikawa surface ",TEX///$\widetilde{U}$///,"."}}}},
 PARA {"For more details, see the paper ",HREF{"https://arxiv.org/abs/2312.01773","On complete intersections of three quadrics in P^7"},"."},
-EXAMPLE {"X = specialFourfold random({5:{1}},0_(PP_(ZZ/33331)^7));", "describe X", "E = associatedCastelnuovoSurface(X, Verbose=>true);", "describe X", "(mu,U,exCurves,f) = building E; ? mu", "assert(image f == E)"},
+EXAMPLE {"X = specialFourfold random({5:{1}},0_(PP_(ZZ/33331)^7));", "describe X", "E = associatedHorikawaSurface(X, Verbose=>true);", "describe X", "(mu,U,exCurves,f) = building E; ? mu", "assert(image f == E)"},
 SeeAlso => {associatedK3surface, detectCongruence}}
 
 document {Key => {beauvilleMap, (beauvilleMap, IntersectionOfThreeQuadricsInP7)},
