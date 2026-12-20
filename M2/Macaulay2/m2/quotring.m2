@@ -164,6 +164,7 @@ EngineRing / Ideal := QuotientRing => (R,I) -> I.cache.QuotientRing = (
      S.relations = gensI;
      S.isCommutative = R.isCommutative;
      if R.?SkewCommutative then S.SkewCommutative = R.SkewCommutative;
+     -- todo: should S get R.WeylAlgebra if present as well?
      if R.?homogenize then S.homogenize = R.homogenize;
      S.generators = apply(generators S, m -> promote(m,S));
      if R.?generatorSymbols then S.generatorSymbols = R.generatorSymbols;
