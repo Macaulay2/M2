@@ -5,6 +5,13 @@
 
 typedef void* (*ThreadTaskFunctionPtr)(void*);
 
+/* for stack traces */
+#if defined(__FreeBSD__) || defined(__DragonFly__) || defined(__GNU__)
+#define M2_TRACE_SIGNAL SIGINFO /* bdwgc uses SIGUSR1 here */
+#else
+#define M2_TRACE_SIGNAL SIGUSR1
+#endif
+
 #define GETSPECIFICTHREADLOCAL
 #ifdef GETSPECIFICTHREADLOCAL
 #define THREADLOCAL(x,typ) (*((typ*)TS_Get_Local(x##_id)))
