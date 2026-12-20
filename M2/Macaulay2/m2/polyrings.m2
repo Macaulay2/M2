@@ -13,6 +13,7 @@ needs "indeterminates.m2" -- runLengthEncode
 PolynomialRing = new Type of EngineRing
 PolynomialRing.synonym = "polynomial ring"
 PolynomialRing#AfterPrint = R -> (
+    -- access M via `monoid` method so this AfterPrint can be used with any ring class that supports it.
     M := monoid R;
     (
         class R,
