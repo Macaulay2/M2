@@ -10,7 +10,8 @@ CONFIGURECMD = true
 CPPFLAGS += -I$(BUILTLIBPATH)/include/cddlib -DGMPRATIONAL
 # Inject LDFLAGS via CDD_LINKOPTIONS so the linker can find cddlib (homebrew on macOS,
 # system or M2-built elsewhere).
-BUILDOPTIONS = OPTFLAGS="$(CXXFLAGS) $(CPPFLAGS) -ffast-math"  \
+BUILDOPTIONS = CC="$(CC)" CXX="$(CXX)"                          \
+	OPTFLAGS="$(CXXFLAGS) $(CPPFLAGS) -ffast-math"         \
 	CDD_LINKOPTIONS="$(LDFLAGS) -lcddgmp"                  \
 	cddnoprefix=yes
 ifeq (@OS@,Darwin)
