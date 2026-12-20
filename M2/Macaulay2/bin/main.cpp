@@ -178,7 +178,7 @@ void* interpFunc(ArgCell* vargs)
   abort_jmp.is_set = TRUE;
 
   signal(SIGSEGV, segv_handler);  /* dump the stack trace and exit */
-  signal(SIGUSR1, trace_handler); /* log the stack trace to file */
+  signal(M2_TRACE_SIGNAL, trace_handler); /* log the stack trace to file */
 
   /*
     process() in interp.dd is where all the action happens, however, interp__prepare()
@@ -217,7 +217,7 @@ void trace_handler(int sig) {
   (void) sig;
   if (tryGlobalTrace() == 0)
     profiler_stacktrace(std::cerr, 1);
-  oursignal(SIGUSR1,trace_handler);
+  oursignal(M2_TRACE_SIGNAL,trace_handler);
 }
 
 void alarm_handler(int sig) {
