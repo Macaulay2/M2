@@ -1,7 +1,7 @@
 extern bool debug;
 extern int debugLevel;
-extern void trap();
-extern int tty();
+extern void trap(void);
+extern int tty(void);
 
 /*
  Local Variables:

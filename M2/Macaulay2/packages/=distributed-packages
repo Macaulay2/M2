@@ -171,6 +171,7 @@ Tropical
 SymbolicPowers
 Complexes
 OldChainComplexes
+CanonicalMaps
 GroebnerWalk
 RandomMonomialIdeals
 Matroids
@@ -224,6 +225,7 @@ SpecialFanoFourfolds
 RationalPoints2
 SuperLinearAlgebra
 SubalgebraBases
+Subrings
 AInfinity
 LinearTruncations
 ThinSincereQuivers
@@ -263,6 +265,7 @@ OIGroebnerBases
 PlaneCurveLinearSeries
 Valuations
 SchurVeronese
+CylindricalAlgebraicDecomposition
 VNumber
 TropicalToric
 MultigradedBGG
@@ -297,3 +300,11 @@ EuclideanDistanceDegree
 NeuralIdeals
 TestAudit
 LanguageServer
+NongeneralTypeSurfacesInP4
+HilbertSchemeStrata
+HookPieri
+KacMoody
+ComprehensiveGBs
+PALPInterface
+KoszulFiltrations
+CotangentCohomology

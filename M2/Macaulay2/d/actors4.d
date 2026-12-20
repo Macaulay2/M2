@@ -7,6 +7,7 @@ use actors3;
 use struct;
 use pthread;
 use regex;
+use strings;
 
 header "// required for toString routines
 #include <engine.h>                         // for IM2_GB_to_string, rawMuta... // TODO: remove this one
@@ -152,7 +153,7 @@ select(e:Expr,f:Expr):Expr := (
      when e
      is a:Sequence do Expr(select(a,f))
      is b:List do (
-	  c := select(b.v,f);
+	  c := select(elements(b),f);
 	  when c
 	  is Error do c
 	  is v:Sequence do list(b.Class,v,b.Mutable)
@@ -196,7 +197,7 @@ select(n:Expr,e:Expr,f:Expr,g:Expr,h:Expr):Expr := (
      when e
      is a:Sequence do Expr(select(toInt(n),a,f))
      is b:List do (
-	  c := select(toInt(n),b.v,f);
+	  c := select(toInt(n),elements(b),f);
 	  when c
 	  is Error do c
 	  is v:Sequence do list(b.Class,v,b.Mutable)
@@ -312,7 +313,7 @@ any(f:Expr,a:Sequence):Expr := (
 any(f:Expr,e:Expr):Expr := (
      when e
      is a:Sequence do Expr(any(f,a))
-     is b:List do Expr(any(f,b.v))
+     is b:List do Expr(any(f,elements(b)))
      is i:ZZcell do if isInt(i) then Expr(any(f,toInt(i))) else WrongArgSmallInteger(1)
      is c:HashTable do
      if c.Mutable then WrongArgImmutableHashTable(1) else
@@ -330,12 +331,12 @@ any(f:Expr,a:Sequence,b:Sequence):Expr := (
 any(f:Expr,a:Sequence,y:Expr):Expr := (
      when y
      is c:Sequence do Expr(any(f,a,c))
-     is d:List do Expr(any(f,a,d.v))
+     is d:List do Expr(any(f,a,elements(d)))
      else WrongArg("a basic list or sequence"));
 any(f:Expr,x:Expr,y:Expr):Expr := (
      when x
      is a:Sequence do Expr(any(f,a,y))
-     is b:List do Expr(any(f,b.v,y))
+     is b:List do Expr(any(f,elements(b),y))
      else WrongArg("a basic list or sequence"));
 any(e:Expr):Expr := (
      when e is a:Sequence do (
@@ -471,47 +472,10 @@ errucheck():Expr := buildErrorPacket("string ended unexpectedly during utf-8 che
 errbcheck():Expr := buildErrorPacket("unexpected byte encountered in utf-8 checking");
 utf8check(y:Expr):Expr := (
      when y is ss:stringCell do (
-	  s := ss.v;
-	  n := length(s);
-	  i := 0;
-	  while i < n do (
-	       c := int(uchar(s.i));
-	       if (c & 0x80) == 0 then (
-		    i = i+1;
-		    )
-	       else if (c & 0xe0) == 0xc0 then (
-		    if i+1 < n then (
-		    	 d := int(uchar(s.(i+1)));
-			 if (d & 0xc0) != 0x80 then return errbcheck();
-			 i = i+2;
-	       		 )
-		    else return errucheck();
-		    )
-	       else if (c & 0xf0) == 0xe0 then (
-		    if i+2 < n then (
-		    	 d := int(uchar(s.(i+1)));
-			 if (d & 0xc0) != 0x80 then return errbcheck();
-		    	 e := int(uchar(s.(i+2)));
-			 if (e & 0xc0) != 0x80 then return errbcheck();
-			 i = i+3;
-			 )
-		    else return errucheck();
-		    )
-	       else if (c & 0xf8) == 0xf0 then (
-		    if i+3 < n then (
-		    	 d := int(uchar(s.(i+1)));
-			 if (d & 0xc0) != 0x80 then return errbcheck();
-		    	 e := int(uchar(s.(i+2)));
-			 if (e & 0xc0) != 0x80 then return errbcheck();
-		    	 f := int(uchar(s.(i+3)));
-			 if (f & 0xc0) != 0x80 then return errbcheck();
-			 i = i+4;
-			 )
-		    else return errucheck();
-		    )
-	       else return errbcheck();
-	       );
-     	  nullE)
+	  status := checkUTF8(ss.v);
+	  if status == UTF8_VALID then nullE
+	  else if status == UTF8_TRUNCATED then errucheck()
+	  else errbcheck())
      else buildErrorPacket("expects a string"));
 setupfun("utf8check",utf8check);
 
@@ -850,12 +814,18 @@ readE(f:file):Expr := (
 readIO(msg:string):Expr := (
      readprompt = msg;
      oldprompt := stdIO.prompt;
+     oldecho := stdIO.echo;
      stdIO.prompt = readpromptfun;
+     if webAppControlsEnabled then stdIO.echo = false;
      r := getLine(stdIO);
+     if webAppControlsEnabled then stdIO.echoindex = stdIO.inindex;
      stdIO.prompt = oldprompt;
+     stdIO.echo = oldecho;
      when r
      is e:errmsg do buildErrorPacket(e.message)
-     is s:stringCell do Expr(s)
+     is s:stringCell do (
+	  if webAppControlsEnabled then stdIO << webAppInputTag << s.v << newline << webAppInputEndTag << flush;
+	  Expr(s))
 );
 
 readfun(e:Expr):Expr := (
@@ -1181,7 +1151,7 @@ join(e:Expr):Expr := (
 	  is Sequence do join(a)
 	  is List do join(a)
 	  else applyEE(getGlobalVariable(joinIteratorsS), e))
-     is c:List do if c.Mutable then Expr(copy(c)) else e
+     is c:List do if c.Mutable then copy(Expr(c)) else e
      else WrongArg("lists or sequences"));
 setupfun("join",join);
 

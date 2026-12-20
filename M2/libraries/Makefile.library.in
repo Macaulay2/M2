@@ -36,7 +36,6 @@ CFLAGS += -w
 ifeq ($(OPTIMIZE),no)
 CXXFLAGS += -O0
 CFLAGS += -O0
-FCFLAGS += -O0
 endif
 
 ifeq (@OS@,Darwin)
@@ -63,8 +62,6 @@ TOOLNAMES =					\
 COMPILEFLAGS  =					\
 	CXXFLAGS="$(CXXFLAGS)"			\
 	CFLAGS="$(CFLAGS)"			\
-	FFLAGS="$(FCFLAGS)"			\
-	FCFLAGS="$(FCFLAGS)"			\
 	TARGET_ARCH=$(TARGET_ARCH)
 ALLFLAGS =					\
 	$(TOOLNAMES)				\
@@ -191,7 +188,11 @@ endif
 	do if [ -f "$$l" ] ;										\
 	   then echo "copying $$l to @pre_exec_prefix@/@tail_librariesdir@" ;				\
 		$(MKDIR_P) "@pre_exec_prefix@/@tail_librariesdir@" ;					\
-		@INSTALL_DATA@ "$$l" "@pre_exec_prefix@/@tail_librariesdir@" ;				\
+		if [ -L "$$l" ] ;									\
+		then rm -f "@pre_exec_prefix@/@tail_librariesdir@/`basename $$l`" ;			\
+		     cp -P "$$l" "@pre_exec_prefix@/@tail_librariesdir@" ;				\
+		else @INSTALL_DATA@ "$$l" "@pre_exec_prefix@/@tail_librariesdir@" ;			\
+		fi ;											\
 	   fi												\
 	done
 	touch $@

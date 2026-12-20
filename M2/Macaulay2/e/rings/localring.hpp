@@ -29,6 +29,7 @@ class LocalRing : public Ring
   local_elem *new_local_elem() const;
 
   bool is_in_prime(const ring_elem f) const;
+  bool simplify_unit_denominator(local_elem *f) const;
   void simplify(local_elem *f) const;
 
   // FIXME remove:
@@ -89,6 +90,10 @@ class LocalRing : public Ring
 
   virtual ring_elem copy(const ring_elem f) const;
   virtual void remove(ring_elem &f) const;
+
+  ring_elem makeTerm(const Ring* coeffR,
+                     const ring_elem a,
+                     const_varpower monom) const override;
 
   virtual ring_elem negate(const ring_elem f) const;
   virtual ring_elem add(const ring_elem f, const ring_elem g) const;
