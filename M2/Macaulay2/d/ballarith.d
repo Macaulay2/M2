@@ -105,6 +105,45 @@ export regularizedGamma(z:RR,w:RR):RR := (
     clear(y);
     moveToRRandclear(r, prec));
 
+-- Only discard the radius once it certifies rounding to the requested precision.
+-- Exact balls also cover the inverse functions' zero, one, and infinity endpoints.
+canRound(x:RRb, prec:ulong):bool := (
+    if Ccode(bool, "arf_is_nan(arb_midref(", x, "))") then return false;
+    if Ccode(bool, "arb_is_exact(", x, ") || arb_can_round_mpfr(", x,
+        ", ", prec, ", MPFR_RNDN)") then return true;
+    if !Ccode(bool, "arb_is_finite(", x, ")") then return false;
+    -- arb_can_round_mpfr also certifies MPFR's ternary inexact flag.  We only
+    -- need the value, so an enclosure around an exact dyadic root can suffice.
+    lo := newRRmutable(prec + 2);
+    hi := newRRmutable(prec + 2);
+    Ccode(void, "arb_get_interval_mpfr(", lo, ", ", hi, ", ", x, ")");
+    Ccode(int, "mpfr_prec_round(", lo, ", ", prec, ", MPFR_RNDN)");
+    Ccode(int, "mpfr_prec_round(", hi, ", ", prec, ", MPFR_RNDN)");
+    same := Ccode(bool, "mpfr_equal_p(", lo, ", ", hi, ")");
+    Ccode(void, "mpfr_clear(", lo, ")");
+    Ccode(void, "mpfr_clear(", hi, ")");
+    same);
+
+export inverseRegularizedGamma(a:RR,q:RR):RRorNull := (
+    if !isfinite(a) || !isfinite(q) || a <= 0 || q < 0 || q > 1 then return RRorNull(null());
+    prec := min(precision(a), precision(q));
+    x := toRRb(a);
+    y := toRRb(q);
+    r := newRRb();
+    workprec := prec + 32;
+    -- FLINT may return a wide enclosure; retry, but do not silently lose accuracy.
+    for attempt from 0 to 3 do (
+        Ccode(void, "arb_hypgeom_gamma_upper_inv(", r, ", ", x, ", ", y, ", ", workprec, ")");
+        if canRound(r, prec) then (
+            clear(x);
+            clear(y);
+            return RRorNull(moveToRRandclear(r, prec)));
+        workprec = 2 * workprec);
+    clear(x);
+    clear(y);
+    clear(r);
+    RRorNull(null()));
+
 export regularizedGamma(z:RRi,w:RRi):RRi := (
     prec := min(precision(z), precision(w));
     x := toRRb(z);
@@ -229,6 +268,30 @@ export regularizedBeta(u:RR,v:RR,w:RR):RR := (
     clear(y);
     clear(z);
     moveToRRandclear(r, prec));
+
+export inverseRegularizedBeta(p:RR,a:RR,b:RR):RRorNull := (
+    if !isfinite(p) || !isfinite(a) || !isfinite(b) ||
+        p < 0 || p > 1 || a <= 0 || b <= 0 then return RRorNull(null());
+    prec := min(precision(p), min(precision(a), precision(b)));
+    x := toRRb(p);
+    y := toRRb(a);
+    z := toRRb(b);
+    r := newRRb();
+    workprec := prec + 32;
+    for attempt from 0 to 3 do (
+        Ccode(void, "arb_hypgeom_beta_lower_inv(", r, ", ", y, ", ", z, ", ", x,
+            ", ", workprec, ")");
+        if canRound(r, prec) then (
+            clear(x);
+            clear(y);
+            clear(z);
+            return RRorNull(moveToRRandclear(r, prec)));
+        workprec = 2 * workprec);
+    clear(x);
+    clear(y);
+    clear(z);
+    clear(r);
+    RRorNull(null()));
 
 export regularizedBeta(u:RRi,v:RRi,w:RRi):RRi := (
     prec := min(min(precision(u), precision(v)), precision(w));

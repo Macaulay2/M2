@@ -49,7 +49,7 @@ jobs:
           apt-get update
           apt-get install -y 4ti2 bison cohomcalg coinor-csdp \
             debhelper dh-linktree emacs-nox fflas-ffpack flex \
-            gfan gfortran install-info libboost-dev libboost-math-dev \
+            gfan gfortran install-info libboost-dev \
             libboost-regex-dev libboost-stacktrace-dev libcdd-dev \
             libeigen3-dev libffi-dev libflint-dev libfrobby-dev libfplll-dev \
             libgc-dev libgdbm-dev libglpk-dev libgtest-dev libjansson-dev \

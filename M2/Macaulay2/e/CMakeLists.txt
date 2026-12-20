@@ -370,6 +370,8 @@ add_library(M2-engine STATIC ${SOURCES} ${HEADERS} ${TAGS})
 set_target_properties(M2-engine PROPERTIES PUBLIC_HEADER "${HEADERS}")
 
 target_include_directories(M2-engine PUBLIC
+  # Prefer the selected FLINT to older headers in other dependencies' prefixes.
+  $<BUILD_INTERFACE:${FLINT_INCLUDE_DIR}>
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
   $<INSTALL_INTERFACE:include/Macaulay2>)
 

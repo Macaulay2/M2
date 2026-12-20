@@ -1009,6 +1009,69 @@ assert small(regularizedBeta(1/3, 4, 5) -
 assert small(1/3 - inverseRegularizedBeta(regularizedBeta(1/3, 4, 5), 4, 5))
 assert small(1/3 - regularizedBeta(inverseRegularizedBeta(1/3, 4, 5), 4, 5))
 
+-- Inverse regularized functions preserve precision and the choice of tail.
+scan({53, 128, 256}, prec -> (
+    tolerance := 2^(-prec + 8);
+    scan({1/8, 7/8}, probability -> (
+        p := numeric(prec, probability);
+        one := numeric(prec, 1);
+        x := inverseRegularizedGamma(one, p);
+        assert(precision x == prec);
+        assert(abs((x + log p) / log p) < tolerance);
+        scan({1/2, 7}, shape -> (
+            a := numeric(prec, shape);
+            x = inverseRegularizedGamma(a, p);
+            assert(precision x == prec);
+            assert(abs((regularizedGamma(a, x) - p) / p) < tolerance)));
+        scan({{1/2, 3/2}, {4, 5}, {25, 2}}, shapes -> (
+            a := numeric(prec, shapes#0);
+            b := numeric(prec, shapes#1);
+            x = inverseRegularizedBeta(p, a, b);
+            assert(precision x == prec);
+            assert(abs((regularizedBeta(x, a, b) - p) / p) < tolerance)));
+        x = inverseRegularizedBeta(p, numeric(prec, 4), one);
+        assert(abs((x - sqrt sqrt p) / x) < tolerance)))))
+
+-- Tail probabilities far below machine epsilon must not be rounded away.
+(() -> (
+    p := numeric(256, 2^-100);
+    x := inverseRegularizedGamma(1p256, p);
+    assert(abs((x + log p) / log p) < 2^-248);
+    x = inverseRegularizedGamma(1p256, 1 - p);
+    assert(abs((x + log(1 - p)) / log(1 - p)) < 2^-248);
+    assert(inverseRegularizedBeta(p, 4p256, 1p256) == 2^-25);
+    assert(inverseRegularizedBeta(1 - p, 1p256, 4p256) == 1 - 2^-25);
+    x = inverseRegularizedGamma(1p53, 1 - p);
+    assert(precision x == 53);
+    assert(abs((x + log(1 - p)) / log(1 - p)) < 2^-45);
+    assert(inverseRegularizedBeta(1 - p, 1p53, 4p53) === numeric(53, 1 - 2^-25))))()
+
+assert(precision inverseRegularizedGamma(2p96, .25p192) == 96)
+assert(precision inverseRegularizedGamma(2p192, .25p96) == 96)
+assert(precision inverseRegularizedBeta(.25p96, 2p192, 3p192) == 96)
+assert(precision inverseRegularizedBeta(.25p192, 2p96, 3p192) == 96)
+assert(precision inverseRegularizedBeta(.25p192, 2p192, 3p96) == 96)
+
+assert(inverseRegularizedGamma(2p128, 1p128) === 0p128)
+assert(inverseRegularizedGamma(2p128, 0p128) === numeric(128, infinity))
+assert(inverseRegularizedBeta(0p128, 2p128, 3p128) === 0p128)
+assert(inverseRegularizedBeta(1p128, 2p128, 3p128) === 1p128)
+
+scan({0., -1., numeric infinity, 0./0.}, a -> (
+    assert try (inverseRegularizedGamma(a, .5); false) else true;
+    assert try (inverseRegularizedBeta(.5, a, 2.); false) else true;
+    assert try (inverseRegularizedBeta(.5, 2., a); false) else true))
+scan({-.1, 1.1, numeric infinity, 0./0.}, p -> (
+    assert try (inverseRegularizedGamma(2., p); false) else true;
+    assert try (inverseRegularizedBeta(p, 2., 3.); false) else true))
+assert try (inverseRegularizedGamma(0., 1.); false) else true
+assert try (inverseRegularizedBeta(0., 0., 2.); false) else true
+assert try (inverseRegularizedBeta(1., 2., 0.); false) else true
+assert try (inverseRegularizedGamma(2.); false) else true
+assert try (inverseRegularizedGamma(2., .5, .5); false) else true
+assert try (inverseRegularizedBeta(.5, 2.); false) else true
+assert try (inverseRegularizedBeta(.5, 2., 3., 4.); false) else true
+
 assert isMember(1/81, regularizedBeta(1/3, 4, interval 1))
 assert isMember(1/81, regularizedBeta(1/3, interval 4, 1))
 assert isMember(1/81, regularizedBeta(interval(1/3), 4, 1))
