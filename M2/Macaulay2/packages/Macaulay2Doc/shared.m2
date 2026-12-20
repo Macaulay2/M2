@@ -183,3 +183,13 @@ document {
 	-- "NAGtypes :: status(AbstractPoint)",
     },
 }
+
+doc ///
+  Key
+    isProper
+  Headline
+    whether an object is proper
+  SeeAlso
+    "NormalToricVarieties :: isProper(ToricMap)"
+    "SimplicialComplexes :: isProper(SimplicialComplex)"
+///

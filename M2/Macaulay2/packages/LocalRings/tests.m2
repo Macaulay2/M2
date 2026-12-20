@@ -872,6 +872,49 @@ TEST /// -- dim and char of a LocalRing reflect the underlying prime
   assert(degreeLength Rmax == 1)
 ///
 
+TEST ///
+  R = QQ[x,y]
+  I = ideal x
+  J = ideal(x-y)
+  RP = localRing(R, I)
+  assert Equation(RP_{1,2}, x*y^2)
+  assert Equation(RP_{2,0}, x^2)
+  assert Equation(RP_{}, 1)
+  assert Equation(RP_{1,-2}, x/y^2)                 -- y is a unit
+  assert Equation(RP_{0,-1}, 1/y)
+  assert Equation(RP_{2,-3}, x^2/y^3)
+  assert try RP_{-1,2} then false else true         -- x is not a unit
+  assert try RP_{-1,-1} then false else true
+  RP = localRing(R, J)                              -- here x and y are units
+  assert Equation(RP_{1,-1}, x/y)
+  assert Equation(RP_{-1,1}, y/x)
+  assert Equation(RP_{-1,-1}, 1/(x*y))
+  R = QQ[x,y,z]
+  RP = localRing(R, ideal(x,y))
+  assert Equation(RP_{0,0,-1}, 1/z)
+  assert Equation(RP_{1,1,-2}, x*y/z^2)
+  assert try RP_{-1,0,0} then false else true
+///
+
+TEST /// -- normalize ambient-unit denominators
+  R = QQ[x]
+  RP = localRing(R, ideal x)
+  f = sub(1/2, RP)
+  assert(numerator f == 1/2_R)
+  assert(denominator f == 1_R)
+  assert(lift(f, R) == 1/2_R)
+///
+
+TEST /// -- promoting/lifting to/from fraction field
+  S = QQ[x]
+  p = ideal x
+  R = S_p
+  F = frac R
+  assert(promote(x_R, F) === x_F)
+  assert(lift(x_F, R) === x_R)
+  assert not liftable(1/x, R)
+///
+
 end--
 
 --============================ Tests Under Development ===================================--
@@ -955,17 +998,6 @@ end--
   m1 = mingens Iloc
   m2 = syz m1 -- how long does this take?
   gens gb Iloc
-///
-
-TEST ///
--- promoting/lifting to/from fraction field
-S = QQ[x]
-p = ideal x
-R = S_p
-F = frac R
-assert(promote(x_R, F) === x_F)
-assert(lift(x_F, R) === x_R)
-assert not liftable(1/x, R)
 ///
 
 end--

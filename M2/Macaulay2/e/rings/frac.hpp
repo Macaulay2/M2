@@ -22,6 +22,7 @@ class FractionField : public Ring
 
   ring_elem set_non_unit_frac(ring_elem top) const;
   frac_elem *new_frac_elem() const;
+  bool simplify_unit_denominator(frac_elem *f) const;
   void simplify(frac_elem *f) const;
   frac_elem *make_elem(ring_elem a, ring_elem b) const;
 
@@ -87,6 +88,10 @@ class FractionField : public Ring
 
   virtual ring_elem copy(const ring_elem f) const;
   virtual void remove(ring_elem &f) const;
+
+  ring_elem makeTerm(const Ring* coeffR,
+                     const ring_elem a,
+                     const_varpower monom) const override;
 
   void internal_negate_to(ring_elem &f) const;
   void internal_add_to(ring_elem &f, ring_elem &g) const;

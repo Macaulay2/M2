@@ -8,11 +8,9 @@
 #include <stdlib.h>
 #include "M2mem.h"
 
-#define TRUE 1
-#define FALSE 0
 #define ERROR (-1)
 
-typedef char bool;
+#include <stdbool.h>
 static int numfiles = 0;
 static GDBM_FILE *gdbm_files = NULL;
 void close_all_dbms(void) {
@@ -40,7 +38,7 @@ int system_dbmopen(M2_string filename, M2_bool mutable) {
 	  gdbm_handle = 0;
 	  }
      else {
-	  for (gdbm_handle=0; TRUE ; gdbm_handle++) {
+	  for (gdbm_handle=0; true ; gdbm_handle++) {
 	       if (gdbm_handle==numfiles) {
 		    GDBM_FILE *p;
 		    int j;
@@ -101,11 +99,11 @@ int system_dbmdelete(int handle, M2_string key) {
      }
 
 static datum lastkey;
-static bool hadlastkey = FALSE;
+static bool hadlastkey = false;
 
 M2_string /* or NULL */ system_dbmfirst(int handle) {
      lastkey = gdbm_firstkey(gdbm_files[handle]);
-     hadlastkey = TRUE;
+     hadlastkey = true;
      return fromdatum(lastkey);
      }
 

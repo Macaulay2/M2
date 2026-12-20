@@ -124,6 +124,119 @@ find_package(GMP	6.0.0 REQUIRED)
 #   mathic	symbolic algebra data structures	(needs memtailor  + thread)
 #   mathicgb	signature Groebner bases library	(needs mathic     + thread, tbb)
 
+set(_m2_mathic_macro_memtailor MEMT_DEBUG)
+set(_m2_mathic_macro_mathic MATHIC_DEBUG)
+set(_m2_mathic_macro_mathicgb MATHICGB_DEBUG)
+
+# These releases include the installed CMake ABI metadata.
+set(_m2_mathic_version_memtailor 1.5)
+set(_m2_mathic_version_mathic 1.6)
+set(_m2_mathic_version_mathicgb 1.5)
+
+# Submodules are initialized later in build-libraries.cmake. Keep bundled as the
+# default when updates are enabled, including on a fresh, unpopulated checkout.
+foreach(package IN ITEMS Memtailor Mathic Mathicgb)
+  string(TOLOWER ${package} lib)
+  string(TOUPPER ${package} upper)
+  if(GIT_SUBMODULE OR EXISTS ${PROJECT_SOURCE_DIR}/Macaulay2/e/${lib}/CMakeLists.txt)
+    set(_default_provider BUNDLED)
+  else()
+    set(_default_provider SYSTEM)
+  endif()
+  set(${upper}_PROVIDER ${_default_provider} CACHE STRING "${lib} provider: BUNDLED, SYSTEM, or AUTO")
+  set_property(CACHE ${upper}_PROVIDER PROPERTY STRINGS AUTO SYSTEM BUNDLED)
+  if(NOT ${upper}_PROVIDER MATCHES "^(AUTO|SYSTEM|BUNDLED)$")
+    message(FATAL_ERROR "${upper}_PROVIDER must be AUTO, SYSTEM, or BUNDLED")
+  endif()
+  set(_${lib}_external FALSE)
+  set(_${lib}_reason "requested bundled library")
+  if(${upper}_PROVIDER STREQUAL "BUNDLED")
+    continue()
+  endif()
+
+  find_package(${package} ${_m2_mathic_version_${lib}} QUIET)
+  # Snapshot each direct selection before another package's find_dependency can
+  # change the find-module variables (or discover a deliberately bundled dep).
+  set(_${lib}_external ${${upper}_FOUND})
+  set(_${lib}_target "${${upper}_TARGET}")
+  set(_${lib}_debug "${${upper}_DEBUG}")
+  set(_${lib}_reason "${${upper}_NOT_FOUND_MESSAGE}")
+  if(_${lib}_external)
+    message(STATUS "${lib}: detected ${${upper}_VERSION} (${_${lib}_target}; ${_m2_mathic_macro_${lib}}=${_${lib}_debug})")
+  endif()
+endforeach()
+
+# Check transitive ABI flags and mathicgb's TBB setting. Each candidate must
+# describe the same dependencies M2 selected directly and the requested TBB mode.
+foreach(lib IN ITEMS mathic mathicgb)
+  if(NOT _${lib}_external)
+    continue()
+  endif()
+  set(dependencies memtailor)
+  if(lib STREQUAL "mathicgb")
+    list(APPEND dependencies mathic)
+  endif()
+  foreach(dep IN LISTS dependencies)
+    if(NOT _${dep}_external)
+      continue()
+    endif()
+    _mathic_check_abi(${_${lib}_target} ${dep} ${_m2_mathic_macro_${dep}} _dependency_debug)
+    if(NOT _dependency_debug STREQUAL _${dep}_debug)
+      set(_${lib}_external FALSE)
+      set(_${lib}_reason "its ${_m2_mathic_macro_${dep}} metadata disagrees with the selected ${dep}")
+    endif()
+  endforeach()
+endforeach()
+if(_mathicgb_external)
+  _mathic_check_abi(${_mathicgb_target} mathicgb MATHICGB_NO_TBB _mathicgb_no_tbb)
+  if(_mathicgb_no_tbb STREQUAL "UNKNOWN" OR
+      (WITH_TBB AND _mathicgb_no_tbb) OR
+      (NOT WITH_TBB AND NOT _mathicgb_no_tbb))
+    set(_mathicgb_external FALSE)
+    set(_mathicgb_reason "installed MATHICGB_NO_TBB=${_mathicgb_no_tbb} disagrees with WITH_TBB=${WITH_TBB}")
+  endif()
+endif()
+
+# Settle compatible provider choices before e/CMakeLists.txt creates targets.
+# Never link an installed library with a second, bundled copy of its dependency.
+# A bundled Debug mathic/mathicgb also forces its dependencies' debug layouts.
+# Repeat because rejecting a dependency can also disqualify its consumers.
+set(_selection_changed TRUE)
+while(_selection_changed)
+  set(_selection_changed FALSE)
+  if(_mathic_external AND NOT _memtailor_external)
+    set(_mathic_external FALSE)
+    set(_mathic_reason "system mathic requires system memtailor")
+    set(_selection_changed TRUE)
+  endif()
+  if(_mathicgb_external AND (NOT _mathic_external OR NOT _memtailor_external))
+    set(_mathicgb_external FALSE)
+    set(_mathicgb_reason "system mathicgb requires system mathic and memtailor")
+    set(_selection_changed TRUE)
+  endif()
+  if(CMAKE_BUILD_TYPE STREQUAL "Debug" OR "Debug" IN_LIST CMAKE_CONFIGURATION_TYPES)
+    if(_memtailor_external AND NOT _memtailor_debug AND
+        (NOT _mathic_external OR NOT _mathicgb_external))
+      set(_memtailor_external FALSE)
+      set(_memtailor_reason "bundled Debug mathic/mathicgb requires MEMT_DEBUG=ON")
+      set(_selection_changed TRUE)
+    endif()
+    if(_mathic_external AND NOT _mathic_debug AND NOT _mathicgb_external)
+      set(_mathic_external FALSE)
+      set(_mathic_reason "bundled Debug mathicgb requires MATHIC_DEBUG=ON")
+      set(_selection_changed TRUE)
+    endif()
+  endif()
+endwhile()
+
+# SYSTEM is strict; AUTO can fall back to the bundled source.
+foreach(lib IN ITEMS memtailor mathic mathicgb)
+  string(TOUPPER ${lib} upper)
+  if(${upper}_PROVIDER STREQUAL "SYSTEM" AND NOT _${lib}_external)
+    message(FATAL_ERROR "Cannot use system ${lib}: ${_${lib}_reason}")
+  endif()
+endforeach()
+
 ###############################################################################
 ## Libraries we can download and build:
 #   eigen3	C++ template library for linear algebra
@@ -183,11 +296,11 @@ find_package(Nauty	2.7.0)
 find_package(Normaliz	3.8.0)
 # TODO: add minimum version checks
 find_package(EAntic	2.0.0 QUIET) # only needed when libnormaliz.so needs it
+find_package(COCOA	QUIET) # only needed when libnormaliz.so needs it
 find_package(MSolve	0.7.0)
 find_package(Frobby	0.9.0)
 find_package(CDDLIB)  # 0.94m?
 find_package(GTest	1.16)
-# memtailor, mathic and mathicgb are selected in Macaulay2/e/CMakeLists.txt.
 find_package(GLPK      4.59.0)
 
 pkg_search_module(FFLAS_FFPACK	IMPORTED_TARGET	fflas-ffpack>=2.4.3)
@@ -233,6 +346,7 @@ endif()
 #   Nauty	automorphism groups of graphs and digraphs
 #   Normaliz	affine monoids, lattice polytopes, and rational cones		(needs gmp, nauty, OpenMB)
 #   TOPCOM	triangulations of point configurations and oriented matroids	(needs cddlib)
+#   PALP	lattice polytopes, weight systems, and nef partitions
 
 find_program(4TI2	NAMES	circuits 4ti2-circuits 4ti2_circuits)
 find_program(COHOMCALG	NAMES	cohomcalg)
@@ -244,6 +358,7 @@ find_program(LRSLIB	NAMES	lrs)
 # TODO: check for alternatives as well: sdpa or mosek
 find_program(CSDP	NAMES	csdp)
 find_program(TOPCOM	NAMES	checkregularity topcom-checkregularity)
+find_program(PALP	NAMES	poly.x)
 # NOTE: we don't build the following by default, but some packages use them, so
 # we provide targets build-polymake, build-bertini, build-phcpack for building them.
 find_program(POLYMAKE	NAMES	polymake)
@@ -252,7 +367,7 @@ find_program(PHCPACK	NAMES	phc)
 find_program(HOM4PS2	NAMES	hom4ps2) # TODO: http://www.math.nsysu.edu.tw/~leetsung/works/HOM4PS_soft.htm
 # TODO: Maple and package convex
 
-set(PROGRAM_OPTIONS 4ti2 cohomCalg msolve Gfan lrslib CSDP NAUTY_EXECUTABLE NORMALIZ_EXECUTABLE TOPCOM)
+set(PROGRAM_OPTIONS 4ti2 cohomCalg msolve Gfan lrslib CSDP NAUTY_EXECUTABLE NORMALIZ_EXECUTABLE TOPCOM PALP)
 
 ###############################################################################
 ## List installed components and unset those that we wish to build ourselves
@@ -405,13 +520,18 @@ if(NORMALIZ_FOUND)
   set(CMAKE_REQUIRED_INCLUDES "${NORMALIZ_INCLUDE_DIR}")
   check_symbol_exists(ENFNORMALIZ "libnormaliz/nmz_config.h" HAVE_ENFNORMALIZ)
   check_symbol_exists(NMZ_NAUTY   "libnormaliz/nmz_config.h" HAVE_NMZ_NAUTY)
+  check_symbol_exists(NMZ_COCOA   "libnormaliz/nmz_config.h" HAVE_NMZ_COCOA)
   if(HAVE_ENFNORMALIZ)
     list(TRANSFORM LIBRARIES_LIST REPLACE NORMALIZ "NORMALIZ;EANTIC")
   endif()
   if(HAVE_NMZ_NAUTY)
     list(TRANSFORM LIBRARIES_LIST REPLACE NORMALIZ "NORMALIZ;NAUTY")
   endif()
+  if(HAVE_NMZ_COCOA)
+    list(TRANSFORM LIBRARIES_LIST REPLACE NORMALIZ "NORMALIZ;COCOA")
+  endif()
 else()
   unset(HAVE_ENFNORMALIZ CACHE)
   unset(HAVE_NMZ_NAUTY CACHE)
+  unset(HAVE_NMZ_COCOA CACHE)
 endif()

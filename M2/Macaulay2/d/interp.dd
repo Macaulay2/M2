@@ -16,6 +16,20 @@ export setupargv():void := (
      setupconst("environment",toExpr(envp));
      );
 
+webAppTagPair(name:string,tag:string):Expr := seq(toExpr(name),toExpr(tag));
+-- Available to startup before the Core is loaded.
+setupconst("webAppWireTags",toHashTable(Sequence(
+     webAppTagPair("Html", string(char(17))),
+     webAppTagPair("End", string(char(18))),
+     webAppTagPair("Cell", string(char(19))),
+     webAppTagPair("CellEnd", string(char(20))),
+     webAppTagPair("InputEnd", webAppInputEndTag),
+     webAppTagPair("Input", webAppInputTag),
+     webAppTagPair("InputContd", string(char(29))),
+     webAppTagPair("InputDiscarded", webAppInputDiscardedTag),
+     webAppTagPair("Prompt", string(char(14))),
+     webAppTagPair("Position", string(char(21))))));
+
 fileExitHooks := setupvarThread("fileExitHooks", Expr(emptyList));
 currentFileName := setupvarThread("currentFileName", nullE);
 threadLocal currentPosFile  := dummyPosFile;
@@ -292,7 +306,7 @@ readeval(file:TokenFile,returnLastvalue:bool,returnIfError:bool):Expr := (
      haderror := when ret is Error do True else False;
      lastexiterror := dummyError;
      hook := getGlobalVariable(fileExitHooks);
-     when hook is x:List do foreach f in x.v do (
+     when hook is x:List do foreach f in elements(x) do (
 	  r := applyEE(f,haderror);
 	  when r is err:Error do (
 	       if lastexiterror != dummyError && !lastexiterror.printed then printErrorMessage(lastexiterror); -- or else it gets bumped
@@ -594,46 +608,41 @@ setupfun("capture", capture).Protected = false; -- will be overloaded in m2/exam
 parse(e:Expr):Expr := (
     when e
     is code:stringCell do (
-	done := false;
 	numParsed := 0;
 	capacity := 4;
 	result := Sequence(nullE, nullE, nullE, nullE);
 	stringFile := stringTokenFile("currentString", code.v);
 	stringFile.posFile.file.fulllines = stdIO.fulllines; -- for TeXmacs mode
-	while true do (
-	    -- mimic the interpreter
-	    while true do (
-		-- lex for a bit until we see something to parse
-		t := peektoken(stringFile, true).word;
-		if t == wordEOF then ( -- end of string
-		    done = true;
-		    break)
-		else if t.parse.precedence <= SemicolonW.parse.precedence then (
-		    if t == SemicolonW || t == NewlineW || t == wordEOC then (
-			gettoken(stringFile, true);
-			nothing)
-		    -- extra right paren
-		    else return buildErrorPacket("syntax error: unmatched " +
-			t.name))
-		-- we found something to parse!
-		else break);
-	    if done then break;
-	    p := parse(stringFile, SemicolonW.parse.precedence, true);
-	    if p == errorTree
-	    then return buildErrorPacket("--backtrace: parse error--");
-	    numParsed = numParsed + 1;
-	    -- ran out of space -- time to grow our sequence
-	    if numParsed > capacity then (
-		capacity = 2 * capacity;
-		newResult := new Sequence len capacity do (
-		    foreach x in result do provide x;
-		    while true do provide nullE);
-		result = newResult);
-	    result.(numParsed - 1) = toExpr(p));
-	if numParsed == 0 then emptyList
-	else if numParsed == capacity then list(result)
-	else list(new Sequence len numParsed do (
-		foreach x in result do provide x)))
+        while true do (
+            -- mimic the interpreter
+            t := peektoken(stringFile, true).word;
+            if t == wordEOF then break -- end of string
+            else if t ==  NewlineW || t == wordEOC then (
+                gettoken(stringFile, true);
+                nothing)
+            else (
+                p := parse(stringFile, SemicolonW.parse.precedence, true);
+                if p == errorTree
+                then return buildErrorPacket("--backtrace: parse error--");
+                t = gettoken(stringFile, true).word;
+                if !(t == SemicolonW || t == NewlineW || t == wordEOC ||
+                    t == wordEOF)
+                then return buildErrorPacket("syntax error: unmatched "
+                    + t.name)
+                else (
+                    numParsed = numParsed + 1;
+                    -- ran out of space -- time to grow our sequence
+                    if numParsed > capacity then (
+                        capacity = 2 * capacity;
+                        newResult := new Sequence len capacity do (
+                            foreach x in result do provide x;
+                            while true do provide nullE);
+                        result = newResult);
+                    result.(numParsed - 1) = toExpr(p))));
+        if numParsed == 0 then emptyList
+        else if numParsed == capacity then list(result)
+        else list(new Sequence len numParsed do (
+                foreach x in result do provide x)))
     else WrongArgString());
 setupfun("parse", parse);
 
@@ -717,12 +726,12 @@ runBasicTests(e:Expr):Expr := (
      else WrongNumArgs(0));
 setupfun("runBasicTests",runBasicTests);
 
-getHistory(e:Expr):Expr := (
-    when e is n:ZZcell do if isInt(n)
-    then toExpr(tostring(getHistory(toInt(n))))
-    else WrongArgSmallInteger()
-    else WrongArgZZ());
-setupfun("getHistory", getHistory);
+getStdioSource(e:Expr):Expr := (
+    when e is s:Sequence do
+    if length(s) == 0 then toExpr(getStdioSource())
+    else WrongNumArgs(0)
+    else WrongNumArgs(0));
+setupfun("getStdioSource", getStdioSource);
 
 readHistory(e:Expr):Expr := (
     when e is filename:stringCell

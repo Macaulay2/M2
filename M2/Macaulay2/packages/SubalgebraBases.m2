@@ -14,7 +14,7 @@ newPackage(
         HomePage => "https://www.oliverclarkemath.com/"
         }, {
         Name => "Timothy Duff",
-        Email => "timduff@uw.edu",
+        Email => "tduff@missouri.edu",
         HomePage => "https://timduff35.github.io/timduff35/"
         }, {
         Name => "Jackson Leaman",
@@ -24,12 +24,13 @@ newPackage(
         Email => "nathannichols454@gmail.com"
         }, {
         Name => "Elise Walker",
-        Email => "elise.walker@tamu.edu",
+        Email => "eawalke@sandia.gov",
         HomePage => "https://sites.google.com/view/elise-walker/home"
         }},
     Headline => "Canonical subalgebra bases (aka SAGBI/Khovanskii bases)",
     AuxiliaryFiles => true, -- set to true if package comes with auxiliary files
     DebuggingMode => false, -- set to true only during development
+    PackageExports => {"Subrings"},
     Keywords => {"Commutative Algebra"},
     Certification => {
 	"journal name" => "Journal of Software for Algebra and Geometry",
