@@ -2,6 +2,7 @@ GFAN_VERSION = 0.8beta
 VERSION = $(GFAN_VERSION)
 SHA256SUM = fa7884e5f317c50f8fb4f37bcf5d419f0fd5f7b90d6037349d1957ea73cebbee
 PATCHFILE = @abs_srcdir@/patch-$(GFAN_VERSION)
+PARALLEL = yes
 URL = https://users-math.au.dk/jensen/software/gfan
 TARFILE = gfan$(VERSION).tar.gz
 TARDIR = gfan$(VERSION)
