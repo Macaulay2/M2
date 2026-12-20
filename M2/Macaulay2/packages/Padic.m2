@@ -16,8 +16,8 @@
 
 newPackage("Padic",
     Headline => "p-adic numbers",
-    Version => "0.3",
-    Date => "July 19, 2026",
+    Version => "0.4",
+    Date => "December 13, 2026",
     Authors => {{
 	    Name => "Doug Torrance",
 	    Email => "dtorrance9@gatech.edu",
@@ -32,6 +32,9 @@ newPackage("Padic",
 ---------------
 
 -*
+
+0.4 (2026-12-13, M2 1.27.01)
+* look for padic_ctx_init instead of fmpz_init when checking for flint
 
 0.3 (2026-07-19, M2 1.26.11)
 * add texMath and mathML methods
@@ -58,7 +61,8 @@ then endpkg "foreign function interface is not available"
 
 flint = (
     try openSharedLibrary "flint"
-    else try foreignFunction("fmpz_init", void, voidstar) then null
+    else try foreignFunction("padic_ctx_init", void,
+	{voidstar, voidstar, long, long, int}) then null
     else endpkg "flint is not available")
 
 export {

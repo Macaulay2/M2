@@ -11,6 +11,7 @@ Node
     power
     powermod
     (sqrt, ZZ, ZZ)
+    legendreSymbol
     lcm
     gcd
     gcdCoefficients
@@ -106,6 +107,7 @@ Node
     isNormal
     isSmooth
     isVeryAmple
+    isProper
     randomKRationalPoint
     chi
     euler

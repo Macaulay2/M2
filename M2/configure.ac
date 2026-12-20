@@ -15,13 +15,14 @@ m4_include(m4/openmp.m4)
 m4_include(m4/search-libraries.m4)
 m4_include(m4/ax_boost_base.m4)
 m4_include(m4/ax_boost_regex.m4)
-m4_include(m4/ax_blas.m4)
-m4_include(m4/ax_lapack.m4)
+m4_include(m4/m2_blas.m4)
+m4_include(m4/m2_lapack.m4)
+m4_include(m4/ax_check_compile_flag.m4)
 
 dnl define(TO_UPPER,[translit($1, [a-z], [A-Z])])
 
 echo "relevant environment variable values, if any:"
-for x in CC FC CXX AR CPPFLAGS CFLAGS FCFLAGS CXXFLAGS LDFLAGS LIBS ISSUE DISTRIBUTION PKG_CONFIG_PATH GFTABLESDIR
+for x in CC CXX AR CPPFLAGS CFLAGS CXXFLAGS LDFLAGS LIBS ISSUE DISTRIBUTION PKG_CONFIG_PATH GFTABLESDIR
 do eval v=\$$x
    test "$v" && echo "   $x = $v"
 done
@@ -266,15 +267,14 @@ AC_SUBST(M2_CPPFLAGS)
 AC_SUBST(M2_CFLAGS)
 AC_SUBST(M2_CXXFLAGS)
 
-dnl Fix standards, apply everywhere
-CXXFLAGS="-std=gnu++17 $CXXFLAGS"
-CFLAGS="-std=gnu11 $CFLAGS"
-
-AC_PROG_CC() 			# set CFLAGS before this
+AC_PROG_CC()
 AC_SUBST(GCC)			# gets set to yes or no by AC_PROG_CC
 
-AC_PROG_CXX()			# set CXXFLAGS before this
+AC_PROG_CXX()
 AC_SUBST(GXX)			# gets set to yes or no by AC_PROG_CXX
+
+dnl Fix standards, apply everywhere
+CXXFLAGS="-std=gnu++17 $CXXFLAGS"
 
 AC_PROG_YACC()
 AS_IF([test "$YACC" != "bison -y"], [AC_MSG_ERROR([bison is required])])
@@ -291,16 +291,6 @@ AC_PROG_RANLIB()
 AC_PROG_INSTALL()
 AC_PROG_AWK()
 
-dnl always compile with "-g", so we can debug even optimized versions
-if test "$GCC" = yes
-then CFLAGS="$CFLAGS -g3"
-     CXXFLAGS="$CXXFLAGS -g3"
-     LDFLAGS="$LDFLAGS -g3"
-else CFLAGS="$CFLAGS -g"
-     CXXFLAGS="$CXXFLAGS -g"
-     LDFLAGS="$LDFLAGS -g"
-fi
-
 AC_SUBST(DEBUG,no)     AC_ARG_ENABLE(debug, AS_HELP_STRING(--enable-debug,enable debugging (and disable stripping)), DEBUG=$enableval)
 if test "$DEBUG" = yes
 then # It is a mistake to add "-DDEBUG" to CPPFLAGS, because it is nonstandard and may confusing libraries, such as "flint".
@@ -315,16 +305,13 @@ fi
 [
  CFLAGS=` echo $CFLAGS | sed -e 's/-O[0-9]//g' -e 's/   */ /g' -e 's/^  *//' -e 's/ * $//' `
  CXXFLAGS=` echo $CXXFLAGS | sed -e 's/-O[0-9]//g' -e 's/   */ /g' -e 's/^  *//' -e 's/ * $//' `
- FCFLAGS=` echo $FCFLAGS | sed -e 's/-O[0-9]//g' -e 's/   */ /g' -e 's/^  *//' -e 's/ * $//' `
 ]
 
 if test "$OPTIMIZE" = yes
 then CFLAGS="$CFLAGS -O2"
      CXXFLAGS="$CXXFLAGS -O2"
-     FCFLAGS="$FCFLAGS -O2"
 else CFLAGS="$CFLAGS -O0"
      CXXFLAGS="$CXXFLAGS -O0"
-     FCFLAGS="$FCFLAGS -O0"
 fi
 
 AC_SUBST(GCCVERSION)
@@ -611,7 +598,7 @@ AC_SUBST(BUILTLIBS)
 #    (Programs linked by this configure script are linked with the options in LIBS.  This allows libraries
 #    dependent on previously detected libraries to be detected by tests that involve linking.
 
-AC_SUBST(LIBLIST, " gc gdbm gmp mpfr mpfi normaliz readline ntl flint factory lapack mpsolve frobby glpk cddlib fplll givaro fflas_ffpack linbox gtest tbb memtailor mathic mathicgb eigen ")
+AC_SUBST(LIBLIST, " gc gdbm gmp mpfr mpfi normaliz readline ntl flint factory mpsolve frobby glpk cddlib fplll givaro fflas_ffpack linbox gtest tbb memtailor mathic mathicgb eigen ")
 # The list LIBLIST is the list of libraries that might be used and linked into M2.
 
 AC_SUBST(PROGLIST, "4ti2 gfan csdp nauty lrslib topcom cohomcalg msolve palp")
@@ -623,7 +610,6 @@ AC_SUBST(PROGLIST, "4ti2 gfan csdp nauty lrslib topcom cohomcalg msolve palp")
 #    mathic needs memtailor
 #    factory needs flint, ntl and gmp; it includes and installs gftables, so doesn't need it separately
 #    libfac has been replaced by code in factory
-#    lapack includes blas, makes both libblas and liblapack
 #    mpfr needs gmp
 #    	  mpfr puts pointers to gmp numbers in thread local variables, unless
 # 	  specially configured, so we shouldn't tell gmp to use libgc (we used to do that)
@@ -647,7 +633,7 @@ AC_SUBST(PROGLIST, "4ti2 gfan csdp nauty lrslib topcom cohomcalg msolve palp")
 #    linbox is provided as an option for experimentation
 #    linbox needs fflas_ffpack and givaro
 #    givaro uses gmp
-#    fflas_ffpack needs givaro and lapack, but fflas_ffpack is just source code, so we don't *have* to build it
+#    fflas_ffpack needs givaro and BLAS/LAPACK, but fflas_ffpack is just source code, so we don't *have* to build it
 #    flint depends on gmp and mpfr
 #    frobby depends on gmp
 #    mpfi needs mpfr
@@ -677,7 +663,7 @@ PKGNAME_fflas_ffpack=fflas-ffpack
 #############################################################################
 
 LIBLIST=" $LIBLIST "
-AC_ARG_ENABLE(build-libraries, AS_HELP_STRING(--enable-build-libraries=...,[list of libraries and programs to build from downloaded source code (e.g., gc gdbm mpfr mpfi readline ntl factory lapack mpsolve frobby glpk cddlib givaro fflas_ffpack linbox 4ti2 gfan normaliz csdp nauty lrslib msolve palp)]),
+AC_ARG_ENABLE(build-libraries, AS_HELP_STRING(--enable-build-libraries=...,[list of libraries and programs to build from downloaded source code (e.g., gc gdbm mpfr mpfi readline ntl factory mpsolve frobby glpk cddlib givaro fflas_ffpack linbox 4ti2 gfan normaliz csdp nauty lrslib msolve palp)]),
     [for i in $enableval
      do case " $LIBLIST $PROGLIST " in
 	    *" $i "*) 
@@ -806,7 +792,7 @@ else if test $SHARED = no -a $TRY_STATIC = yes
 fi
 
 # including mpsolve (requires gmp)
-AC_LANG(C)
+AC_LANG(C++) dnl M2 only includes mps.h from C++
 AC_CHECK_HEADER(mps/mps.h,LIBS="-lmps $LIBS",BUILD_mpsolve=yes)
 if test $BUILD_mpsolve = yes
 then BUILTLIBS="-lmps $BUILTLIBS"
@@ -826,35 +812,71 @@ else if test $SHARED = no -a $TRY_STATIC = yes
      fi
 fi
 
-AC_PROG_FC
-AC_FC_LIBRARY_LDFLAGS
-AS_IF([test $BUILD_lapack = no],
-    [AX_BLAS
-     AX_LAPACK
-     AS_IF([test $ax_blas_ok = no -o $ax_lapack_ok = no],
-         [AC_MSG_NOTICE([blas/lapack not found; will build])
-          BUILD_lapack=yes])])
-AS_IF([test $BUILD_lapack = yes],
-    [dnl we need our patched FFLAS-FFPACK when no CBLAS
-     BUILD_fflas_ffpack=yes
-     BLAS_LIBS=-lrefblas
-     LAPACK_LIBS=-llapack])
+M2_BLAS([], [AC_MSG_ERROR(m4_normalize([no BLAS library found; install one
+    (e.g., OpenBLAS, FlexiBLAS, or the reference BLAS) or specify it using
+    --with-blas or BLAS_LIBS]))])
+M2_LAPACK([], [AC_MSG_ERROR(m4_normalize([no LAPACK library found; install one
+    (e.g., OpenBLAS, FlexiBLAS, or the reference LAPACK) or specify it using
+    --with-lapack or LAPACK_LIBS]))])
 AC_SUBST([LINALGLIBS], ["$LAPACK_LIBS $BLAS_LIBS"])
 
-dnl This must come after the Fortran/BLAS/LAPACK detection above: gfortran
-dnl expands --coverage to -lgcov, which would then be baked into FCLIBS and
-dnl BLAS_LIBS and clash with the compiler's own coverage runtime at link time.
 AC_SUBST([GCOV],[no])
 AC_ARG_ENABLE([gcov],
   [AS_HELP_STRING([--enable-gcov],
      [enable gcc/gcov code coverage (implies -O0 and disables stripping)])],
   [GCOV=$enableval])
+dnl kept out of CFLAGS/CXXFLAGS/LDFLAGS: only our own code is instrumented
+AC_SUBST([GCOV_CFLAGS])
+AC_SUBST([GCOV_CXXFLAGS])
+AC_SUBST([GCOV_LDFLAGS])
 AS_IF([test "$GCOV" = yes],
-  [CFLAGS="$CFLAGS --coverage -O0"
-   CXXFLAGS="$CXXFLAGS --coverage -O0"
-   LDFLAGS="$LDFLAGS --coverage"
+  [GCOV_CFLAGS="--coverage -O0"
+   GCOV_CXXFLAGS="--coverage -O0"
+   GCOV_LDFLAGS="--coverage"
+   dnl Record absolute source paths in the .gcno files, so that gcovr can
+   dnl find the sources of objects built in a parent directory.
+   AX_CHECK_COMPILE_FLAG([-fprofile-abs-path],
+     [GCOV_CFLAGS="$GCOV_CFLAGS -fprofile-abs-path"])
+   AC_LANG_PUSH([C++])
+   AX_CHECK_COMPILE_FLAG([-fprofile-abs-path],
+     [GCOV_CXXFLAGS="$GCOV_CXXFLAGS -fprofile-abs-path"])
+   AC_LANG_POP([C++])
    ENABLE_STRIP=no
    OPTIMIZE=no])
+
+dnl gcovr shells out to gcov, which segfaults or errors out on .gcno files
+dnl written by a different compiler version, so derive it from $CXX instead of
+dnl picking up whatever gcov happens to come first on $PATH.
+AC_ARG_VAR([GCOV_EXECUTABLE],
+  [gcov program used by "make coverage-report" (default: derived from CXX)])
+AS_IF([test "$GCOV" = yes && test -z "$GCOV_EXECUTABLE"],
+  [AC_MSG_CHECKING([for a gcov matching $CXX])
+   cxx_prog=`echo "$CXX" | sed -e 's| .*||'`
+   cxx_dir=`AS_DIRNAME(["$cxx_prog"])`
+   cxx_base=`AS_BASENAME(["$cxx_prog"])`
+   AS_CASE([$cxx_base],
+     [*clang*],
+       [dnl clang writes gcov-format data that only llvm's own shim reads back
+        AS_IF([test -x "$cxx_dir/llvm-cov"],
+	  [GCOV_EXECUTABLE="$cxx_dir/llvm-cov gcov"],
+	  [GCOV_EXECUTABLE="llvm-cov gcov"])],
+     [dnl e.g. g++-mp-15 -> gcov-mp-15, x86_64-linux-gnu-g++-11 -> ...-gcov-11
+      gcov_base=`echo "$cxx_base" | sed -e 's|g++|gcov|' -e 's|gcc|gcov|' \
+	-e 's|c++|gcov|' -e 's|^cc$|gcov|'`
+      AS_IF([test "x$gcov_base" = "x$cxx_base"], [gcov_base=gcov])
+      AS_IF([test -x "$cxx_dir/$gcov_base"],
+	[GCOV_EXECUTABLE="$cxx_dir/$gcov_base"],
+	[GCOV_EXECUTABLE=$gcov_base])
+      gcov_version=`$GCOV_EXECUTABLE --version 2>/dev/null | sed -n '1s|.* ||p'`
+      cxx_version=`$cxx_prog -dumpfullversion 2>/dev/null ||
+		   $cxx_prog -dumpversion 2>/dev/null`
+      AS_IF([test -n "$gcov_version" && test "x$gcov_version" != "x$cxx_version"],
+	[gcov_mismatch="$GCOV_EXECUTABLE is version $gcov_version, but $cxx_base is version $cxx_version"])])
+   AC_MSG_RESULT([$GCOV_EXECUTABLE])
+   AS_IF([test -n "$gcov_mismatch"],
+     [AC_MSG_WARN([$gcov_mismatch;
+"make coverage-report" will likely fail -- pass GCOV_EXECUTABLE=... to configure])])])
+AS_IF([test -z "$GCOV_EXECUTABLE"], [GCOV_EXECUTABLE=gcov])
 
 AS_IF([test $BUILD_givaro = no],
     [AC_LANG([C++])
@@ -930,7 +952,7 @@ then AC_LANG(C)
 	  #error old flint
 	  #endif
 	  ])],
-	  AC_MSG_RESULT([yes])
+	  [AC_MSG_RESULT([yes])
 	  if test $SHARED = no -a $TRY_STATIC = yes
 	  then SEARCH_LIBRARIES(_fmpz_mod_mul1,/usr/lib/libflint.a /usr/local/lib/libflint.a,,
 					       [AC_MSG_ERROR([libflint.a not found])])
@@ -944,9 +966,9 @@ then AC_LANG(C)
 		   [AC_CHECK_HEADERS([flint/arb.h],,
 		       [AC_MSG_ERROR([Arb headers not found])])])
 	       AC_CHECK_FUNCS([flint_rand_init])
-	  fi,
-	  AC_MSG_RESULT([no])
-	  BUILD_flint=yes)
+	  fi],
+	  [AC_MSG_RESULT([no])
+	  BUILD_flint=yes])
       AC_CHECK_HEADERS([flint/nmod.h]) dnl only present in flint >= 2.9.0
 fi
 if test $BUILD_flint = yes
@@ -1155,14 +1177,14 @@ found and $msolve_min_version is required; will build])
          [AC_MSG_RESULT([no, will build])
           BUILD_msolve=yes])])
 
-dnl TODO: uncomment whne we require palp
-dnl AS_IF([test $BUILD_palp = no],
-dnl [AC_MSG_CHECKING([whether palp is installed])
-dnl  AS_IF([command -v poly.x > /dev/null],
-dnl      [AC_MSG_RESULT([yes])
-dnl       FILE_PREREQS="$FILE_PREREQS `command -v poly.x`"],
-dnl      [AC_MSG_RESULT([no, will build])
-dnl       BUILD_palp=yes])])
+dnl PALPInterface needs palp
+AS_IF([test $BUILD_palp = no],
+    [AC_MSG_CHECKING([whether palp is installed])
+     AS_IF([command -v poly.x > /dev/null],
+         [AC_MSG_RESULT([yes])
+          FILE_PREREQS="$FILE_PREREQS `command -v poly.x`"],
+         [AC_MSG_RESULT([no, will build])
+          BUILD_palp=yes])])
 
 AC_LANG([C++])
 AS_IF([test $BUILD_eigen = no],
@@ -1451,28 +1473,27 @@ AX_BOOST_BASE([1.65],,
 CPPFLAGS="$CPPFLAGS $BOOST_CPPFLAGS"
 LDFLAGS="$LDFLAGS $BOOST_LDFLAGS"
 
-AC_MSG_CHECKING([whether the Boost::Stacktrace library is available])
 AC_LANG(C++)
+dnl the addr2line backend execs this, and boost's default of /usr/bin/addr2line is absent on macOS
+AC_PATH_PROGS([ADDR2LINE], [addr2line llvm-addr2line])
+dnl the backtrace backend needs libbacktrace, which the boost library may not carry itself
+AC_CHECK_LIB([backtrace], [backtrace_create_state])
+
+AC_MSG_CHECKING([which Boost::Stacktrace backend is usable])
 SAVECPPFLAGS=$CPPFLAGS
-CPPFLAGS="$CPPFLAGS -DBOOST_STACKTRACE_LINK"
 SAVELIBS=$LIBS
-FOUND_stacktrace_library=no
-for stacktrace_library in backtrace addr2line
-do
-    LIBS="$SAVELIBS -lboost_stacktrace_${stacktrace_library}"
-    AC_LINK_IFELSE(
-        [AC_LANG_PROGRAM([#include <boost/stacktrace.hpp>
-         ], [boost::stacktrace::stacktrace();])],
-        [AC_MSG_RESULT([yes, boost_stacktrace_${stacktrace_library}])
-         FOUND_stacktrace_library=yes
-         break],)
-done
-if test $FOUND_stacktrace_library = no
-then
-    AC_MSG_RESULT([no, will use header-only library])
-    CPPFLAGS=$SAVECPPFLAGS
-    LIBS=$SAVELIBS
-fi
+CPPFLAGS="$CPPFLAGS -DBOOST_STACKTRACE_LINK"
+LIBS="$LIBS -lboost_stacktrace_backtrace"
+AC_LINK_IFELSE(
+    [AC_LANG_PROGRAM([#include <boost/stacktrace.hpp>
+     ], [boost::stacktrace::stacktrace();])],
+    [AC_MSG_RESULT([boost_stacktrace_backtrace])],
+    dnl only header-only mode reads BOOST_STACKTRACE_USE_* and lets us set the addr2line path
+    [AC_MSG_RESULT([header-only${ADDR2LINE:+ with $ADDR2LINE}])
+     CPPFLAGS=$SAVECPPFLAGS
+     LIBS=$SAVELIBS
+     AS_IF([test -n "$ADDR2LINE"],
+         [CPPFLAGS="$CPPFLAGS -DBOOST_STACKTRACE_USE_ADDR2LINE -DBOOST_STACKTRACE_ADDR2LINE_LOCATION=$ADDR2LINE"])])
 
 AX_BOOST_REGEX
 LIBS="$LIBS $BOOST_REGEX_LIB"
@@ -1926,14 +1947,12 @@ dnl the order of this list should agree with that in Macaulay2/bin/Makefile.in
 AC_MSG_NOTICE([     BUILTLIBS          = $BUILTLIBS])
 AC_MSG_NOTICE([     LINALGLIBS         = $LINALGLIBS])
 AC_MSG_NOTICE([     LIBS               = $LIBS])
-AC_MSG_NOTICE([     FCLIBS             = $FCLIBS])
 AC_MSG_NOTICE([using CC                = $CC])
 AC_MSG_NOTICE([using CPP               = $CPP])
 AC_MSG_NOTICE([using CPPFLAGS          = $CPPFLAGS])
 AC_MSG_NOTICE([using CFLAGS            = $CFLAGS])
 AC_MSG_NOTICE([using CXX               = $CXX])
 AC_MSG_NOTICE([using CXXFLAGS          = $CXXFLAGS])
-AC_MSG_NOTICE([using FC                = $FC])
 AC_MSG_NOTICE([using AR                = $AR])
 AC_MSG_NOTICE([using RANLIB            = $RANLIB])
 AC_MSG_NOTICE([using LDFLAGS           = $LDFLAGS])
@@ -1949,6 +1968,7 @@ AC_MSG_NOTICE([with  ARCH              = $ARCH])
 AC_MSG_NOTICE([with  OPTIMIZE          = $OPTIMIZE])
 AC_MSG_NOTICE([with  DEBUG             = $DEBUG])
 AC_MSG_NOTICE([with  GCOV              = $GCOV])
+AC_MSG_NOTICE([with  GCOV_EXECUTABLE   = $GCOV_EXECUTABLE])
 AC_MSG_NOTICE([with  GIT_DESCRIPTION   = $GIT_DESCRIPTION])
 AC_MSG_NOTICE([with  GIT_BRANCH        = $GIT_BRANCH])
 AC_MSG_NOTICE([with  DOCUMENTATION     = $DOCUMENTATION])

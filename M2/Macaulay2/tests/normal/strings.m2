@@ -88,6 +88,15 @@ assert Equation(format(ascii(0..31) | "\"\\"),
 -- surrogate pair
 assert Equation("\ud834\udd1e", "𝄞")
 
+-- UTF-8 validation
+assert(utf8check "" === null);
+assert(utf8check(utf8 {0,0x7f,0x80,0x7ff,0x800,0xd7ff,0xe000,0xffff,0x10000,0x10ffff}) === null);
+scan({
+    {0xe9}, {0x80}, {0xc2,0x41}, -- missing, stray, or invalid continuation
+    {0xc0,0xaf}, {0xe0,0x9f,0xbf}, {0xf0,0x8f,0xbf,0xbf}, -- overlong
+    {0xed,0xa0,0x80}, {0xf4,0x90,0x80,0x80}, {0xf5,0x80,0x80,0x80} -- outside Unicode scalar values
+    }, bytes -> assert try (utf8check ascii bytes; false) else true);
+
 -- subclasses (issue #4069)
 T = new SelfInitializingType of String
 assert Equation(net T "foo", "foo")
