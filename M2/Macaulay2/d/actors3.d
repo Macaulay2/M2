@@ -2660,9 +2660,7 @@ scanPairs(e:Expr):Expr := (
     is a:Sequence do (
 	if length(a) == 2 then (
 	    when a.0
-	    is o:HashTable do (
-		if o.Mutable then WrongArgImmutableHashTable(1)
-		else scanpairs(a.1, o))
+	    is o:HashTable do scanpairs(a.1, elements(o))
 	    else scan(pairs(a.0), a.1))
 	else WrongNumArgs(2))
     else WrongNumArgs(2));

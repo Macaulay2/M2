@@ -561,9 +561,6 @@ doc ///
    t = hashTable {{1,8},{2,20},{3,4},{4,20}}
    scanKeys(t, print)
    scanKeys(t, k -> if k>2 then print t#k)
- Caveat
-  This function requires an immutable hash table.  To scan the keys in
-  a mutable hash table, use {\tt scan(keys t, f)}.
  SeeAlso
   "hash tables"
   applyKeys
@@ -601,9 +598,6 @@ doc ///
    called.
   Example
    scanPairs({4, 5, 6}, print)
- Caveat
-  This function requires an immutable hash table.  To scan the pairs in
-  a mutable hash table, use {\tt scan(pairs t, f)}.
  SeeAlso
   "hash tables"
   applyPairs
@@ -632,9 +626,6 @@ doc ///
    t = hashTable {{1,8},{2,20},{3,4},{4,20}}
    scanValues(t, print)
    scanValues(t, v -> if v>10 then print v)
- Caveat
-  This function requires an immutable hash table.  To scan the values in
-  a mutable hash table, use {\tt scan(values t, f)}.
  SeeAlso
   "hash tables"
   applyValues
