@@ -616,10 +616,26 @@ X' = new HodgeSpecialFourfold from X;
 assert(class X' === HodgeSpecialFourfold and parameterCount X' === (1,(27,21,3)))
 ///
 
-TEST /// -- test 41 -- hypersurfaces of bidegree (2,2) in PP^2 x PP^3: discriminant, parameter count, and Fano map
+TEST /// -- test 41 -- hypersurfaces of bidegree (2,2) in PP^2 x PP^3: discriminant, parameter count, and lattice of the double plane
 debug SpecialFanoFourfolds;
 X = specialFourfold surface({[1,2],3:(0,1)},ZZ/33331,ambient=>{2,3});
 assert(instance(X,Bidegree22Fourfold) and discriminant X == 36 and parameterCount X === (3,(41,17,1)))
 assert(doublePlaneLattice X == matrix{{2,10},{10,32}})
-assert match("Lattice <D,H> of the double plane",toString net describe X)
+X' = value toExternalString X;
+assert(X'.cache#?(surface X',"DoublePlaneCurves") and doublePlaneLattice X' == matrix{{2,10},{10,32}})
+assert match("Lattice <D,A> of the double plane",toString net describe X)
+assert(try (fanoMap X; false) else true)
+///
+
+TEST /// -- test 42 -- hypersurfaces of bidegree (2,2) in PP^2 x PP^3: associated Horikawa surface
+X = specialFourfold surface({[1,2],3:(0,1)},ZZ/33331,ambient=>{2,3});
+E = associatedHorikawaSurface(X,Verbose=>true);
+assert(instance(E,WeightedProjectiveVariety) and dim E == 2 and degrees ring ambient E === {{1},{1},{1},{4}} and degrees E === {({8},1)})
+(CD,CA) = basis E;
+assert(dim CD == 1 and dim CA == 1 and isSubset(CD,E) and isSubset(CA,E))
+assert(try (building E; false) else true)
+f = map(E,-1,1);
+assert(dim target f == 6 and isSubset(f point E,target f))
+assert(try (map(E,-2,1); false) else true)
+assert match("Associated Horikawa surface",toString net describe X)
 ///

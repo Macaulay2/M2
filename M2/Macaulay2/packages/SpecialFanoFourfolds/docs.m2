@@ -14,9 +14,10 @@ SUBSECTION "Version History", UL {
 {"v. 2.7.1 (May 2023) - Consolidated stable version."},
 {"v. 2.8 (Apr 2026) - Updates and new features."},
 {"v. 2.8.1 (Nov 2026) - Added support for doubly special cubic fourfolds."},
-{"v. 2.8.2 (Dec 2026) - Added support for Verra fourfolds."}},
+{"v. 2.8.2 (Dec 2026) - Added support for Verra fourfolds and for hypersurfaces of bidegree (2,2) in P^2 x P^3."}},
 PARA {"The following papers have made use of this package."},
 References => UL{
+{"G. Staglianò, ",EM"Rational surfaces in Verra fourfolds and their associated K3 surfaces",", available at ",HREF{"https://arxiv.org/abs/2612.19960","arXiv:2612.19960"}," (2026)."},
 {"F. Russo and G. Staglianò, ",EM"Some rational cubic fourfolds containing a plane and their associated K3 surfaces",", available at ",HREF{"https://arxiv.org/abs/2611.40083","arXiv:2611.40083"}," (2026)."},
 {"F. Russo and G. Staglianò, ",EM"On complete intersections of three quadrics in P^7",", available at ",HREF{"https://arxiv.org/abs/2312.01773","arXiv:2312.01773"}," (2023)."},
 {"M. Hoff and G. Staglianò, ",EM"Explicit constructions of K3 surfaces and unirational Noether-Lefschetz divisors",", available at ",HREF{"https://arxiv.org/abs/2110.15819","arXiv:2110.15819"}," (2021)."},
@@ -638,12 +639,13 @@ SeeAlso => {(parameterCount, HodgeSpecialFourfold), (parameterCount, GushelMukai
 undocumented {(describe, VerraFourfold), (quadricFibration, VerraFourfold)}
 
 document {Key => {associatedHorikawaSurface, (associatedHorikawaSurface, IntersectionOfThreeQuadricsInP7), [associatedHorikawaSurface, Strategy]},
-Headline => "Horikawa surface associated to a rational complete intersection of three quadrics in P^7",
+Headline => "Horikawa surface associated to a rational complete intersection of three quadrics in P^7 or hypersurface of bidegree (2,2) in P^2 x P^3",
 Usage => "E = associatedHorikawaSurface X",
 Inputs => {"X" => IntersectionOfThreeQuadricsInP7 => {"containing a surface ", TEX///$S\subset Y$///," that admits a ",TO2{CongruenceOfCurves,"congruence"}," of ",TEX///$(2e-1)$///,"-secant curves of degree ",TEX///$e$///," inside the ",TO2{ambientFivefold,"ambient fivefold"}," ",TEX///$Y$///," of the fourfold ",TEX///$X$///}},
 Outputs => {"E" => {"the (minimal) Horikawa surface associated to ",TEX///$X$///}},
 Consequences => {{{TT"building E"," will return the following four objects:"}, UL{{"the dominant ",TO2{RationalMap,"rational map"}," ",TEX///$\mu:Y\dashrightarrow W$///," defined by the linear system of hypersurfaces of degree ",TEX///$2e-1$///," having points of multiplicity ",TEX///$e$///," along ",TEX///$S$///,";"}, {"the ",TO2{EmbeddedProjectiveVariety,"surface"}," ",TEX///$U\subset W$///," determining the inverse map of the restriction of ",TEX///$\mu$///," to ",TEX///$X$///,";"}, {"the ",TO2{List,"list"}," of the exceptional curves on the surface ",TEX///$U$///,";"}, {"a ",TO2{RationalMap,"rational map"}," of degree 1 from the surface ",TEX///$U$///," to the minimal Horikawa surface ",TEX///$\widetilde{U}$///,"."}}}},
 PARA {"For more details, see the paper ",HREF{"https://arxiv.org/abs/2312.01773","On complete intersections of three quadrics in P^7"},"."},
+PARA {"The function applies also to a hypersurface ",TEX///$X$///," of bidegree ",TEX///$(2,2)$///," in ",TEX///$\mathbb{P}^2\times\mathbb{P}^3$///," (see ",TO specialFourfold,") containing a surface ",TEX///$S$///," which is a rational section of the quadric surface fibration over ",TEX///$\mathbb{P}^2$///,". In this case no Fano map is used. The output is the double plane ",TEX///$Y=\{w^2=\det A(x)\}\subset\mathbb{P}(1,1,1,4)$///,", the canonical model of the Horikawa surface, where ",TEX///$A(x)$///," is the symmetric matrix of the quadric fibres. The output carries the lattice spanned by the classes ",TEX///$D=K_Y$///," and ",TEX///$A$///,", where ",TEX///$A$///," is the Plücker class of the lines through the point of ",TEX///$S$///," in the fibres; the lattice is shown by ",TO describe," (applied to ",TEX///$E$///," or to ",TEX///$X$///,"). Here ",TT"basis E"," returns a pair of curves ",TEX///$(C_D,C_A)$///,": ",TEX///$C_D$///," is the inverse image of a line of the plane and ",TEX///$C_A$///," is the curve of the lines through the point of ",TEX///$S$///," meeting a general line of ",TEX///$\mathbb{P}^3$///,". Moreover ",TT"map(E,a,b)"," is the rational map defined by the linear system ",TEX///$|aD+bA|$///,", and ",TT"E(a,b)"," is its image. The function ",TO building," is not available in this case."},
 EXAMPLE {"X = specialFourfold random({5:{1}},0_(PP_(ZZ/33331)^7));", "describe X", "E = associatedHorikawaSurface(X, Verbose=>true);", "describe X", "(mu,U,exCurves,f) = building E; ? mu", "assert(image f == E)"},
 SeeAlso => {associatedK3surface, detectCongruence}}
 

@@ -241,6 +241,7 @@ importArchive = f -> (
     );
     if #f < 7 or substring(f,#f-7,7) =!= ".tar.gz" then error "expected a .tar.gz archive";
     clean localExamplesArchive();
+    examplesDir();
     e := run("tar -xzf '" | f | "' -C '" | applicationDirectory() | "'");
     if not(e === 0 and fileExists examplesPath) then error "failed to import archive";
     << "-- examples archive successfully imported" << endl;

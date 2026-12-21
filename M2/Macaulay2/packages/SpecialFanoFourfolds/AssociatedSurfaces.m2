@@ -20,7 +20,7 @@ netTexDescription WeightedSurfaceAssociatedToRationalFourfold := netTexDescripti
         X := recoverFourfold U;
         S := if instance(X,CubicFourfold) or instance(X,GushelMukaiFourfold) or instance(X,VerraFourfold)
              then "K3 surface"
-             else if instance(X,IntersectionOfThreeQuadricsInP7)
+             else if instance(X,IntersectionOfThreeQuadricsInP7) or instance(X,Bidegree22Fourfold)
              then "Horikawa surface"
              else "surface";
         if dim U == -1 then S = "not-fully-calculated " | S;
