@@ -76,7 +76,9 @@ if(NOT BDWGC_VERSION_OK)
   endif()
 
   if(NOT BDWGC_LIBRARIES)
-    find_library(BDWGC_LIBRARIES NAMES gc gccpp gc gccpp
+    # FreeBSD provides the thread-enabled gc separately as gc-threaded
+    find_library(BDWGC_LIBRARIES NAMES gc-threaded gc gccpp gc gccpp
+      NAMES_PER_DIR
       HINTS ENV BDWGCDIR
       PATHS ${LIB_INSTALL_DIR} ${CMAKE_INSTALL_PREFIX}/lib
       )
