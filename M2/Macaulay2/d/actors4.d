@@ -280,7 +280,6 @@ any(f:Expr,n:int):Expr := (
      False);
 any(f:Expr,obj:HashTable):Expr := (
      v := False;
-     if obj.Mutable then lockRead(obj.mutex);
      foreach bucket in obj.table do (
 	  p := bucket;
 	  while true do (
@@ -290,7 +289,6 @@ any(f:Expr,obj:HashTable):Expr := (
 	       p = p.next;
 	       );
 	  if v != False then break);
-     if obj.Mutable then unlock(obj.mutex);
      when v
      is err:Error do return
 	  if err.message == breakMessage then if err.value == dummyExpr then nullE else err.value
@@ -311,9 +309,7 @@ any(f:Expr,e:Expr):Expr := (
      is a:Sequence do Expr(any(f,a))
      is b:List do Expr(any(f,elements(b)))
      is i:ZZcell do if isInt(i) then Expr(any(f,toInt(i))) else WrongArgSmallInteger(1)
-     is c:HashTable do
-     if c.Mutable then WrongArgImmutableHashTable(1) else
-     Expr(any(f,c))
+     is c:HashTable do Expr(any(f,elements(c)))
      else WrongArg("a list or a hash table"));
 any(f:Expr,a:Sequence,b:Sequence):Expr := (
      if length(a) != length(b) then return buildErrorPacket("expected lists of the same length");

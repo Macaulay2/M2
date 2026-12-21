@@ -45,6 +45,8 @@ scanValues(t, v -> i += 2*v)
 assert Equation(i, 61)
 scanPairs(t, (k, v) -> i += 3*k + 4*v)
 assert Equation(i, 204)
+assert any(t, (k, v) -> k == v)
+assert not any(t, (k, v) -> k + v > 14)
 
 ht = x -> new HashTable from x
 t = new MutableHashTable from t
@@ -66,6 +68,8 @@ scanValues(t, v -> i += 2*v)
 assert Equation(i, 61)
 scanPairs(t, (k, v) -> i += 3*k + 4*v)
 assert Equation(i, 204)
+assert any(t, (k, v) -> k == v)
+assert not any(t, (k, v) -> k + v > 14)
 
 -- the function may modify the mutable hash table without affecting the result
 u = new MutableHashTable from apply(10, i -> i => i)
@@ -77,6 +81,11 @@ assert(#u == 11)
 u = new MutableHashTable from apply(10, i -> i => i)
 i = 0
 scanPairs(u, (k, v) -> (u#14 = 14; i += 1))
+assert Equation(i, 10)
+assert Equation(#u, 11)
+u = new MutableHashTable from apply(10, i -> i => i)
+i = 0
+assert not any(u, (k, v) -> (u#14 = 14; i += 1; false))
 assert Equation(i, 10)
 assert Equation(#u, 11)
 u = new MutableHashTable from {1 => 2}
