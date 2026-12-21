@@ -731,7 +731,11 @@ dnl Note: we don't include -lgccpp below, because linking with that library is w
 #include <gc/gc.h>]])],
               [AC_MSG_RESULT([yes])],
               [AC_MSG_RESULT([no])
-               AC_MSG_ERROR([system bdw-gc was built without thread support])])],
+               AC_MSG_ERROR([system bdw-gc was built without thread support])])
+          AC_LANG_PUSH([C++])
+          AC_CHECK_HEADER([gc/gc_cpp.h], [],
+              [AC_MSG_ERROR([system bdw-gc was built without C++ support])])
+          AC_LANG_POP([C++])],
          [AC_MSG_RESULT([no])
           BUILD_gc=yes])],
     [BUILD_gc=yes])
