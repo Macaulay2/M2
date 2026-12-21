@@ -73,14 +73,15 @@ if firstTime then (
 	 filesLoaded#filepath = filetime;
 	 loadedFiles##loadedFiles = filepath;
 	 if notify then printerr("loaded ", filepath));
-     tryLoad = (filename, filepath, loadfun, notify) -> if fileExists filepath then (
+     tryLoad = (filename, filepath, loadfun, notify, skipIfLoaded) -> if fileExists filepath then (
 	 filepath = realpath toAbsolutePath filepath;
 	 filetime := fileTime filepath;
+	 if skipIfLoaded and filesLoaded#?filepath and filesLoaded#filepath >= filetime then return (true, null);
 	 if notify then printerr("loading ", filename);
 	 ret := loadfun filepath;
 	 markLoaded(filepath, filetime, notify);
 	 (true, ret)) else (false, null);
-     trySimpleLoad := (filename, filepath) -> first tryLoad(filename, filepath, simpleLoad, notify);
+     trySimpleLoad := (filename, filepath) -> first tryLoad(filename, filepath, simpleLoad, notify, false);
 
      normalPrompts = () -> (
 	  lastprompt := "";
