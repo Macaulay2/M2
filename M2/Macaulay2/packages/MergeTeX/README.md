@@ -12,4 +12,8 @@ mergeTeXFile("input.tex","output.tex")
 ```
 
 The M2 code must be enclosed in `\begin{lstlisting}[language=Macaulay2] \end{lstlisting}` or equivalent, see the ex.tex file.
-(This uses the listings LaTeX package)
+(This uses the listings LaTeX package.) The definition of the Macaulay2 language
+for listings can be written to `lst-Macaulay2.tex` in the current directory with
+```
+generateListingsLanguage()
+```
