@@ -491,8 +491,12 @@ if(BUILD_TESTING)
     unit-tests/RingRRRTest.cpp
     unit-tests/RingTowerTest.cpp
 
+    unit-tests/MatrixShape.hpp
+    unit-tests/TestRingFactory.hpp
     unit-tests/DMatTest.hpp
-    unit-tests/DMatZZpTest.cpp
+    unit-tests/MatrixTest.hpp
+    unit-tests/DMatTest.cpp
+    unit-tests/SMatTest.cpp
     unit-tests/SMatZZpTest.cpp
 
     unit-tests/ResTest.cpp
