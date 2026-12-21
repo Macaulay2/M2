@@ -2141,7 +2141,7 @@ merge(e:Expr):Expr := (
      else WrongNumArgs(3));
 -- # typical value: merge, HashTable, HashTable, Function, HashTable
 setupfun("merge",merge);		  -- see objects.d
-combine(f:Expr,g:Expr,h:Expr,x:HashTable,y:HashTable):Expr := (	-- x and y are not Mutable
+combine(f:Expr,g:Expr,h:Expr,x:HashTable,y:HashTable):Expr := (
      z := newHashTable(x.Class,x.parent);
      z.beingInitialized = true;
      foreach pp in x.table do (
@@ -2183,9 +2183,8 @@ combine(f:Expr,g:Expr,h:Expr,x:HashTable,y:HashTable):Expr := (	-- x and y are n
 			 q = q.next);
 		    );
 	       p = p.next));
-     sethash(z,x.Mutable | y.Mutable));
+     sethash(z,x.Mutable));
 
--- x and y are not Mutable:
 twistCombine(f:Expr,tw:Expr,g:Expr,h:Expr,x:HashTable,y:HashTable):Expr := (
      z := newHashTable(x.Class,x.parent);
      z.beingInitialized = true;
@@ -2248,26 +2247,22 @@ twistCombine(f:Expr,tw:Expr,g:Expr,h:Expr,x:HashTable,y:HashTable):Expr := (
 			 q = q.next);
 		    );
 	       p = p.next));
-     sethash(z,x.Mutable | y.Mutable));
+     sethash(z,x.Mutable));
 
 combine(e:Expr):Expr := (
      when e
      is v:Sequence do
      if length(v) == 5 then (
         when v.0 is x:HashTable do
-        if x.Mutable then WrongArgImmutableHashTable(1) else
         when v.1 is y:HashTable do
-        if y.Mutable then WrongArgImmutableHashTable(2) else
-        combine(v.2,v.3,v.4,x,y)
+        combine(v.2,v.3,v.4,elements(x),elements(y))
         else WrongArgHashTable(2)
         else WrongArgHashTable(1)
      )
      else if length(v) == 6 then (
         when v.0 is x:HashTable do
-        if x.Mutable then WrongArgImmutableHashTable(1) else
         when v.1 is y:HashTable do
-        if y.Mutable then WrongArgImmutableHashTable(2) else
-        twistCombine(v.2,v.3,v.4,v.5,x,y)
+        twistCombine(v.2,v.3,v.4,v.5,elements(x),elements(y))
         else WrongArgHashTable(2)
         else WrongArgHashTable(1)
      )

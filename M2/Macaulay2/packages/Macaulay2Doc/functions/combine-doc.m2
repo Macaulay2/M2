@@ -46,7 +46,7 @@ document {
      ", TT "t", " (if present), ", TT "g", ", and ", TT "h", " are commutative functions as well, then the 
      result ", TT "z", " is a commutative function of ", TT "x", " and ", TT "y", ".",
      PARA{},
-     "The result is mutable if and only if ", TT "x", " or ", TT "y", " is.",
+     "The result is mutable if and only if ", TT "x", " is.",
      PARA{},
      "This function can be used for multiplying polynomials, where it
      can be used in code something like this:", 

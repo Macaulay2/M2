@@ -88,6 +88,21 @@ i = 0
 assert not any(u, (k, v) -> (u#14 = 14; i += 1; false))
 assert Equation(i, 10)
 assert Equation(#u, 11)
+u = new MutableHashTable from apply(10, i -> i => i)
+i = 0
+assert BinaryOperation(symbol ===,
+    ht combine(u, hashTable {0 => 1}, (a, b) -> (u#14 = 14; i += 1; a), times, plus),
+    hashTable apply(10, i -> i => i))
+assert Equation(i, 10)
+assert Equation(#u, 11)
+u = new MutableHashTable from apply(10, i -> i => i)
+i = 0
+assert BinaryOperation(symbol ===,
+    combine(hashTable {0 => 1}, u, (a, b) -> (u#14 = 14; i += 1; b),
+	(a, b) -> 1, times, plus),
+    hashTable apply(10, i -> i => i))
+assert Equation(i, 10)
+assert Equation(#u, 11)
 u = new MutableHashTable from {1 => 2}
 assert BinaryOperation(symbol ===,
     merge(hashTable {1 => 1}, u, (a, b) -> (u#5 = 0; a + b)),
