@@ -713,7 +713,7 @@ AC_ARG_WITH([system-gc],
 
 dnl GC_LIBS is for programs like scc1 that only need gc, not all of LIBS
 GC_LIBS=-lgc
-AS_IF([test "x$with_system_gc" = xyes],
+AS_IF([test "x$BUILD_gc" = xno && test "x$with_system_gc" = xyes],
     [AC_MSG_CHECKING([for bdw-gc pkg-config module])
 dnl FreeBSD provides the thread-enabled gc separately as bdw-gc-threaded
      GC_PC=
