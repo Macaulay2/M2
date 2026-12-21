@@ -12,7 +12,7 @@ if version#"VERSION" < "1.26.06" then error "this package requires Macaulay2 ver
 newPackage(
     "MultiprojectiveVarieties",
     Version => "2.7.3",
-    Date => "December 12, 2026",
+    Date => "December 21, 2026",
     Authors => {{Name => "Giovanni Staglianò", Email => "giovanni.stagliano@unict.it"}},
     Headline => "multi-projective varieties and multi-rational maps",
     Keywords => {"Projective Algebraic Geometry"},
@@ -1923,11 +1923,21 @@ RationalMap MultiprojectiveVariety := (Phi,Z) -> (
     Phi.cache#("directImage",Z) = projectiveVariety(suby' ideal selectInSubring(1,gens gb I),MinimalGenerators=>true,Saturate=>false)
 );
 
+imageViaGradedKernel = Phi -> (
+    if not(# factor Phi == 1 and degreeLength ring ambient source Phi == 1 and degreeLength ring ambient target Phi == 1) then return;
+    d := degreeOfDefiningForms Phi;
+    if not(instance(d,ZZ) and d > 0) then return;
+    g := map(ring source Phi,ring ambient target Phi,matrix Phi,DegreeMap => (a -> d * a));
+    if not isHomogeneous g then return;
+    projectiveVariety(kernel g,MinimalGenerators=>true,Saturate=>false)
+);
+
 image RationalMap := Phi -> (
     if Phi#"image" =!= null then return Phi#"image";
     if Phi#"isDominant" === true then return target Phi;
-    Phi#"image" = Phi (source Phi);
-    Phi#"isDominant" = Phi#"image" == target Phi;
+    Y := imageViaGradedKernel Phi;
+    Phi#"image" = if Y =!= null then Y else Phi (source Phi);
+    Phi#"isDominant" = isSubset(target Phi,Phi#"image");
     if Phi#"isDominant" then Phi#"image" = target Phi;
     return Phi#"image";
 );
@@ -1949,7 +1959,7 @@ image (RationalMap,String) := (Phi,alg) -> (
     if Phi#"isDominant" === true then return target Phi;
     Y := projectiveVariety(image(toLegacyRationalMap super Phi,alg),MinimalGenerators=>false,Saturate=>false);
     if Phi#"image" === null then Phi#"image" = Y;
-    Phi#"isDominant" = Phi#"image" == target Phi;
+    Phi#"isDominant" = isSubset(target Phi,Phi#"image");
     if Phi#"isDominant" then Phi#"image" = target Phi;
     return Phi#"image";
 );
@@ -1973,7 +1983,7 @@ image (WeightedRationalMap,String) := (Phi,alg) -> (
     G := groebnerBasis(V,Strategy=>alg);
     G' := ideal sub(selectInSubring(1,G),K[x_0..x_m]);
     Phi#"image" = projectiveVariety(sub(G',vars ring ambient target Phi),MinimalGenerators=>true,Saturate=>false);
-    Phi#"isDominant" = Phi#"image" == target Phi;
+    Phi#"isDominant" = isSubset(target Phi,Phi#"image");
     if Phi#"isDominant" then Phi#"image" = target Phi;
     Phi#"image"
 );
@@ -5414,10 +5424,12 @@ assert(instance(f,RationalMap) and f == (Hom(source f,target f)) entries f);
 TEST /// -- image(WeightedRationalMap,String)
 K = ZZ/65521;
 X = random({{3},{3}},0_(PP_K(1,1,2,2,3)));
-f = (rationalMap point X)|X;
+p = point X;
+f = (rationalMap p)|X;
 Y = image(f,"F4");
 assert(dim Y == 2 and degree Y == 4 and degrees Y === {({1}, 2), ({2}, 6)})
 assert(image f === Y)
+assert(image((rationalMap p)|X) == Y)
 ///
 
 TEST (/// -- texMath
