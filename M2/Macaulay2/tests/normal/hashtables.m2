@@ -79,6 +79,16 @@ i = 0
 scanPairs(u, (k, v) -> (u#14 = 14; i += 1))
 assert Equation(i, 10)
 assert Equation(#u, 11)
+u = new MutableHashTable from {1 => 2}
+assert BinaryOperation(symbol ===,
+    merge(hashTable {1 => 1}, u, (a, b) -> (u#5 = 0; a + b)),
+    hashTable {1 => 3})
+assert Equation(#u, 2)
+u = new MutableHashTable from {1 => 1}
+assert BinaryOperation(symbol ===,
+    merge(u, hashTable apply(10, i -> i => i), (a, b) -> (u#5 = 0; a + b)),
+    hashTable apply(10, i -> i => if i == 1 then 2 else i))
+assert Equation(#u, 2)
 
 x = set(1..10)
 assert(select(x, odd) === set {1, 3, 5, 7, 9})

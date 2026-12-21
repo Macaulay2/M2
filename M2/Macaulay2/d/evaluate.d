@@ -2076,17 +2076,15 @@ merge(e:Expr):Expr := (
 	       z := copy(x);
 	       z.Mutable = true;
 	       z.beingInitialized = true;
-	       if (y.Mutable) then lockRead(y.mutex);
-	       foreach bucket in y.table do (
+	       yy := elements(y);
+	       foreach bucket in yy.table do (
 		    q := bucket;
 		    while q != q.next do (
 			 val := lookup1(z,q.key,q.hash);
 			 if val != notfoundE then (
 			      t := applyEEE(g,val,q.value);
 			      when t is err:Error do (
-			      	   if err.message != continueMessage then (
-					if (y.Mutable) then unlock(y.mutex);
-					return t)
+			      	   if err.message != continueMessage then return t
 				   else remove(z,q.key);
 			      	   )
 			      else (
@@ -2097,7 +2095,6 @@ merge(e:Expr):Expr := (
 			      storeInHashTable(z,q.key,q.hash,q.value);
 			      );
 			 q = q.next));
-	       if (y.Mutable) then unlock(y.mutex);
 	       mut := x.Mutable && y.Mutable;
 	       if x.parent == y.parent then (
 		    z.Class = commonAncestor(x.Class,y.Class);
@@ -2111,17 +2108,15 @@ merge(e:Expr):Expr := (
 	       z := copy(y);
 	       z.Mutable = true;
 	       z.beingInitialized = true;
-	       if (x.Mutable) then lockRead(x.mutex);
-	       foreach bucket in x.table do (
+	       xx := elements(x);
+	       foreach bucket in xx.table do (
 		    q := bucket;
 		    while q != q.next do (
 			 val := lookup1(z,q.key,q.hash);
 			 if val != notfoundE then (
 			      t := applyEEE(g,q.value,val);
 			      when t is err:Error do (
-			      	   if err.message != continueMessage then (
-					if (x.Mutable) then unlock(x.mutex);
-					return t)
+			      	   if err.message != continueMessage then return t
 				   else remove(z,q.key);
 			      	   )
 			      else (
@@ -2132,7 +2127,6 @@ merge(e:Expr):Expr := (
 			      storeInHashTable(z,q.key,q.hash,q.value);
 			      );
 			 q = q.next));
-	       if (x.Mutable) then unlock(x.mutex);
 	       mut := x.Mutable && y.Mutable;
 	       if x.parent == y.parent then (
 		    z.Class = commonAncestor(x.Class,y.Class);
