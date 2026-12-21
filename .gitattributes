@@ -1,3 +1,7 @@
+* text=auto
 *.m2 linguist-language=Macaulay2
 *.d  linguist-language=Macaulay2
 *.dd linguist-language=Macaulay2
+
+# this file needs its carriage returns
+M2/Macaulay2/tests/quarantine/newlines.m2 -text
