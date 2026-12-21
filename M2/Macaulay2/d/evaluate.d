@@ -1934,7 +1934,7 @@ setup(LeftArrowS,assigntofun);
 idfun(e:Expr):Expr := e;
 setupfun("identity",idfun);
 -- # typical value: scanPairs, HashTable, Function, Nothing
-export scanpairs(f:Expr,obj:HashTable):Expr := (	-- obj is not Mutable
+export scanpairs(f:Expr,obj:HashTable):Expr := (
      foreach bucket in obj.table do (
 	  p := bucket;
 	  while true do (
@@ -1947,7 +1947,7 @@ export scanpairs(f:Expr,obj:HashTable):Expr := (	-- obj is not Mutable
 
 mpre():Expr := buildErrorPacket("applyPairs: expected function to return null, a sequence of length 2, or an option x=>y");
 -- # typical value: applyPairs, HashTable, Function, HashTable
-export mappairs(f:Expr,o:HashTable):Expr := (	-- o is not Mutable
+export mappairs(f:Expr,o:HashTable):Expr := (
      x := newHashTable(o.Class,o.parent);
      x.beingInitialized = true;
      foreach bucket in o.table do (
@@ -1977,7 +1977,7 @@ export mappairs(f:Expr,o:HashTable):Expr := (	-- o is not Mutable
      Expr(sethash(x,o.Mutable)));
 
 -- # typical value: applyKeys, HashTable, Function, HashTable
-export mapkeys(f:Expr,o:HashTable):Expr := (	-- o is not Mutable
+export mapkeys(f:Expr,o:HashTable):Expr := (
      x := newHashTable(o.Class,o.parent);
      x.beingInitialized = true;
      foreach bucket in o.table do (
@@ -1992,7 +1992,7 @@ export mapkeys(f:Expr,o:HashTable):Expr := (	-- o is not Mutable
 	       ));
      Expr(sethash(x,o.Mutable)));
 -- # typical value: applyKeys, HashTable, Function, Function, HashTable
-export mapkeysmerge(f:Expr,o:HashTable,g:Expr):Expr := (	-- o is not Mutable
+export mapkeysmerge(f:Expr,o:HashTable,g:Expr):Expr := (
      x := newHashTable(o.Class,o.parent);
      x.beingInitialized = true;
      foreach bucket in o.table do (
@@ -2022,18 +2022,15 @@ export mapkeysmerge(f:Expr,o:HashTable,g:Expr):Expr := (	-- o is not Mutable
 mapkeysfun(e:Expr):Expr := (
      when      e is a:Sequence do
      if        length(a) == 2 || length(a) == 3
-     then when a.0 is o:HashTable 
-     do        
-     if        o.Mutable
-     then      WrongArgImmutableHashTable()
-     else      if length(a) == 2 then mapkeys(a.1,o) else mapkeysmerge(a.1,o,a.2)
+     then when a.0 is o:HashTable
+     do        if length(a) == 2 then mapkeys(a.1,elements(o)) else mapkeysmerge(a.1,elements(o),a.2)
      else      WrongArgHashTable(1)
      else      WrongNumArgs(2,3)
      else      WrongNumArgs(2,3));
 setupfun("applyKeys",mapkeysfun);
 
 -- # typical value: applyValues, HashTable, Function, HashTable
-export mapvalues(f:Expr,o:HashTable):Expr := (	-- o is not Mutable
+export mapvalues(f:Expr,o:HashTable):Expr := (
      x := newHashTable(o.Class,o.parent);
      x.beingInitialized = true;
      hadError := false;
@@ -2063,10 +2060,7 @@ mapvaluesfun(e:Expr):Expr := (
      when      e is a:Sequence do
      if        length(a) == 2
      then when a.0 is o:HashTable 
-     do        
-     if        o.Mutable
-     then      WrongArgImmutableHashTable()
-     else      mapvalues(a.1,o)
+     do        mapvalues(a.1,elements(o))
      else      WrongArgHashTable(1)
      else      WrongNumArgs(2)
      else      WrongNumArgs(2));
@@ -2082,17 +2076,15 @@ merge(e:Expr):Expr := (
 	       z := copy(x);
 	       z.Mutable = true;
 	       z.beingInitialized = true;
-	       if (y.Mutable) then lockRead(y.mutex);
-	       foreach bucket in y.table do (
+	       yy := elements(y);
+	       foreach bucket in yy.table do (
 		    q := bucket;
 		    while q != q.next do (
 			 val := lookup1(z,q.key,q.hash);
 			 if val != notfoundE then (
 			      t := applyEEE(g,val,q.value);
 			      when t is err:Error do (
-			      	   if err.message != continueMessage then (
-					if (y.Mutable) then unlock(y.mutex);
-					return t)
+			      	   if err.message != continueMessage then return t
 				   else remove(z,q.key);
 			      	   )
 			      else (
@@ -2103,7 +2095,6 @@ merge(e:Expr):Expr := (
 			      storeInHashTable(z,q.key,q.hash,q.value);
 			      );
 			 q = q.next));
-	       if (y.Mutable) then unlock(y.mutex);
 	       mut := x.Mutable && y.Mutable;
 	       if x.parent == y.parent then (
 		    z.Class = commonAncestor(x.Class,y.Class);
@@ -2117,17 +2108,15 @@ merge(e:Expr):Expr := (
 	       z := copy(y);
 	       z.Mutable = true;
 	       z.beingInitialized = true;
-	       if (x.Mutable) then lockRead(x.mutex);
-	       foreach bucket in x.table do (
+	       xx := elements(x);
+	       foreach bucket in xx.table do (
 		    q := bucket;
 		    while q != q.next do (
 			 val := lookup1(z,q.key,q.hash);
 			 if val != notfoundE then (
 			      t := applyEEE(g,q.value,val);
 			      when t is err:Error do (
-			      	   if err.message != continueMessage then (
-					if (x.Mutable) then unlock(x.mutex);
-					return t)
+			      	   if err.message != continueMessage then return t
 				   else remove(z,q.key);
 			      	   )
 			      else (
@@ -2138,7 +2127,6 @@ merge(e:Expr):Expr := (
 			      storeInHashTable(z,q.key,q.hash,q.value);
 			      );
 			 q = q.next));
-	       if (x.Mutable) then unlock(x.mutex);
 	       mut := x.Mutable && y.Mutable;
 	       if x.parent == y.parent then (
 		    z.Class = commonAncestor(x.Class,y.Class);
@@ -2153,7 +2141,7 @@ merge(e:Expr):Expr := (
      else WrongNumArgs(3));
 -- # typical value: merge, HashTable, HashTable, Function, HashTable
 setupfun("merge",merge);		  -- see objects.d
-combine(f:Expr,g:Expr,h:Expr,x:HashTable,y:HashTable):Expr := (	-- x and y are not Mutable
+combine(f:Expr,g:Expr,h:Expr,x:HashTable,y:HashTable):Expr := (
      z := newHashTable(x.Class,x.parent);
      z.beingInitialized = true;
      foreach pp in x.table do (
@@ -2195,9 +2183,8 @@ combine(f:Expr,g:Expr,h:Expr,x:HashTable,y:HashTable):Expr := (	-- x and y are n
 			 q = q.next);
 		    );
 	       p = p.next));
-     sethash(z,x.Mutable | y.Mutable));
+     sethash(z,x.Mutable));
 
--- x and y are not Mutable:
 twistCombine(f:Expr,tw:Expr,g:Expr,h:Expr,x:HashTable,y:HashTable):Expr := (
      z := newHashTable(x.Class,x.parent);
      z.beingInitialized = true;
@@ -2260,26 +2247,22 @@ twistCombine(f:Expr,tw:Expr,g:Expr,h:Expr,x:HashTable,y:HashTable):Expr := (
 			 q = q.next);
 		    );
 	       p = p.next));
-     sethash(z,x.Mutable | y.Mutable));
+     sethash(z,x.Mutable));
 
 combine(e:Expr):Expr := (
      when e
      is v:Sequence do
      if length(v) == 5 then (
         when v.0 is x:HashTable do
-        if x.Mutable then WrongArgImmutableHashTable(1) else
         when v.1 is y:HashTable do
-        if y.Mutable then WrongArgImmutableHashTable(2) else
-        combine(v.2,v.3,v.4,x,y)
+        combine(v.2,v.3,v.4,elements(x),elements(y))
         else WrongArgHashTable(2)
         else WrongArgHashTable(1)
      )
      else if length(v) == 6 then (
         when v.0 is x:HashTable do
-        if x.Mutable then WrongArgImmutableHashTable(1) else
         when v.1 is y:HashTable do
-        if y.Mutable then WrongArgImmutableHashTable(2) else
-        twistCombine(v.2,v.3,v.4,v.5,x,y)
+        twistCombine(v.2,v.3,v.4,v.5,elements(x),elements(y))
         else WrongArgHashTable(2)
         else WrongArgHashTable(1)
      )

@@ -35,6 +35,84 @@ assert(select(t, odd) === hashTable {(1, 1), (2, 1), (4, 3), (5, 5)})
 assert(select(2, t, odd) === hashTable {(1, 1), (2, 1)})
 assert(selectPairs(t, (k,v) -> odd(k+v)) === hashTable {(2, 1), (3, 2), (4, 3)})
 assert(selectPairs(2, t, (k,v) -> odd(k+v)) === hashTable {(2, 1), (3, 2)})
+assert(applyKeys(t, k -> k + 1) === hashTable{(2, 1), (3, 1), (4, 2), (5, 3), (6, 5), (7, 8)})
+assert(applyValues(t, v -> v + 1) === hashTable{(1, 2), (2, 2), (3, 3), (4, 4), (5, 6), (6, 9)})
+assert(applyPairs(t, (k, v) -> (k + 1, v + 1)) === hashTable{(2, 2), (3, 2), (4, 3), (5, 4), (6, 6), (7, 9)})
+i = 0
+scanKeys(t, k -> i += k)
+assert Equation(i, 21)
+scanValues(t, v -> i += 2*v)
+assert Equation(i, 61)
+scanPairs(t, (k, v) -> i += 3*k + 4*v)
+assert Equation(i, 204)
+assert any(t, (k, v) -> k == v)
+assert not any(t, (k, v) -> k + v > 14)
+
+ht = x -> new HashTable from x
+t = new MutableHashTable from t
+assert(ht selectKeys(t, odd) === hashTable {(1, 1), (3, 2), (5, 5)})
+assert(ht selectKeys(2, t, odd) === hashTable {(1, 1), (3, 2)})
+assert(ht selectValues(t, odd) === hashTable {(1, 1), (2, 1), (4, 3), (5, 5)})
+assert(ht selectValues(2, t, odd) === hashTable {(1, 1), (2, 1)})
+assert(ht select(t, odd) === hashTable {(1, 1), (2, 1), (4, 3), (5, 5)})
+assert(ht select(2, t, odd) === hashTable {(1, 1), (2, 1)})
+assert(ht selectPairs(t, (k,v) -> odd(k+v)) === hashTable {(2, 1), (3, 2), (4, 3)})
+assert(ht selectPairs(2, t, (k,v) -> odd(k+v)) === hashTable {(2, 1), (3, 2)})
+assert(ht applyKeys(t, k -> k + 1) === hashTable{(2, 1), (3, 1), (4, 2), (5, 3), (6, 5), (7, 8)})
+assert(ht applyValues(t, v -> v + 1) === hashTable{(1, 2), (2, 2), (3, 3), (4, 4), (5, 6), (6, 9)})
+assert(ht applyPairs(t, (k, v) -> (k + 1, v + 1)) === hashTable{(2, 2), (3, 2), (4, 3), (5, 4), (6, 6), (7, 9)})
+i = 0
+scanKeys(t, k -> i += k)
+assert Equation(i, 21)
+scanValues(t, v -> i += 2*v)
+assert Equation(i, 61)
+scanPairs(t, (k, v) -> i += 3*k + 4*v)
+assert Equation(i, 204)
+assert any(t, (k, v) -> k == v)
+assert not any(t, (k, v) -> k + v > 14)
+
+-- the function may modify the mutable hash table without affecting the result
+u = new MutableHashTable from apply(10, i -> i => i)
+assert(ht applyValues(u, v -> (u#14 = 14; v)) === hashTable apply(10, i -> i => i))
+assert(#u == 11)
+u = new MutableHashTable from apply(10, i -> i => i)
+assert(ht selectPairs(u, (k, v) -> (u#14 = 14; even k)) === hashTable apply(0..4, i -> 2*i => 2*i))
+assert(#u == 11)
+u = new MutableHashTable from apply(10, i -> i => i)
+i = 0
+scanPairs(u, (k, v) -> (u#14 = 14; i += 1))
+assert Equation(i, 10)
+assert Equation(#u, 11)
+u = new MutableHashTable from apply(10, i -> i => i)
+i = 0
+assert not any(u, (k, v) -> (u#14 = 14; i += 1; false))
+assert Equation(i, 10)
+assert Equation(#u, 11)
+u = new MutableHashTable from apply(10, i -> i => i)
+i = 0
+assert BinaryOperation(symbol ===,
+    ht combine(u, hashTable {0 => 1}, (a, b) -> (u#14 = 14; i += 1; a), times, plus),
+    hashTable apply(10, i -> i => i))
+assert Equation(i, 10)
+assert Equation(#u, 11)
+u = new MutableHashTable from apply(10, i -> i => i)
+i = 0
+assert BinaryOperation(symbol ===,
+    combine(hashTable {0 => 1}, u, (a, b) -> (u#14 = 14; i += 1; b),
+	(a, b) -> 1, times, plus),
+    hashTable apply(10, i -> i => i))
+assert Equation(i, 10)
+assert Equation(#u, 11)
+u = new MutableHashTable from {1 => 2}
+assert BinaryOperation(symbol ===,
+    merge(hashTable {1 => 1}, u, (a, b) -> (u#5 = 0; a + b)),
+    hashTable {1 => 3})
+assert Equation(#u, 2)
+u = new MutableHashTable from {1 => 1}
+assert BinaryOperation(symbol ===,
+    merge(u, hashTable apply(10, i -> i => i), (a, b) -> (u#5 = 0; a + b)),
+    hashTable apply(10, i -> i => if i == 1 then 2 else i))
+assert Equation(#u, 2)
 
 x = set(1..10)
 assert(select(x, odd) === set {1, 3, 5, 7, 9})
