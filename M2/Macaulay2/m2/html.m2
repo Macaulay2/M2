@@ -60,7 +60,7 @@ defaultStylesheet := () -> LINK {
 defaultCharset := () -> META { "http-equiv" => "Content-Type", "content" => "text/html; charset=utf-8" }
 
 defaultHEAD = title -> HEAD splice { TITLE title, defaultCharset(), defaultStylesheet(), KaTeX(),
-    SCRIPT {"src" => getStyleFile "prism.js", ""},
+    SCRIPT {"src" => getStyleFile "doc.min.js", ""},
     SCRIPT {"var current_version = '", version#"VERSION", "';"},
     SCRIPT {"src" => getStyleFile "version-select.js"},
     SCRIPT {"src" => getStyleFile "lunr.min.js", ""},
