@@ -53,6 +53,14 @@ assert(ht applyKeys(t, k -> k + 1) === hashTable{(2, 1), (3, 1), (4, 2), (5, 3),
 assert(ht applyValues(t, v -> v + 1) === hashTable{(1, 2), (2, 2), (3, 3), (4, 4), (5, 6), (6, 9)})
 assert(ht applyPairs(t, (k, v) -> (k + 1, v + 1)) === hashTable{(2, 2), (3, 2), (4, 3), (5, 4), (6, 6), (7, 9)})
 
+-- the function may modify the mutable hash table without affecting the result
+u = new MutableHashTable from apply(10, i -> i => i)
+assert(ht applyValues(u, v -> (u#14 = 14; v)) === hashTable apply(10, i -> i => i))
+assert(#u == 11)
+u = new MutableHashTable from apply(10, i -> i => i)
+assert(ht selectPairs(u, (k, v) -> (u#14 = 14; even k)) === hashTable apply(0..4, i -> 2*i => 2*i))
+assert(#u == 11)
+
 x = set(1..10)
 assert(select(x, odd) === set {1, 3, 5, 7, 9})
 assert(select(2, x, odd) == set {1, 3})
