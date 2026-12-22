@@ -32,8 +32,6 @@ export parseRR(s:string):RRorNull := (			    -- 4.33234234234p345e-9
 	  );
       if overflow then RRorNull(null())
       else RRorNull(toRR(ss, prec)));
-parseError := false;
-parseMessage := "";
 utf8(w:varstring,i:int):varstring := (
      -- this code appears twice
      if (i &     ~0x7f) == 0 then w << char(i) else
@@ -72,7 +70,6 @@ export parseInt(s:string):ZZ := (
      i);
 
 export parseString(s:string):string := (
-     parseError = false;
      v := newvarstring(length(s)-2);
      i := 1;
      while true do (
@@ -122,11 +119,7 @@ export parseString(s:string):string := (
 			 );
 		    v << char(j)
 		    )
-	       else (
-		    parseError = true;
-		    parseMessage = "unknown escape sequence \\" + c;
-		    v << c
-		    )
+	       else v << c
 	       )
 	  else v << s.i;
 	  i = i+1;
@@ -198,7 +191,7 @@ accumulate(e:ParseTree,file:TokenFile,prec:int,obeylines:bool):ParseTree := (
      ret
      );
 makeParseError(token:Token, message:string):ParseTree := (
-     printErrorMessage(token, message);
+     reportSyntaxError(token.position, message);
      errorTree);
 export errorunary(token1:Token,file:TokenFile,prec:int,obeylines:bool):ParseTree := (
      makeParseError(token1,"syntax error at '" + token1.word.name + "'"));
@@ -391,20 +384,6 @@ export unaryfor(forToken:Token,file:TokenFile,prec:int,obeylines:bool):ParseTree
      else (
 	  makeParseError(token2,"syntax error : expected 'do' or 'list'");
 	  makeParseError(forToken," ... to match this 'for'")));
-
--- unstringToken(q:Token):Token := (
---      if q.word.typecode == TCstring 
---      then (
--- 	  p := parseString(q.word.name);
--- 	  if parseError then (
--- 	       printErrorMessage(q,parseMessage);
--- 	       errorToken)
--- 	  else Token(
--- 	       makeUniqueWord(p,q.word.parse),
--- 	       q.filename, q.line, q.column, q.loadDepth,	    -- q.position,
--- 	       q.dictionary,q.entry,q.followsNewline)
--- 	  )
---      else q);
 
 export unarysymbol(quotetoken:Token,file:TokenFile,prec:int,obeylines:bool):ParseTree := (
      arg := gettoken(file,false);

@@ -989,38 +989,61 @@ document { Key => {Pseudocode, PseudocodeClosure},
      SeeAlso => { "disassemble" },
      Subnodes => { TO (value, Pseudocode) },
      }
-document { Key => pseudocode,
-     Headline => "produce the pseudocode for a function",
-     Usage => "pseudocode f",
-     Inputs => { "f" => FunctionClosure },
-     Outputs => { PseudocodeClosure => { "the pseudocode of the function ", TT "f"} },
-     SeeAlso => { disassemble },
-     EXAMPLE lines ///
-	  pseudocode(() -> 2+4*3)
-	  disassemble oo
-	  pseudocode functionBody(() -> 2+4*3)
-	  disassemble oo
-     ///,
-     PARA {
-	  "One can look at specific part of the code by using ", TT "_",":"
-	  },
-     EXAMPLE lines ///
-	  pseudocode resolution
-          oo_4_1_1_0
-	  value oo
-     ///,
-     PARA {
-	  "It may be useful to look at code during debugging, as in the following demonstration."
-	  },
-     EXAMPLE lines ///
-     load "Macaulay2Doc/demos/demo1.m2"
-     code g
-     g 2
-     code current
-     current
-     disassemble current
-     ///
-     }
+doc ///
+  Key
+    pseudocode
+  Headline
+    produce the pseudocode for a function or for Macaulay2 code
+  Usage
+    pseudocode f
+    pseudocode s
+  Inputs
+    f:FunctionClosure
+    s:{String,File} -- a string or an input file containing Macaulay2 code
+  Outputs
+    :PseudocodeClosure -- the pseudocode of the function @VAR "f"@
+    :List -- the pseudocode of each statement in @VAR "s"@
+  Description
+    Example
+      pseudocode(() -> 2+4*3)
+      disassemble oo
+      pseudocode functionBody(() -> 2+4*3)
+      disassemble oo
+    Text
+      Given a string or an input file @VAR "s"@ containing Macaulay2 code,
+      @CODE "pseudocode"@ reads its statements as the interpreter would, and
+      returns a list with the pseudocode of each one.  Evaluating them in turn
+      with @TO "value"@ runs the code.
+    Example
+      c = pseudocode "a := 2; a + 1"
+      disassemble \ c
+      value \ c
+    Text
+      All the statements are bound to symbols before any of them is evaluated,
+      so symbols that an earlier statement would make available, for example by
+      loading a package, are not seen by later ones.  Symbols that are not
+      already defined are created in a private dictionary rather than in
+      @TO "User"@, so that inspecting code does not change the session.
+
+      One can look at specific part of the code by using @CODE "_"@:
+    Example
+      pseudocode resolution
+      oo_4_1_1_0
+      value oo
+    Text
+      It may be useful to look at code during debugging, as in the following
+      demonstration.
+    Example
+      load "Macaulay2Doc/demos/demo1.m2"
+      code g
+      g 2
+      code current
+      current
+      disassemble current
+  SeeAlso
+    disassemble
+    parse
+///
 document {
     Key => {
 	 disassemble,
@@ -1028,15 +1051,30 @@ document {
 	(disassemble, FunctionClosure),
 	(disassemble, Pseudocode),
 	(disassemble, PseudocodeClosure),
+	(disassemble, String),
+	(disassemble, File),
     },
-     Headline => "disassemble a pseudocode or function",
-     Usage => "disassemble c",
-     Inputs => { "c" => ofClass{Function, Pseudocode} },
-     Outputs => { String => {"the disassembled form of ", TT "c"} },
+     Headline => "disassemble a pseudocode, a function, or Macaulay2 code",
+     Usage => "disassemble c\ndisassemble s",
+     Inputs => {
+	  "c" => ofClass{Function, Pseudocode},
+	  "s" => {"a string or an input file containing Macaulay2 code"}
+	  },
+     Outputs => {
+	  String => {"the disassembled form of ", TT "c"},
+	  List => {"the disassembled form of each statement in ", VAR "s"}
+	  },
      SeeAlso => { pseudocode },
      EXAMPLE lines ///
      disassemble (() -> 1/(1-1))
      disassemble functionBody (() -> 1/(1-1))
+     ///,
+     PARA {
+	  "Given a string or an input file ", VAR "s", " containing Macaulay2 code, ", CODE "disassemble",
+	  " returns a list with the disassembled form of each statement, as produced by ", TO "pseudocode", "."
+	  },
+     EXAMPLE lines ///
+     disassemble "a := 2; a + 1"
      ///,
      PARA {
 	  "It may be useful to disassemble code during debugging, as in the following demonstration."
