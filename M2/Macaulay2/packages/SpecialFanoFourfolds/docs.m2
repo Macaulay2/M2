@@ -468,8 +468,8 @@ Usage => "specialFourfold(S,X,V)"|newline|"specialFourfold(S,X)"|newline|"specia
 Inputs => {"S" => EmbeddedProjectiveVariety => {"an irreducible ",TO2{(surface,HodgeSpecialFourfold),"surface"}}, "X" => EmbeddedProjectiveVariety => {"a smooth fourfold ", TEX///$X$///, " containing the surface ", TEX///$S$///}, "V" => EmbeddedProjectiveVariety => {"optional, a ",TO2{ambientFivefold,"fivefold"}," where ",TT"X"," is a hypersurface"}},
 Outputs => {HodgeSpecialFourfold => {"which corresponds to the pair ", TEX///$(S,X)$///}},
 PARA{"This can also be used as a shortcut for ",TO cubicFourfold,", ",TO gushelMukaiFourfold,", and ",TO verraFourfold,"."},
-PARA{"Hypersurfaces of bidegree ", TEX///$(2,2)$///, " in ", TEX///$\mathbb{P}^2\times\mathbb{P}^3$///, " are also recognized, given either in ", TEX///$\mathbb{P}^2\times\mathbb{P}^3$///, " or in ", TEX///$\mathbb{P}^{11}$///, " via the Segre embedding."},
-EXAMPLE {"S = surface {3,4};", "X = specialFourfold S -- a random cubic fourfold through S", "describe X", "Y = specialFourfold \"tau-quadric\" -- a random GM fourfold through a tau-quadric", "describe Y", "T = surface {3,2};", "Z = specialFourfold T -- a random c. i. of 3 quadrics through T", "describe Z"},
+PARA{"Hypersurfaces of bidegree ", TEX///$(2,2)$///, " in ", TEX///$\mathbb{P}^2\times\mathbb{P}^3$///, " are also recognized, given either in ", TEX///$\mathbb{P}^2\times\mathbb{P}^3$///, " or in ", TEX///$\mathbb{P}^{11}$///, " via the Segre embedding. For these fourfolds, ", TT"discriminant", " returns the opposite of the determinant of the intersection matrix of the lattice spanned by ", TEX///$h_1^2,h_1h_2,h_2^2,S$///, " in ", TEX///$H^4(X,\mathbb{Z})$///, ", where ", TEX///$h_1,h_2$///, " are the pullbacks of the hyperplane classes of ", TEX///$\mathbb{P}^2$///, " and ", TEX///$\mathbb{P}^3$///, ", as for ", TO2{(discriminant, VerraFourfold),"Verra fourfolds"}, ". If the surface is given by a plane representation (see ", TO (surface, List), "), ", TO parameterCount, " works as for ", TO2{(parameterCount, VerraFourfold),"Verra fourfolds"}, ", with the space ", TEX///$\mathbb{P}^{59}$///, " of hypersurfaces of bidegree ", TEX///$(2,2)$///, " in place of ", TEX///$\mathbb{P}^{45}$///, ". See also ", TO quadricFibrations, " and ", TO associatedHorikawaSurface, "."},
+EXAMPLE {"S = surface {3,4};", "X = specialFourfold S -- a random cubic fourfold through S", "describe X", "Y = specialFourfold \"tau-quadric\" -- a random GM fourfold through a tau-quadric", "describe Y", "T = surface {3,2};", "Z = specialFourfold T -- a random c. i. of 3 quadrics through T", "describe Z", "U = surface({[1,2],2:(0,1)},ambient=>{2,3});", "W = specialFourfold U -- a random hypersurface of bidegree (2,2) in PP^2 x PP^3 through U", "describe W"},
 SeeAlso => {cubicFourfold, gushelMukaiFourfold, verraFourfold}}
 
 document {
@@ -585,13 +585,26 @@ EXAMPLE {"X = verraFourfold random({{1,1},{1,0}},0_(PP_(ZZ/33331)^{2,2}));", "B 
 SeeAlso => {doubleCover, quadricFibrations}}
 
 document {Key => {quadricFibrations, (quadricFibrations, VerraFourfold)},
-Headline => "the two quadric fibrations of a Verra fourfold",
+Headline => "the two quadric fibrations of a Verra fourfold or of a hypersurface of bidegree (2,2) in P^2 x P^3",
 Usage => "quadricFibrations X",
-Inputs => {"X" => VerraFourfold},
-Outputs => {Sequence => {"the two quadric fibrations ", TEX///$X\to\mathbb{P}^2$///, " obtained by composing the ", TO2{doubleCover,"double cover"}, " ", TEX///$X\to\mathbb{P}^2\times\mathbb{P}^2$///, " with the two projections"}},
-PARA{"The fibers are quadric surfaces, and the discriminant loci, which are sextic curves, are computed directly from the equation of the ", TO2{branchDivisor,"branch divisor"}, "."},
+Inputs => {"X" => VerraFourfold => {"or a hypersurface of bidegree ", TEX///$(2,2)$///, " in ", TEX///$\mathbb{P}^2\times\mathbb{P}^3$///, " (see ", TO specialFourfold, ")"}},
+Outputs => {Sequence => {"the two ", TO2{quadricFibration,"quadric fibrations"}, " of ", TEX///$X$///, ": for a Verra fourfold, the two maps ", TEX///$X\to\mathbb{P}^2$///, " obtained by composing the ", TO2{doubleCover,"double cover"}, " ", TEX///$X\to\mathbb{P}^2\times\mathbb{P}^2$///, " with the two projections; for a hypersurface of bidegree ", TEX///$(2,2)$///, ", the restrictions to ", TEX///$X$///, " of the two projections of ", TEX///$\mathbb{P}^2\times\mathbb{P}^3$///}},
+PARA{"For a Verra fourfold, the fibers are quadric surfaces, and the discriminant loci, which are sextic curves, are computed directly from the equation of the ", TO2{branchDivisor,"branch divisor"}, "."},
+PARA{"For a hypersurface ", TEX///$X\subset\mathbb{P}^2\times\mathbb{P}^3$///, " of bidegree ", TEX///$(2,2)$///, ", the fibers of the first projection ", TEX///$X\to\mathbb{P}^2$///, " are quadric surfaces and its discriminant locus is a curve of degree 8, while the fibers of the second projection ", TEX///$X\to\mathbb{P}^3$///, " are conics and its discriminant locus is a surface of degree 6. Both discriminant loci are computed directly from the equation of ", TEX///$X$///, "."},
 EXAMPLE {"X = verraFourfold random({{1,1},{1,0}},0_(PP_(ZZ/33331)^{2,2}));", "(h1,h2) = quadricFibrations X;", "h1^* point target h1", "discriminant h1", "discriminant h2"},
-SeeAlso => {doubleCover, branchDivisor, (discriminant, VerraFourfold)}}
+EXAMPLE {"Y = specialFourfold surface({[1,2],2:(0,1)},ambient=>{2,3});", "(g1,g2) = quadricFibrations Y;", "g1^* point target g1", "g2^* point target g2", "discriminant g1", "discriminant g2"},
+SeeAlso => {doubleCover, branchDivisor, (discriminant, VerraFourfold), (quadricFibration, VerraFourfold), quadricFibration}}
+
+document {Key => {(quadricFibration, VerraFourfold), (quadricFibration, DoublySpecialCubicFourfold)},
+Headline => "quadric fibration of a special fourfold determined by its surfaces",
+Usage => "quadricFibration X",
+Inputs => {"X" => VerraFourfold => {"or ", ofClass DoublySpecialCubicFourfold, " one of whose two surfaces is a plane"}},
+Outputs => {QuadricFibration => {"a quadric surface fibration ", TEX///$X\dashrightarrow\mathbb{P}^2$///, " determined by the surfaces contained in ", TEX///$X$///, ", as explained below"}},
+PARA{"If ", TEX///$X$///, " is a Verra fourfold containing a surface ", TEX///$S$///, ", the output is the one of the two ", TO2{quadricFibrations,"quadric fibrations"}, " of ", TEX///$X$///, " of which ", TEX///$S$///, " is a rational section. An error is raised if ", TEX///$S$///, " is not a rational section of any of them."},
+PARA{"If ", TEX///$X$///, " is a doubly special cubic fourfold containing a plane ", TEX///$P$///, " and another surface ", TEX///$S$///, ", the output is the projection from ", TEX///$P$///, ", that is, the map defined by the linear system of hyperplanes through ", TEX///$P$///, ". The number of points in which ", TEX///$S$///, " meets the general fiber outside ", TEX///$P$///, " is also recorded: when it is 1, the surface ", TEX///$S$///, " is a rational section, and ", TO describe, " marks this with the symbol ★."},
+EXAMPLE {"X = verraFourfold surface({[1,2]},ZZ/65521);", "h = quadricFibration X", "assert(h === first quadricFibrations X)", "(surface X) * h^* point target h -- a single point"},
+EXAMPLE {"Y = specialFourfold surface((2,0,0),(1,0,0));", "surfaces Y", "g = quadricFibration Y", "g^* point target g", "discriminant g", "describe Y"},
+SeeAlso => {quadricFibration, quadricFibrations, (associatedK3surface, VerraFourfold), DoublySpecialCubicFourfold}}
 
 document {Key => {discoverVerraFourfolds, (discoverVerraFourfolds, ZZ, ZZ), [discoverVerraFourfolds, "MaxMultiplicity"], [discoverVerraFourfolds, "MaxDegree"], [discoverVerraFourfolds, "MaxTime"], [discoverVerraFourfolds, "File"], [discoverVerraFourfolds, "RationalSectionOnly"], [discoverVerraFourfolds, "SmoothSurfacesOnly"]},
 Headline => "search for special Verra fourfolds containing rational surfaces",
@@ -636,7 +649,7 @@ PARA{"Otherwise, the general method for ", TO2{(parameterCount, HodgeSpecialFour
 EXAMPLE {"X = verraFourfold surface({[1,2],3:(0,1)},ZZ/65521);", "parameterCount(X,Verbose=>true)", "describe X"},
 SeeAlso => {(parameterCount, HodgeSpecialFourfold), (parameterCount, GushelMukaiFourfold), (discriminant, VerraFourfold), VerraFourfold}}
 
-undocumented {(describe, VerraFourfold), (quadricFibration, VerraFourfold)}
+undocumented {(describe, VerraFourfold)}
 
 document {Key => {associatedHorikawaSurface, (associatedHorikawaSurface, IntersectionOfThreeQuadricsInP7), [associatedHorikawaSurface, Strategy]},
 Headline => "Horikawa surface associated to a rational complete intersection of three quadrics in P^7 or hypersurface of bidegree (2,2) in P^2 x P^3",
@@ -665,7 +678,7 @@ PARA{"Such an object is constructed using the operator ", TT "&", " to combine t
 EXAMPLE {"K = ZZ/33331;", "S = PP_K^(2,2); -- the Veronese surface", "T = random({{2},{1},{1}}, sum(3, i -> point S)); -- a 3-secant quadric to S", "X = random(3, S + T);", "X = specialFourfold(S & T, X)", "surface X", "discriminant X"},
 PARA{"If the second argument (the cubic fourfold) is omitted, the constructor will automatically provide a random cubic fourfold containing the union ", TEX///$S \cup T$///, ". A summary of the created fourfold ",TEX///$X$///," is provided by the function ", TT "describe", ", while the pair of surfaces ", TEX///$(S,T)$///, " defining the doubly special structure can be retrieved with the function ", TT "surfaces", "."},
 EXAMPLE {"X = specialFourfold(S & T);", "describe X", "surfaces X"},
-SeeAlso => {CubicFourfold, (polarizedK3surface, DoublySpecialCubicFourfold), surfaces}}
+SeeAlso => {CubicFourfold, (polarizedK3surface, DoublySpecialCubicFourfold), surfaces, (quadricFibration, DoublySpecialCubicFourfold)}}
 
 document {Key => {polarizedK3surface, (polarizedK3surface, DoublySpecialCubicFourfold), FanoMapType, [polarizedK3surface, FanoMapType], [polarizedK3surface, Strategy], latticePolarization},
 Headline => "polarized K3 surface associated to a doubly special cubic fourfold",
@@ -683,7 +696,7 @@ PARA{"Here is another example."},
 EXAMPLE {"X = specialFourfold surface((2,0,0),(1,0,0));", "describe X", "polarizedK3surface(X, Verbose=>true)", "polarizedK3surface(oo, Verbose=>true)", "latticePolarization oo", "describe X"},
 SeeAlso => {DoublySpecialCubicFourfold, (associatedK3surface, CubicFourfold), (polarizedK3surface, VerraFourfold)}}
 
-undocumented {(describe, DoublySpecialCubicFourfold), (check, DoublySpecialCubicFourfold), (clean, DoublySpecialCubicFourfold), (random, DoublySpecialCubicFourfold), (mirrorFourfold, DoublySpecialCubicFourfold), (quadricFibration, DoublySpecialCubicFourfold), (associatedK3surface, DoublySpecialCubicFourfold)}
+undocumented {(describe, DoublySpecialCubicFourfold), (check, DoublySpecialCubicFourfold), (clean, DoublySpecialCubicFourfold), (random, DoublySpecialCubicFourfold), (mirrorFourfold, DoublySpecialCubicFourfold), (associatedK3surface, DoublySpecialCubicFourfold)}
 
 undocumented {(surface, VisibleList, VisibleList, Ring, Option), (surface, VisibleList, VisibleList, Option), (surface, VisibleList, VisibleList, Ring), (surface, VisibleList, VisibleList)}
 
@@ -725,15 +738,15 @@ SeeAlso => {(example, String), (store, String), (toExternalString, HodgeSpecialF
 
 document {Key => {localExamplesArchive},
 Headline => "access and manage the local examples archive",
-Usage => "localExamplesArchive()",
+Usage => "A = localExamplesArchive()",
 Inputs => {}, Outputs => {},
-PARA {"This function returns an object representing the local archive of stored fourfold examples. Examples are typically added to the archive with ",TO2{(store,HodgeSpecialFourfold),"store"}," and retrieved with ",TO example,". Examples are stored in the directory '",TO2{applicationDirectory,TT"applicationDirectory/"},TT"SpecialFanoFourfoldsExamples/","'. When displayed, the object provides an overview of the examples currently available and those already loaded in memory."},
-PARA {"The local examples archive may be cleared with ",TT"clean localExamplesArchive()",". All examples currently available in the local examples archive may be exported to a timestamped .tar.gz archive with ",TT"export localExamplesArchive()",". Such an archive may later be imported with ",TT"importFrom(archive,localExamplesArchive())","."},
-PARA {"If ",TT"archive"," is a URL, then ",TT"importFrom(archive,localExamplesArchive())"," first downloads the archive and then imports it. To import examples directly from the author's GitHub repository, use ",TT"importFrom(\"@\",localExamplesArchive())","."},
-PARA {"By default, importing an archive replaces the current contents of the local examples archive. To safely import an archive only if no existing example would be overwritten, use ",TT"importFrom(archive,localExamplesArchive(),KeepFiles=>true)","."},
-PARA {"Examples may be removed from the local archive with ",TT"delete(X,localExamplesArchive())",", ",TT"delete(name,n,localExamplesArchive())",", or ",TT"delete(n,localExamplesArchive())",". The latter deletes all examples of fourfold type ",TT"n","."},
-EXAMPLE {"A = localExamplesArchive()","clean A","X = cubicFourfold \"quartic scroll\";","scan(4,i -> store(X,i)) -- storing four copies of X with numeric names","A","(X1,X2,X3) = (example 1,example 2,example 3); -- loading some of the examples","A","store X2 -- updating a loaded example","name = store specialFourfold(surface((4,6,1),(1,2,0)));","A","Y = example(name,Verbose=>false); -- loading another example","A","archive = export A","delete(X2,A) -- deleting a loaded example","importFrom(archive,A)","clean A","importFrom(archive,A,KeepFiles=>true)"},
-SeeAlso => {(store, HodgeSpecialFourfold), (example, String), (store, String)}}
+PARA {"This function returns an object, denoted below by ",TT"A",", representing the local archive of stored fourfold examples. Examples are typically added to the archive with ",TO2{(store,HodgeSpecialFourfold),"store"}," and retrieved with ",TO example,". Examples are stored in the directory '",TO2{applicationDirectory,TT"applicationDirectory/"},TT"SpecialFanoFourfoldsExamples/","'. When displayed, the object provides an overview of the examples currently available, grouped by fourfold type, and of those already loaded in memory."},
+PARA {"For a quick reference, ",TT"? A"," prints a summary of the main commands for managing the archive, together with the numbering of the fourfold types used by ",TO example,". Besides the commands described below, the summary lists ",TT"A_n",", which returns the names of the stored examples of type ",TT"n","; ",TT"isMember(X,A)",", which tests whether a fourfold ",TT"X"," loaded from the archive is still stored there; ",TT"diff(X,A)",", which shows the differences between such a fourfold and its stored version, for instance the data computed after loading it; and ",TT"show A",", which displays the creation times and file sizes of the stored examples."},
+PARA {"All examples currently available in the local examples archive may be exported with ",TT"export A",". This writes to the current directory a timestamped archive ",TT"ExamplesSFF_YYYY-MM-DD_hh-mm.tar.gz"," and returns its name. The exported archive also contains a file ",TT"welcome.m2",", which is run when the archive is imported: it displays the creation date of the archive and checks that the installed version of the package is recent enough for its examples."},
+PARA {"An archive ",TT"f"," may be imported with ",TT"importFrom(f,A)",", or equivalently with ",TT"store f",". Here ",TT"f"," is the name of a local .tar.gz file (the extension may be omitted), a URL pointing to such a file, or the special string ",TT"\"@\"",", which refers to the archive in the author's GitHub repository; remote archives are first downloaded. By default, importing an archive replaces the current contents of the local examples archive. To add the examples of a local archive to those already present instead, use ",TT"importFrom(f,A,KeepFiles=>true)",": an error is raised, and nothing is imported, if some example of the archive already exists in the local archive. This option is not available for remote archives."},
+PARA {"Examples may be removed from the local archive with ",TT"delete(X,A)",", ",TT"delete(name,n,A)",", or ",TT"delete(n,A)",". The latter deletes all examples of fourfold type ",TT"n",". The whole local examples archive may be cleared with ",TT"clean A","."},
+EXAMPLE {"A = localExamplesArchive()","? A","clean A","X = cubicFourfold \"quartic scroll\";","scan(4,i -> store(X,i)) -- storing four copies of X with numeric names","A","A_1 -- names of the stored cubic fourfolds","(X1,X2,X3) = (example 1,example 2,example 3); -- loading some of the examples","A","store X2 -- updating a loaded example","name = store specialFourfold(surface((4,6,1),(1,2,0)));","A","Y = example(name,Verbose=>false); -- loading another example","A","archive = export A","delete(X2,A) -- deleting a loaded example","importFrom(archive,A)","clean A","importFrom(archive,A,KeepFiles=>true)"},
+SeeAlso => {(store, HodgeSpecialFourfold), (example, String), (store, String), (texTables, ZZ), updatePackage}}
 
 document {Key => {(store, String)},
 Headline => "import archives of examples",
@@ -741,7 +754,7 @@ Usage => "store f"|newline|"importFrom(f,localExamplesArchive())"|newline|"impor
 Inputs => {"f" => String => {"a .tar.gz archive containing fourfold examples (or a URL pointing to such an archive)"}},
 Outputs => {},
 PARA {"This function imports examples into the local archive represented by ",TO localExamplesArchive,TT"()",". The argument ",TT"f"," may be a local .tar.gz archive, a URL pointing to such an archive, or the special string ",TT"\"@\""," referring to the author's GitHub repository of examples."},
-PARA {"By default, the imported archive replaces the current contents of the local examples archive. To safely import an archive only if no existing example would be overwritten, use ",TT"importFrom(f,localExamplesArchive(),KeepFiles=>true)","."},
+PARA {"By default, the imported archive replaces the current contents of the local examples archive, and its file ",TT"welcome.m2",", if any, is run; for the archives created with ",TT"export localExamplesArchive()",", this file displays the creation date of the archive and checks that the installed version of the package is recent enough for its examples. To add the examples of a local archive to those already present instead, use ",TT"importFrom(f,localExamplesArchive(),KeepFiles=>true)",": an error is raised, and nothing is imported, if some example of the archive already exists in the local archive. This option is not available for remote archives."},
 SeeAlso => {localExamplesArchive, (store, HodgeSpecialFourfold), (example, String)}}
 
 document {Key => {texTables, (texTables, List), [texTables, KeepFiles], [texTables, FileName]},
