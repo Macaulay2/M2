@@ -1091,6 +1091,7 @@ export {
 	"remove",
 	"removeDirectory",
 	"removeFile",
+	"safeRemoveFile",
 	"reorganize",
 	"replace",
 	"reshape",
