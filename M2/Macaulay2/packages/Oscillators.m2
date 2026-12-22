@@ -47,7 +47,7 @@ export {
     "Symbols",
     "numOscillators",
     "Radians",
-    "Stable",
+    -- Stable is Core's symbol (the option to sort)
     "Unstable",
     "Semistable",
     "Modulo",

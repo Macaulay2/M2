@@ -296,7 +296,7 @@ int system_randomint()
   extern long random00();
   return random00();
 #else
-  return rawRandomInt((int32_t)~0 >> 1);
+  return rawRandomInt(INT32_MAX);
 #endif
 }
 
