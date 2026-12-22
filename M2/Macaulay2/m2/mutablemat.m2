@@ -177,13 +177,13 @@ fillMatrix(MutableMatrix) := opts -> M -> (
      s := randomHeight;
      randomHeight = opts.Height;			    -- silly global variable
      rawMutableMatrixFillRandomDensity(raw M,opts.Density,if opts.UpperTriangular then 1 else 0);
-     randomHeight := s;
+     randomHeight = s;
      M)
 fillMatrix(MutableMatrix,ZZ) := opts -> (M,n) -> (
      s := randomHeight;
      randomHeight = opts.Height;			    -- silly global variable
      rawMutableMatrixFillRandom(raw M,n); 
-     randomHeight := s;
+     randomHeight = s;
      M)
 
 randomMutableMatrix = method(Options=>{Dense=>false}, TypicalValue=>MutableMatrix)
