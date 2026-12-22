@@ -12,7 +12,7 @@ if version#"VERSION" < "1.26.06" then error "this package requires Macaulay2 ver
 newPackage(
     "MultiprojectiveVarieties",
     Version => "2.7.3",
-    Date => "December 21, 2026",
+    Date => "December 22, 2026",
     Authors => {{Name => "Giovanni Staglianò", Email => "giovanni.stagliano@unict.it"}},
     Headline => "multi-projective varieties and multi-rational maps",
     Keywords => {"Projective Algebraic Geometry"},
@@ -45,7 +45,7 @@ export{"MultiprojectiveVariety", "projectiveVariety", "Saturate", "projections",
        "ambientVariety",
        "GrassmannianVariety", "GG", "schubertCycle", "cycleClass",
        "segreEmbedding",
-       "quadricFibration",
+       "QuadricFibration", "quadricFibration",
        "WeightedProjectiveVariety","WeightedRationalMap",
        "RAT"}
 
@@ -4827,6 +4827,18 @@ EXAMPLE {
 "inverse(f @@ 1)"},
 SeeAlso => {(symbol *,RationalMap,RationalMap)}}
 
+document {Key => {quadricFibration, (quadricFibration,RationalMap), [quadricFibration,Verify], QuadricFibration, (discriminant,QuadricFibration), (discriminant,QuadricFibration,Boolean)},
+Headline => "quadric fibrations and their discriminant loci",
+Usage => "q = quadricFibration h"|newline|"discriminant q",
+Inputs => {"h" => RationalMap => {"a rational map to a projective space whose general fiber is a quadric, that is, a variety of degree 2 (for instance, a pair of points, a conic, or a quadric surface)"}},
+Outputs => {"q" => QuadricFibration => {"the map ",TT"h"," regarded as a quadric fibration"}},
+PARA{"An object of the class ",TO QuadricFibration," is a ",TO2{RationalMap,"rational map"}," whose general fiber is a quadric, so that all the functions for rational maps apply to it. In addition, ",TT"discriminant q"," returns the discriminant locus of ",TT"q",", that is, the closure of the set of points of the target over which the fiber is a singular quadric; ",TT"discriminant(q,false)"," does the same without printing any message."},
+PARA{"The discriminant locus is computed from the generic fiber of ",TT"q",", that is, the fiber over the generic point of the target, which is defined over the field of rational functions of the target. In its linear span, this fiber is a quadric hypersurface, and the determinant of the symmetric matrix of its equation defines a hypersurface of the target. Unless this hypersurface is finite, each of its components is kept only if the fiber over a random point of it is singular. The result is stored in the cache of ",TT"q","."},
+PARA{"With the option ",TT"Verify=>true"," (the default), it is checked that the target of ",TT"h"," is a projective space and that the fiber over a random point has degree 2."},
+PARA{"In the example below, ",TT"q"," is the conic bundle structure of a cubic threefold containing a line, given by the projection from the line; its discriminant locus is a plane quintic curve. Similarly, the projection from a plane contained in a cubic fourfold is a quadric surface fibration over ",TEX///$\mathbb{P}^2$///," whose discriminant locus is a plane sextic curve."},
+EXAMPLE {"L = linearSpan {point PP_(ZZ/65521)^4, point PP_(ZZ/65521)^4}; -- a line in PP^4", "X = random(3,L); -- a cubic threefold containing L", "q = quadricFibration rationalMap(L%X,1)", "q^* point target q", "D = discriminant q", "assert(dim D == 1 and degree D == 5)"},
+SeeAlso => {(rationalMap,MultiprojectiveVariety,ZZ), (symbol ^**,RationalMap,MultiprojectiveVariety), projectionMaps}}
+
 undocumented {
 (expression,MultiprojectiveVariety),
 (net,MultiprojectiveVariety),
@@ -4862,7 +4874,6 @@ undocumented {
 (image,RationalMap,String),
 (matrix,RationalMap),
 (random,RationalMap),
-quadricFibration, (quadricFibration,RationalMap), -- to be documented
 (forceInverseMap,RationalMap,RationalMap), -- to be improved
 (expression,RAT),
 (net,RAT),
