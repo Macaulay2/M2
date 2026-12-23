@@ -912,7 +912,7 @@ installPackage Package := opts -> pkg -> (
     ); -- end of opts.MakeDocumentation
 
     -- touch .installed if no errors occurred
-    if hasExampleErrors then (
+    if not hasExampleErrors then (
 	libDir := pkg#"package prefix" | replace("PKG", pkg#"pkgname", installLayout#"packagelib");
 	iname := libDir|".installed";
 	if not fileExists libDir then makeDirectory libDir;
