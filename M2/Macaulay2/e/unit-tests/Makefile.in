@@ -10,7 +10,7 @@ export LD_LIBRARY_PATH := $(BUILTLIBPATH)/lib:$(LD_LIBRARY_PATH)
 
 CPPFLAGS := -I. -I@srcdir@  -I@srcdir@/..  $(CPPFLAGS) \
      -isystem $(GTEST_DIR) -isystem $(GTEST_DIR)/include
-CXXFLAGS += -std=gnu++17 -Wno-sign-conversion
+CXXFLAGS += -Wno-sign-conversion
 
 LOADLIBES += @BUILTLIBS@ @LINALGLIBS@ @LIBS@ -lgtest -pthread @OPENMP_CXXFLAGS@ @OPENMP_LIBS@
 

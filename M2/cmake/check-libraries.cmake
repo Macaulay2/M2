@@ -321,6 +321,42 @@ foreach(_program IN LISTS PROGRAM_OPTIONS)
 endforeach()
 
 ###############################################################################
+## Check that the headers of found libraries compile in the C++ mode chosen by
+# CMAKE_CXX_STANDARD.  When they don't, build the bundled version.
+
+include(CMakePushCheckState)
+include(CheckIncludeFileCXX)
+
+function(check_engine_header _name _header)
+  if(NOT ${_name}_FOUND)
+    return()
+  endif()
+  list(APPEND CMAKE_REQUIRED_LIBRARIES PkgConfig::${_name})
+  check_include_file_cxx(${_header} ${_name}_HEADER_COMPILES)
+  if(NOT ${_name}_HEADER_COMPILES)
+    message(STATUS "${_header} does not compile in C++${CMAKE_CXX_STANDARD}; rerun the build-libraries target")
+    unset(${_name}_FOUND CACHE)
+    unset(${_name}_FOUND PARENT_SCOPE)
+    # FindPkgConfig never re-searches cached library paths, so drop these
+    get_cmake_property(_cache_vars CACHE_VARIABLES)
+    foreach(_var IN LISTS _cache_vars)
+      if(_var MATCHES "^pkgcfg_lib_" AND "${${_var}}" IN_LIST ${_name}_LINK_LIBRARIES)
+        unset(${_var} CACHE)
+      endif()
+    endforeach()
+  endif()
+  unset(${_name}_HEADER_COMPILES CACHE)
+endfunction()
+
+# Givaro before 4.2.1 declares std::bool_constant, clashing with libc++'s,
+# and unpatched fflas-ffpack uses std::result_of, which libc++ drops in C++20,
+# so build the bundled libraries if the system's headers don't compile.
+cmake_push_check_state(RESET)
+check_engine_header(GIVARO givaro/givinteger.h)
+check_engine_header(FFLAS_FFPACK fflas-ffpack/ffpack/ffpack.h)
+cmake_pop_check_state()
+
+###############################################################################
 ## Check that found libraries can be linked to catch linking conflicts early.
 # When a conflict is detected, default to building all involved libraries.
 # TIP: cmake --debug-trycompile keeps the temporary sources and binaries
