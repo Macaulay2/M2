@@ -758,7 +758,7 @@ document {
 document {
     Key => {tensorProduct, (tensorProduct, HomogeneousVectorBundle, HomogeneousVectorBundle),
 	(tensorProduct, FiltrationBundle, HomogeneousVectorBundle),
-	(tensorProduct, HomogeneousVectorBundle, FiltrationBundle)},
+	(tensorProduct, HomogeneousVectorBundle, FiltrationBundle), (tensorProduct, FiltrationBundle, FiltrationBundle)},
     Headline => "the tensor product of homogeneous vector bundles",
     Usage => "E = tensorProduct(E1,E2)",
     Inputs => {
@@ -785,8 +785,44 @@ document {
 	"rank E",
 	"#(E#\"weights\")"
 	},
+    PARA {"For two filtration bundles ", TEX///$F_1$///, " and ", TEX///$F_2$///, ", with factors ",
+	TEX///$E^1_0,\dots,E^1_a$///, " and ", TEX///$E^2_0,\dots,E^2_b$///, ", the tensor product is ",
+	"the filtration bundle whose ", TEX///$k$///, "-th factor is the direct sum of the ",
+	TEX///$E^1_i\otimes E^2_j$///, " with ", TEX///$i+j=k$///, "."},
+    EXAMPLE {
+	"X = Gr{1,3};",
+	"F = filtrationBundle({structureSheaf X, homogeneousTangentBundle X},X);",
+	"G = tensorProduct(F,F);",
+	"apply(G#\"factors\", rank)"
+	},
     SeeAlso => {(symbol *, HomogeneousVectorBundle, HomogeneousVectorBundle), (tensorProduct, List),
 	(symmetricPower, ZZ, HomogeneousVectorBundle)}
+    }
+
+document {
+    Key => {(tensorProduct, Weight, Weight, RootSystem), (tensorProduct, HashTable, HashTable, RootSystem)},
+    Headline => "the tensor product of representations",
+    Usage => "tensorProduct(l1,l2,R)\ntensorProduct(L1,L2,R)",
+    Inputs => {
+	"l1" => {"a dominant ", TO Weight, " of ", TEX///$R$///, ", the highest weight of an irreducible ",
+	    "representation; or a hash table whose keys are dominant weights and whose values are their ",
+	    "multiplicities, describing a completely reducible representation"},
+	"l2" => {"the same for the second factor"},
+	"R" => RootSystem
+	},
+    Outputs => {HashTable => {"the decomposition of the tensor product into irreducible representations: ",
+	    "its keys are the highest weights and its values the multiplicities"}},
+    PARA {"These are the representation-theoretic counterparts of ",
+	TO (tensorProduct, HomogeneousVectorBundle, HomogeneousVectorBundle),
+	"; they are computed with the package ", TT "LieAlgebraRepresentations", "."},
+    EXAMPLE {
+	"R = rootSystemA(2);",
+	"tensorProduct(weight(R,{1,0}), weight(R,{0,1}), R)",
+	"L = new HashTable from {weight(R,{1,0}) => 2};",
+	"M = new HashTable from {weight(R,{0,1}) => 1, weight(R,{0,0}) => 1};",
+	"tensorProduct(L, M, R)"
+	},
+    SeeAlso => {(tensorProduct, HomogeneousVectorBundle, HomogeneousVectorBundle)}
     }
 
 document {
@@ -815,11 +851,13 @@ document {
 
 document {
     Key => {(symbol *, HomogeneousVectorBundle, HomogeneousVectorBundle),
-	(symbol *, FiltrationBundle, HomogeneousVectorBundle), (symbol *, HomogeneousVectorBundle, FiltrationBundle)},
+	(symbol *, FiltrationBundle, HomogeneousVectorBundle), (symbol *, HomogeneousVectorBundle, FiltrationBundle),
+	(symbol *, FiltrationBundle, FiltrationBundle)},
     Headline => "the tensor product of two homogeneous vector bundles",
     Usage => "E1 * E2",
-    Inputs => {"E1" => HomogeneousVectorBundle, "E2" => HomogeneousVectorBundle},
-    Outputs => {HomogeneousVectorBundle},
+    Inputs => {"E1" => HomogeneousVectorBundle => {"or a ", TO FiltrationBundle},
+	"E2" => HomogeneousVectorBundle => {"or a ", TO FiltrationBundle}},
+    Outputs => {HomogeneousVectorBundle => {"or a ", TO FiltrationBundle, " if one of the factors is one"}},
     PARA {"A shorthand for ", TO tensorProduct, "."},
     EXAMPLE {
 	"X = Gr{2,5};",
@@ -851,6 +889,32 @@ document {
 	"(E1+E2)#\"multiplicities\""
 	},
     SeeAlso => {summands}
+    }
+
+document {
+    Key => {(symbol +, HomogeneousVectorBundle, FiltrationBundle), (symbol +, FiltrationBundle, HomogeneousVectorBundle),
+	(symbol +, FiltrationBundle, FiltrationBundle)},
+    Headline => "the direct sum of filtration bundles",
+    Usage => "E1 + E2",
+    Inputs => {
+	"E1" => {"a ", TO HomogeneousVectorBundle, " or a ", TO FiltrationBundle},
+	"E2" => {"a ", TO HomogeneousVectorBundle, " or a ", TO FiltrationBundle, ", on the same variety as ",
+	    TEX///$E_1$///, "; at least one of the two is a filtration bundle"}
+	},
+    Outputs => {FiltrationBundle => {"the direct sum, with a filtration built from those of the summands"}},
+    PARA {"The direct sum ", TEX///$E\oplus F$///, " is given the filtration of ", TEX///$F$///,
+	", with ", TEX///$E$///, " added to its last factor, the subbundle. For two filtration bundles, ",
+	"the factors of ", TEX///$F_1\oplus F_2$///, " are the quotients of ", TEX///$F_1$///,
+	", then those of ", TEX///$F_2$///, ", and finally the direct sum of their subbundles."},
+    EXAMPLE {
+	"X = Gr{1,3};",
+	"R = rootSystem X;",
+	"F = filtrationBundle({structureSheaf X, homogeneousTangentBundle X},X);",
+	"L = homogeneousVectorBundle({weight(R,{1,0})},{1},X);",
+	"apply((L + F)#\"factors\", rank)",
+	"apply((F + F)#\"factors\", rank)"
+	},
+    SeeAlso => {(symbol +, HomogeneousVectorBundle, HomogeneousVectorBundle), filtrationBundle}
     }
 
 document {
@@ -1388,7 +1452,9 @@ document {
 	"powers of the cotangent bundle; for a zero locus one combines the conormal sequence with the ",
 	"Koszul complex, and the long exact sequences involved may leave some of the numbers ",
 	"undetermined, in which case they are returned as polynomials in some auxiliary variables ",
-	"whose range is recorded in the second output. Only the rows up to the middle one are ",
+	"whose range is recorded in the second output; these are the variables ", TT "x_0, x_1, ...",
+	" of the ring of the entries, which can be used after ", TT "use ring", " of an entry. ",
+	"Only the rows up to the middle one are ",
 	"computed, the remaining ones being determined by Serre duality; use ",
 	TO (hodgeNumbers, ZZ, HomogeneousVariety), " to limit the computation to fewer rows."},
     EXAMPLE {
@@ -1474,7 +1540,7 @@ document {
     }
 
 document {
-    Key => [displayHN, DisplayBounds],
+    Key => {DisplayBounds, [displayHN, DisplayBounds]},
     Headline => "whether to also return the bounds on the undetermined Hodge numbers",
     Usage => "displayHN(Y, DisplayBounds => true)\ndisplayHN(k,Y, DisplayBounds => true)",
     PARA {"For a zero locus (an ", TO EmbeddedVariety, ") the Hodge diamond computed via ", TO hodgeNumbers,
@@ -1509,7 +1575,9 @@ document {
 	" governs the deformations of ", TEX///$Y$///, " and ", TEX///$H^0(Y,T_Y)$///,
 	" is the Lie algebra of its automorphism group. They are computed from the exterior powers ",
 	"of the tangent bundle of the ambient variety and the symmetric powers of the normal bundle, ",
-	"combined through the Koszul complex."},
+	"combined through the Koszul complex. The unknowns possibly appearing are the variables ",
+	TT "x_0, x_1, ...", " of the ring of the entries, which can be used after ", TT "use ring",
+	" of an entry."},
     EXAMPLE {
 	"R = rootSystemA(3);",
 	"X = homogeneousVariety(R,set{2,3});",
@@ -1646,7 +1714,9 @@ document {
 	    "characteristics ", TEX///$\chi(\wedge^k T)$///, " for ", TEX///$k$///,
 	    " from 1 to the value of ", TO maxChiT, ", the list of the Euler characteristics ",
 	    TEX///$\chi(\Omega^k)$///, " for ", TEX///$k$///, " from 0 to half the dimension, and the ",
-	    "pair of hash tables returned by ", TO hodgeNumbers}
+	    "output of ", TO hodgeNumbers, " (a hash table for a homogeneous variety, a pair made of a ",
+	    "hash table and of a hash table of bounds for a zero locus), with empty hash tables if ",
+	    TO [invariants, doHodge], " is false"}
 	},
     PARA {"This is a convenience function collecting in one call the invariants one usually wants ",
 	"when classifying zero loci of homogeneous bundles. For a zero locus whose anticanonical class ",
@@ -1661,22 +1731,23 @@ document {
     }
 
 document {
-    Key => [invariants, doHodge],
+    Key => {doHodge, [invariants, doHodge]},
     Headline => "whether to compute the Hodge numbers",
     Usage => "invariants(X, doHodge => b)",
     PARA {"The Hodge numbers are by far the most expensive part of ", TO invariants,
 	"; setting this option to ", TT "false", " skips them, and the last entry of the output is ",
-	"then a pair of empty hash tables. Its default value is ", TT "true", "."},
+	"then empty: an empty hash table for a homogeneous variety, a pair of empty hash tables for ",
+	"a zero locus. Its default value is ", TT "true", "."},
     EXAMPLE {
 	"(vol,chiT,chiCot,hodge) = invariants(Gr{1,4}, doHodge => false, maxChiT => 2);",
 	"chiT",
-	"peek first hodge"
+	"hodge"
 	},
     SeeAlso => {invariants, maxChiT}
     }
 
 document {
-    Key => [invariants, maxChiT],
+    Key => {maxChiT, [invariants, maxChiT]},
     Headline => "how many exterior powers of the tangent bundle to use",
     Usage => "invariants(X, maxChiT => k)",
     PARA {"The second entry of the output of ", TO invariants, " is the list of the Euler ",

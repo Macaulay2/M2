@@ -739,7 +739,8 @@ hodgeNumbers EmbeddedVariety := o -> Y -> (
     -- are in the same ring, so that we can build there the ideal of relations
     if o.Verbose then << "computing the various bounds on the unknowns" << endl;
     timedIf(o.Verbose, () -> (
-        x := symbol x;
+        -- global symbol, so that users can access the unknowns with use ring
+        x := getSymbol "x";
         finalRing := ZZ[x_0..x_(numTotAppVars-1), MonomialOrder => Weights => for i from 1 to numTotAppVars list i];
         --
         kounter := 0;
@@ -1007,7 +1008,8 @@ hochschildNumbers EmbeddedVariety := o -> Y -> (
     -- we need to make sure that all the Hochschild numbers are in the same ring
     if o.Verbose then << "computing the various bounds on the unknowns" << endl;
     timedIf(o.Verbose, () -> (
-        x := symbol x;
+        -- global symbol, so that users can access the unknowns with use ring
+        x := getSymbol "x";
         finalRing := ZZ[x_0..x_(numTotAppVars-1), MonomialOrder => Weights => for i from 1 to numTotAppVars list i];
         --
         kounter := 0;
@@ -1158,11 +1160,9 @@ invariants HomogeneousVariety := o -> X -> (
     chiCot := for k from 0 to floor(dim X/2) list (
         eulerCharacteristic(powersCot#k)
         );
-    hodge := (new HashTable from {},new HashTable from {});
-    if o.doHodge then (
-        hodge = hodgeNumbers (X,Verbose => false); -- this is a pair of two hash tables
-        -- the first is the Hodge numbers and the second the bounds on the unknowns
-        );
+    -- the Hodge numbers, as returned by hodgeNumbers: a single hash table
+    hodge := new HashTable from {};
+    if o.doHodge then hodge = hodgeNumbers (X,Verbose => false);
     (vol,chiT,chiCot,hodge)
     )
 
@@ -1179,11 +1179,10 @@ invariants EmbeddedVariety := o -> Y -> (
     chiCot := for k from 0 to floor(dim Y/2) list (
         eulerCharacteristicCotangent(k,Y)
         );
+    -- as returned by hodgeNumbers: a pair made of the Hodge numbers and of the
+    -- bounds on the unknowns
     hodge := (new HashTable from {},new HashTable from {});
-    if o.doHodge then (
-        hodge = hodgeNumbers (Y,Verbose => false); -- this is a pair of two hash tables
-        -- the first is the Hodge numbers and the second the bounds on the unknowns
-        );
+    if o.doHodge then hodge = hodgeNumbers (Y,Verbose => false);
     (vol,chiT,chiCot,hodge)
     )
 -------------------------------------------------------------------------------------------
@@ -1254,7 +1253,8 @@ hochschildNumbersTwisted (EmbeddedVariety,HomogeneousVectorBundle) := o -> (Y,E)
     -- we need to make sure that all the Hochschild numbers are in the same ring
     if o.Verbose then << "computing the various bounds on the unknowns" << endl;
     timedIf(o.Verbose, () -> (
-        x := symbol x;
+        -- global symbol, so that users can access the unknowns with use ring
+        x := getSymbol "x";
         finalRing := ZZ[x_0..x_(numTotAppVars-1), MonomialOrder => Weights => for i from 1 to numTotAppVars list i];
         --
         kounter := 0;

@@ -525,21 +525,24 @@ F = homogeneousVectorBundle({weight(R,{1,0,0})},{1},X);
 Y = embeddedVariety F;
 hn = hochschildNumbers Y;
 (h, b) = hn;
-assert(apply(sort keys h, k -> toString h#k) == {"{1, 0, 0, 0}", "{x_0+8, x_0, 0, 0}", "{-x_2+x_1+10, x_1, x_2, 0}"})
+use ring h#1#0;
+assert(apply(sort keys h, k -> h#k) == {{1, 0, 0, 0}, {x_0+8, x_0, 0, 0}, {-x_2+x_1+10, x_1, x_2, 0}})
 R = rootSystemC(3);
 X = homogeneousVariety(R,set{2,3});
 F = homogeneousVectorBundle({weight(R,{1,0,0})},{1},X);
 Y = embeddedVariety F;
 hn2 = hochschildNumbers Y;
 (h, b) = hn2;
-assert(apply(sort keys h, k -> toString h#k) == {"{1, 0, 0, 0, 0, 0}", "{x_0+24, x_0, 0, 0, 0, 0}", "{-x_2+x_1+126, x_1, x_2, 0, 0, 0}", "{x_5-x_4+x_3+224, x_3, x_4, x_5, 0, 0}", "{-x_9+x_8-x_7+x_6+126, x_6, x_7, x_8, x_9, 0}"})
+use ring h#1#0;
+assert(apply(sort keys h, k -> h#k) == {{1, 0, 0, 0, 0, 0}, {x_0+24, x_0, 0, 0, 0, 0}, {-x_2+x_1+126, x_1, x_2, 0, 0, 0}, {x_5-x_4+x_3+224, x_3, x_4, x_5, 0, 0}, {-x_9+x_8-x_7+x_6+126, x_6, x_7, x_8, x_9, 0}})
 R = rootSystemD(4);
 X = homogeneousVariety(R,set{2,3,4});
 F = homogeneousVectorBundle({weight(R,{1,0,0,0})},{1},X);
 Y = embeddedVariety F;
 hn3 = hochschildNumbers Y;
 (h, b) = hn3;
-assert(apply(sort keys h, k -> toString h#k) == {"{1, 0, 0, 0, 0, 0, 0}", "{x_0+21, x_0, 0, 0, 0, 0, 0}", "{-x_2+x_1+189, x_1, x_2, 0, 0, 0, 0}", "{x_5-x_4+x_3+616, x_3, x_4, x_5, 0, 0, 0}", "{-x_9+x_8-x_7+x_6+819, x_6, x_7, x_8, x_9, 0, 0}", "{x_14-x_13+x_12-x_11+x_10+378, x_10, x_11, x_12, x_13, x_14, 0}"})
+use ring h#1#0;
+assert(apply(sort keys h, k -> h#k) == {{1, 0, 0, 0, 0, 0, 0}, {x_0+21, x_0, 0, 0, 0, 0, 0}, {-x_2+x_1+189, x_1, x_2, 0, 0, 0, 0}, {x_5-x_4+x_3+616, x_3, x_4, x_5, 0, 0, 0}, {-x_9+x_8-x_7+x_6+819, x_6, x_7, x_8, x_9, 0, 0}, {x_14-x_13+x_12-x_11+x_10+378, x_10, x_11, x_12, x_13, x_14, 0}})
 ///
 
 -- Test 31
@@ -550,39 +553,35 @@ F = homogeneousVectorBundle({weight(R,{1,0,0})},{1},X);
 Y = embeddedVariety F;
 E = homogeneousVectorBundle({weight(R,{0,1,0})},{1},X);
 (h, b) = hochschildNumbersTwisted(Y,E);
-assert(apply(sort keys h, k -> toString h#k) == {"{6, 0, 0, 0}", "{x_0+36, x_0, 0, 0}", "{-x_2+x_1+39, x_1, x_2, 0}"})
+use ring h#1#0;
+assert(apply(sort keys h, k -> h#k) == {{6, 0, 0, 0}, {x_0+36, x_0, 0, 0}, {-x_2+x_1+39, x_1, x_2, 0}})
 R = rootSystemB(3);
 X = homogeneousVariety(R,set{2,3});
 F = homogeneousVectorBundle({weight(R,{1,0,0})},{1},X);
 Y = embeddedVariety F;
 E = homogeneousVectorBundle({weight(R,{0,0,1})},{1},X);
 (h, b) = hochschildNumbersTwisted(Y,E);
-assert(apply(sort keys h, k -> toString h#k) == {"{8, 0, 0, 0, 0, 0}", "{x_0+112, x_0, 0, 0, 0, 0}", "{-x_2+x_1+568, x_1, x_2, 0, 0, 0}", "{x_5-x_4+x_3+1000, x_3, x_4, x_5, 0, 0}", "{-x_9+x_8-x_7+x_6+560, x_6, x_7, x_8, x_9, 0}"})
+use ring h#1#0;
+assert(apply(sort keys h, k -> h#k) == {{8, 0, 0, 0, 0, 0}, {x_0+112, x_0, 0, 0, 0, 0}, {-x_2+x_1+568, x_1, x_2, 0, 0, 0}, {x_5-x_4+x_3+1000, x_3, x_4, x_5, 0, 0}, {-x_9+x_8-x_7+x_6+560, x_6, x_7, x_8, x_9, 0}})
 R = rootSystemD(4);
 X = homogeneousVariety(R,set{2,3,4});
 F = homogeneousVectorBundle({weight(R,{1,0,0,0})},{1},X);
 Y = embeddedVariety F;
 E = homogeneousVectorBundle({weight(R,{1,0,0,0})},{1},X);
 (h, b) = hochschildNumbersTwisted(Y,E);
-assert(apply(sort keys h, k -> toString h#k) == {"{7, 0, 0, 0, 0, 0, 0}", "{x_0+105, x_0, 0, 0, 0, 0, 0}", "{-x_2+x_1+616, x_1, x_2, 0, 0, 0, 0}", "{x_5-x_4+x_3+1560, x_3, x_4, x_5, 0, 0, 0}", "{-x_9+x_8-x_7+x_6+1750, x_6, x_7, x_8, x_9, 0, 0}", "{x_14-x_13+x_12-x_11+x_10+714, x_10, x_11, x_12, x_13, x_14, 0}"})
+use ring h#1#0;
+assert(apply(sort keys h, k -> h#k) == {{7, 0, 0, 0, 0, 0, 0}, {x_0+105, x_0, 0, 0, 0, 0, 0}, {-x_2+x_1+616, x_1, x_2, 0, 0, 0, 0}, {x_5-x_4+x_3+1560, x_3, x_4, x_5, 0, 0, 0}, {-x_9+x_8-x_7+x_6+1750, x_6, x_7, x_8, x_9, 0, 0}, {x_14-x_13+x_12-x_11+x_10+714, x_10, x_11, x_12, x_13, x_14, 0}})
 ///
 
 -- Test 32
 TEST ///
-R = rootSystemA(3);
-X = homogeneousVariety(R,set{2,3});
-F = homogeneousVectorBundle({weight(R,{1,0,0})},{1},X);
-Y = embeddedVariety F;
-R = rootSystemC(3);
-X = homogeneousVariety(R,set{2,3});
-F = homogeneousVectorBundle({weight(R,{1,0,0})},{1},X);
-Y = embeddedVariety F;
 R = rootSystemG2;
 X = homogeneousVariety(R,set{2});
 F = homogeneousVectorBundle({weight(R,{0,1})},{1},X);
 Y = embeddedVariety F;
 (h, b) = hochschildNumbers Y;
-assert(apply(sort keys h, k -> toString h#k) == {"{1, 0, 0, 0, 0, 0}", "{x_0+8, x_0, 0, 0, 0, 0}", "{-x_2+x_1+28, x_1, x_2, 0, 0, 0}", "{x_5-x_4+x_3+27, x_3, x_4, x_5, 0, 0}"})
+use ring h#1#0;
+assert(apply(sort keys h, k -> h#k) == {{1, 0, 0, 0, 0, 0}, {x_0+8, x_0, 0, 0, 0, 0}, {-x_2+x_1+28, x_1, x_2, 0, 0, 0}, {x_5-x_4+x_3+27, x_3, x_4, x_5, 0, 0}})
 ///
 
 -- Test 33
@@ -639,4 +638,146 @@ assert(isEmpty embeddedVariety homogeneousVectorBundle({weight(R,{0,0}), weight(
 assert(not isEmpty embeddedVariety homogeneousVectorBundle({weight(R,{3,0})},{1},X))
 assert(not isEmpty embeddedVariety homogeneousVectorBundle({weight(R,{1,0})},{2},X))
 assert(try (embeddedVariety homogeneousVectorBundle({weight(R,{1,0})},{3},X); false) else true)
+///
+
+-- Test 37
+TEST ///
+-- cohomology of completely reducible bundles (Bott's theorem)
+X = Gr{1,3};
+R = rootSystem X;
+assert(first HH homogeneousVectorBundle({weight(R,{2,0})},{1},X) == {6,0,0})
+assert(first HH homogeneousVectorBundle({weight(R,{-3,0})},{1},X) == {0,0,1})
+assert(first HH homogeneousVectorBundle({weight(R,{-1,0})},{1},X) == {0,0,0})
+assert(first HH homogeneousVectorBundle({weight(R,{1,0}), weight(R,{2,0})},{1,2},X) == {15,0,0})
+assert(first HH homogeneousTangentBundle X == {8,0,0})
+Y = Gr{1,2};
+assert(first HH homogeneousVectorBundle({weight(rootSystem Y,{-2})},{1},Y) == {0,1})
+G = Gr{2,4};
+assert(first HH homogeneousVectorBundle({weight(rootSystem G,{1,0,0})},{1},G) == {4,0,0,0,0})
+-- HH^i E reads one entry of HH E, and is 0 outside the range from 0 to dim X
+K = homogeneousVectorBundle({weight(rootSystem G,{0,-4,0})},{1},G);
+assert(apply(-1..5, i -> HH^i K) == (0,0,0,0,0,1,0))
+///
+
+-- Test 38
+TEST ///
+-- symmetric powers, duals, determinants and Koszul complexes
+X = Gr{1,3};
+R = rootSystem X;
+T = homogeneousTangentBundle X;
+G = Gr{2,4};
+Q = homogeneousVectorBundle({weight(rootSystem G,{1,0,0})},{1},G);
+assert(symmetricPower(2,Q) == homogeneousVectorBundle({weight(rootSystem G,{2,0,0})},{1},G))
+assert(first HH symmetricPower(2,Q) == {10,0,0,0,0})
+assert(symmetricPower(2, homogeneousVectorBundle({weight(R,{1,0})},{2},X)) == homogeneousVectorBundle({weight(R,{2,0})},{3},X))
+assert(first first HH symmetricPower(3,T) == 64)
+assert(dual T == homogeneousVectorBundle({weight(R,{-2,1})},{1},X))
+assert(dual dual T == T)
+assert(first HH dual T == {0,1,0})
+F = filtrationBundle({structureSheaf X, T},X);
+assert(dual F == filtrationBundle({dual T, structureSheaf X},X))
+assert(first HH dual F == {1,1,0})
+assert(det T == homogeneousVectorBundle({weight(R,{3,0})},{1},X))
+assert(det Q == homogeneousVectorBundle({weight(rootSystem G,{0,1,0})},{1},G))
+assert(det F == det T)
+K = koszul(X, homogeneousVectorBundle({weight(R,{1,0})},{2},X));
+assert(K == {structureSheaf X, homogeneousVectorBundle({weight(R,{-1,0})},{2},X), homogeneousVectorBundle({weight(R,{-2,0})},{1},X)})
+///
+
+-- Test 39
+TEST ///
+-- first Chern classes
+X = Gr{1,3};
+R = rootSystem X;
+G = Gr{2,4};
+P3 = Gr{1,4};
+assert(entries chern(1,X) == {3})
+assert(entries chern(1,G) == {4})
+assert(entries chern(1,Fl{1,2,3}) == {2,2})
+assert(entries chern(1,X ** Gr{1,2}) == {3,2})
+assert(entries chern(1,embeddedVariety homogeneousVectorBundle({weight(rootSystem P3,{2,0,0})},{1},P3)) == {2})
+assert(entries chern(1,embeddedVariety homogeneousVectorBundle({weight(rootSystem G,{0,1,0})},{1},G)) == {3})
+assert(entries chern(1,homogeneousVectorBundle({weight(rootSystem G,{1,0,0})},{1},G)) == {1})
+assert(entries chern(1,homogeneousVectorBundle({weight(R,{1,0}), weight(R,{2,0})},{1,2},X)) == {5})
+assert(entries chern(1,filtrationBundle({structureSheaf X, homogeneousTangentBundle X},X)) == {3})
+assert(entries chern(1,homogeneousCotangentBundle Fl{1,2,3}) == {-2,-2})
+///
+
+-- Test 40
+TEST ///
+-- Hilbert polynomials, also restricted to zero loci
+P3 = Gr{1,4};
+L3 = homogeneousVectorBundle({weight(rootSystem P3,{1,0,0})},{1},P3);
+p = hilbertPolynomial(structureSheaf P3, L3);
+t = (ring p)_0;
+assert(p == (t+1)*(t+2)*(t+3)/6)
+X = Gr{1,3};
+L = homogeneousVectorBundle({weight(rootSystem X,{1,0})},{1},X);
+p = hilbertPolynomial(homogeneousTangentBundle X, L);
+t = (ring p)_0;
+assert(p == (t+2)*(t+4))
+Q = embeddedVariety homogeneousVectorBundle({weight(rootSystem P3,{2,0,0})},{1},P3);
+p = hilbertPolynomial(structureSheaf P3, L3, Q);
+t = (ring p)_0;
+assert(p == (t+1)^2)
+C = embeddedVariety homogeneousVectorBundle({weight(rootSystem X,{3,0})},{1},X);
+p = hilbertPolynomial(structureSheaf X, L, C);
+t = (ring p)_0;
+assert(p == 3*t)
+///
+
+-- Test 41
+TEST ///
+-- Hodge and Hochschild diamonds
+X = Gr{1,3};
+G = Gr{2,4};
+assert(toString displayHN X == "+-+-+-+-+-+-+\n|0| | |1| | |\n+-+-+-+-+-+-+\n|1| |0| |0| |\n+-+-+-+-+-+-+\n|2|0| |1| |0|\n+-+-+-+-+-+-+")
+assert(toString displayHN(1,G) == "+-+-+-+-+\n|0| |1| |\n+-+-+-+-+\n|1|0| |0|\n+-+-+-+-+")
+Y = embeddedVariety homogeneousVectorBundle({weight(rootSystem G,{0,1,0})},{1},G);
+assert(toString displayHN Y == "+-+-+-+-+-+-+-+-+\n|0| | | |1| | | |\n+-+-+-+-+-+-+-+-+\n|1| | |0| |0| | |\n+-+-+-+-+-+-+-+-+\n|2| |0| |1| |0| |\n+-+-+-+-+-+-+-+-+\n|3|0| |0| |0| |0|\n+-+-+-+-+-+-+-+-+")
+-- with only the first rows, the Hodge relations cannot be used and h^(1,1) is undetermined
+assert(toString displayHN(1,Y) == "+-+-+-+-+\n|0| |1| |\n+-+-+-+-+\n|1|0| |*|\n+-+-+-+-+")
+R = rootSystemA(3);
+X3 = homogeneousVariety(R,set{2,3});
+Z = embeddedVariety homogeneousVectorBundle({weight(R,{1,0,0})},{1},X3);
+assert(toString displayHochN Z == "+-+-+------+--------------+\n|0|1|      |              |\n+-+-+------+--------------+\n|1|0|x  + 8|              |\n| | | 0    |              |\n+-+-+------+--------------+\n|2|0|  x   |- x  + x  + 10|\n| | |   0  |   2    1     |\n+-+-+------+--------------+\n|3| |   0  |      x       |\n| | |      |       1      |\n+-+-+------+--------------+\n|4| |      |      x       |\n| | |      |       2      |\n+-+-+------+--------------+")
+///
+
+-- Test 42
+TEST ///
+-- products of homogeneous varieties, their factors and pull-backs from the factors
+X = Gr{1,3} ** Gr{1,2};
+assert(dim X == 3)
+assert(rank rootSystem X == 3)
+assert(apply(factors X, dim) == {2,1})
+assert(factors Gr{2,4} == {Gr{2,4}})
+Y = Gr{2,4} ** Gr{1,2} ** Gr{1,2};
+assert(dim Y == 6 and #factors Y == 3)
+(X1, X2) = toSequence factors X;
+O1 = homogeneousVectorBundle({weight(rootSystem X1,{1,0})},{1},X1);
+assert(first HH pullBack(X,{1},O1) == {3,0,0,0})
+assert(pullBack(X,{1},O1) == homogeneousVectorBundle({weight(rootSystem X,{1,0,0})},{1},X))
+O2 = homogeneousVectorBundle({weight(rootSystem X2,{1})},{1},X2);
+assert(first HH pullBack(X,{2},O2) == {2,0,0,0})
+-- multiplicities are kept
+E = pullBack(X,{1},homogeneousVectorBundle({weight(rootSystem X1,{1,0})},{2},X1));
+assert(rank E == 2 and first HH E == {6,0,0,0})
+-- filtrations are pulled back to filtrations
+F = pullBack(X,{1},filtrationBundle({structureSheaf X1, homogeneousTangentBundle X1},X1));
+assert(instance(F, FiltrationBundle) and apply(F#"factors", rank) == {1,2})
+///
+
+-- Test 43
+TEST ///
+-- descriptions of varieties, bundles and zero loci
+X = Gr{2,4};
+R = rootSystem X;
+E = homogeneousVectorBundle({weight(R,{0,1,0})},{1},X);
+F = filtrationBundle({structureSheaf X, homogeneousTangentBundle X},X);
+Y = embeddedVariety E;
+assert(instance(describe X, Describe))
+assert(toString net describe X == " an irreducible homogeneous variety of dimension 4\n first Chern class is {4}\n with Picard rank 1\n\n with respect to the diagram {A, 3} with marked nodes {2}")
+assert(toString net describe E == " an irreducible vector bundle of rank 1\n first Chern class is {1}\n with weight {0, 1, 0}\n\n with respect to the diagram {A, 3} with marked nodes {2}")
+assert(toString net describe F == " a filtration bundle of rank 5\n first Chern class is {4}\n its filtration is: E_0 > E_1 > E_2 = 0\n with factors E_i/E_i+1 given by: \n\nE_0/E_1: a completely reducible vector bundle of rank 1\n first Chern class is {0}\n it is given by the sum of \n\n 1 times  an irreducible vector bundle of rank 1\n  first Chern class is {0}\n  with weight {0, 0, 0}\n\nE_1/E_2: a completely reducible vector bundle of rank 4\n first Chern class is {4}\n it is given by the sum of \n\n 1 times  an irreducible vector bundle of rank 4\n  first Chern class is {4}\n  with weight {1, 0, 1}\n\n with respect to the diagram {A, 3} with marked nodes {2}")
+assert(toString net describe Y == " a variety of dimension 3\n first Chern class is {3}\n\n sitting inside an irreducible homogeneous variety of dimension 4\n first Chern class is {4}\n with Picard rank 1\n\n cut by an irreducible vector bundle of rank 1\n first Chern class is {1}\n with weight {0, 1, 0}\n\n with respect to the diagram {A, 3} with marked nodes {2} \n")
 ///

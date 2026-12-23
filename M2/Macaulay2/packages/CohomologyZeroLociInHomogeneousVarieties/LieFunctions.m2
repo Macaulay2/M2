@@ -161,7 +161,7 @@ tensorProduct (HashTable,HashTable,RootSystem) := (L1,L2,R) -> (
                 );
             );
         );
-    return T;
+    new HashTable from T
     )
 
 
