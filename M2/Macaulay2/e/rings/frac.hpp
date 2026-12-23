@@ -91,7 +91,7 @@ class FractionField : public Ring
 
   ring_elem makeTerm(const Ring* coeffR,
                      const ring_elem a,
-                     const_varpower monom) const override;
+                     const_varpower monom) const;
 
   void internal_negate_to(ring_elem &f) const;
   void internal_add_to(ring_elem &f, ring_elem &g) const;
