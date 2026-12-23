@@ -195,7 +195,7 @@ toJSON = method(
 toJSON Thing   :=
 toJSON Symbol  :=
 toJSON MutableHashTable := o -> format @@ toString
-toJSON String  := o -> format
+toJSON String  := o -> s -> (utf8check s; format s)
 toJSON RR      := o -> x -> (
     if (isInfinite or not isANumber) x then error "expected a finite number";
     -- add leading 0

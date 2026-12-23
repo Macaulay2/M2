@@ -16,6 +16,7 @@ assert try toJSON span(1., 2.) then false else true
 -- strings
 assert Equation(toJSON "Hello, world!", "\"Hello, world!\"")
 assert Equation(toJSON "¡pʃɹoʍ 'oʃʃǝH", "\"¡pʃɹoʍ 'oʃʃǝH\"")
+assert try toJSON ascii {200, 255} then false else true
 
 -- true/false/null
 assert Equation(toJSON true, "true")
