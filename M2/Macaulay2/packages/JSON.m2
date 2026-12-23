@@ -17,8 +17,8 @@
 newPackage(
     "JSON",
     Headline => "JSON encoding and decoding",
-    Version => "0.7",
-    Date => "June 5, 2026",
+    Version => "0.8",
+    Date => "December 23, 2026",
     Authors => {{
 	    Name => "Doug Torrance",
 	    Email => "dtorrance9@gatech.edu",
@@ -33,6 +33,10 @@ newPackage(
 ---------------
 
 -*
+
+0.8 (2026-12-23, M2 1.27.01)
+* fixes to toJSON(RR), toJSON(Number), and toJSON(String) to ensure that
+  we output valid json
 
 0.7 (2026-06-05, M2 1.26.06)
 * update my contact info
