@@ -56,6 +56,7 @@ if(NOT BDWGC_VERSION_OK)
   set(BDWGC_INCLUDE_DIR NOTFOUND)
   set(BDWGC_LIBRARIES NOTFOUND)
   unset(BDWGC_CXX_SUPPORT CACHE)
+  unset(BDWGC_THREADS_SUPPORT CACHE)
 
   # search first if an BDWGCConfig.cmake is available in the system,
   # if successful this would set BDWGC_INCLUDE_DIR and the rest of
@@ -75,7 +76,9 @@ if(NOT BDWGC_VERSION_OK)
   endif()
 
   if(NOT BDWGC_LIBRARIES)
-    find_library(BDWGC_LIBRARIES NAMES gc gccpp gc gccpp
+    # FreeBSD provides the thread-enabled gc separately as gc-threaded
+    find_library(BDWGC_LIBRARIES NAMES gc-threaded gc gccpp gc gccpp
+      NAMES_PER_DIR
       HINTS ENV BDWGCDIR
       PATHS ${LIB_INSTALL_DIR} ${CMAKE_INSTALL_PREFIX}/lib
       )
@@ -85,8 +88,15 @@ if(NOT BDWGC_VERSION_OK)
   set(CMAKE_REQUIRED_INCLUDES "${BDWGC_INCLUDE_DIR}")
   check_include_files(gc/gc_cpp.h BDWGC_CXX_SUPPORT LANGUAGE CXX)
 
+  # check that bdwgc has thread support (it must be configured with --enable-threads)
+  include(CMakePushCheckState)
+  cmake_push_check_state()
+  list(APPEND CMAKE_REQUIRED_DEFINITIONS -DGC_THREADS)
+  check_include_files(gc/gc.h BDWGC_THREADS_SUPPORT)
+  cmake_pop_check_state()
+
   include(FindPackageHandleStandardArgs)
-  find_package_handle_standard_args(BDWGC DEFAULT_MSG BDWGC_INCLUDE_DIR BDWGC_LIBRARIES BDWGC_VERSION_OK BDWGC_CXX_SUPPORT)
+  find_package_handle_standard_args(BDWGC DEFAULT_MSG BDWGC_INCLUDE_DIR BDWGC_LIBRARIES BDWGC_VERSION_OK BDWGC_CXX_SUPPORT BDWGC_THREADS_SUPPORT)
 
   mark_as_advanced(BDWGC_INCLUDE_DIR BDWGC_LIBRARIES)
 
