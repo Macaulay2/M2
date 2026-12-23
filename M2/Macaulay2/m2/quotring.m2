@@ -55,8 +55,7 @@ expression QuotientRing := S -> (
     if hasAttribute(S, ReverseDictionary)
     then expression getAttribute(S, ReverseDictionary)
     else new Divide from { unhold expression ambient S, unhold expression printRels S })
--- TODO: add AfterPrint for QuotientRing
-
+QuotientRing#AfterPrint = PolynomialRing#AfterPrint
 -----------------------------------------------------------------------------
 
 savedQuotients = new MutableHashTable
@@ -165,6 +164,8 @@ EngineRing / Ideal := QuotientRing => (R,I) -> I.cache.QuotientRing = (
      S.relations = gensI;
      S.isCommutative = R.isCommutative;
      if R.?SkewCommutative then S.SkewCommutative = R.SkewCommutative;
+     -- todo: should S get R.WeylAlgebra if present as well?
+     if R.?homogenize then S.homogenize = R.homogenize;
      S.generators = apply(generators S, m -> promote(m,S));
      if R.?generatorSymbols then S.generatorSymbols = R.generatorSymbols;
      if R.?generatorExpressions then S.generatorExpressions = R.generatorExpressions;

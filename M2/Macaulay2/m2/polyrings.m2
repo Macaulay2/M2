@@ -13,13 +13,15 @@ needs "indeterminates.m2" -- runLengthEncode
 PolynomialRing = new Type of EngineRing
 PolynomialRing.synonym = "polynomial ring"
 PolynomialRing#AfterPrint = R -> (
-    class R,
-    if #R.monoid.Options.SkewCommutative > 0
-    then (", ", #R.monoid.Options.SkewCommutative, " skew commutative variable(s)"),
-    if #R.monoid.Options.WeylAlgebra > 0
-    then (", ", #R.monoid.Options.WeylAlgebra, " differential variable(s)"),
-    if R.?homogenize then (" and one homogenizing variable")
+    -- access M via `monoid` method so this AfterPrint can be used with any ring class that supports it.
+    M := monoid R;
+    (
+        class R,
+        if #M.Options.SkewCommutative > 0 then (", ", #M.Options.SkewCommutative, " skew commutative variable(s)"),
+        if #M.Options.WeylAlgebra > 0 then (", ", #M.Options.WeylAlgebra, " differential variable(s)"),
+        if R.?homogenize then (" and one homogenizing variable")
     )
+)
 
 isPolynomialRing = method(TypicalValue => Boolean)
 isPolynomialRing Thing := x -> false
