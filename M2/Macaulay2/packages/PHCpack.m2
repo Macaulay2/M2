@@ -474,7 +474,7 @@ witnessSetFromFile (String) := (name) -> (
   e := systemFromFile(name); 
   d := dimEmbedding(e);
   witnessPointsFile := temporaryFileName() | "PHCwitnessPoints";
-  if fileExists witnessPointsFile then removeFile witnessPointsFile;
+  safeRemoveFile witnessPointsFile;
   checkIsRunnable();
   run(PHCexe|" -z " | name | " "|witnessPointsFile);
   eR := ring first e;
@@ -639,11 +639,8 @@ cascade (List) := o -> (system) -> (
   PHCbatchFile := temporaryFileName() | "PHCbatch";
   PHCsolsFile := temporaryFileName() | "PHCsols";
   PHCsessionFile := temporaryFileName() | "PHCsession";
-  for f in
-    {PHCinputFile, PHCoutputFile, PHCbatchFile, PHCsolsFile, PHCsessionFile} do
-      if fileExists f then removeFile f;
-  toList (0..startdim) / (i->if fileExists (PHCoutputFile | "_sw" | i) 
-       then removeFile (PHCoutputFile | "_sw" | i) );
+  {PHCinputFile, PHCoutputFile, PHCbatchFile, PHCsolsFile, PHCsessionFile} / safeRemoveFile;
+  toList (0..startdim) / (i-> safeRemoveFile (PHCoutputFile | "_sw" | i) );
   if o.Verbose then
     stdio << "writing output to file " << PHCoutputFile << endl;
   
@@ -737,7 +734,7 @@ constructEmbedding (List, ZZ) := o->  (system, dimension) -> (
   PHCoutputFile := temporaryFileName() | "PHCoutput";
   PHCbatchFile := temporaryFileName() | "PHCbatch";
   PHCsessionFile := temporaryFileName() | "PHCsession";
-  for f in {PHCinputFile, PHCoutputFile, PHCbatchFile, PHCsessionFile} do if fileExists f then removeFile f;
+  for f in {PHCinputFile, PHCoutputFile, PHCbatchFile, PHCsessionFile} do safeRemoveFile f;
   
   systemToFile(system,PHCinputFile);
   s := concatenate("1\n0\ny\n",PHCinputFile);

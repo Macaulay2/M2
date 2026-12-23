@@ -3,9 +3,6 @@
 
 needs "system.m2"
 
--- see resetCounters and installPackage
-numExampleErrors = 0 -- FIXME: this is not reentrant
-
 --test limits
 utest := opt -> (
     cmd := "ulimit " | opt | "; ";
@@ -14,6 +11,25 @@ ulimit := utest "-c unlimited" | utest "-t 700" | utest "-m 850000" | utest "-s 
 
 M2statusRegexp := "^--status:"
 statusLines := file -> select(lines file, s -> match(M2statusRegexp,s))
+
+-- read / write / compare utilities for hashing in the context of example generation
+writeRunHash = (fn, hashstr) -> fn << "-- -*- M2-comint -*- hash: " << hashstr << endl << close
+readRunHash := (fn) -> (
+    f := get fn;
+    m := regex("\\`.* hash: *(-?[0-9]+)", f);
+    if m =!= null then value substring(m#1, f)
+);
+-- test equality between inputhash and the hash written in cachefn using writeRunHash
+compareRunHashes = (cachefn, inputhash, logger) -> (
+    cachehash := readRunHash cachefn;
+    samehash := cachehash === inputhash;
+    if not samehash then
+        logger(
+            "warning: cached example file " | cachefn | " does not have expected hash" | newline |
+            "expected: " | toString inputhash | ", actual: " | toString cachehash
+        );
+    samehash
+);
 
 testLocation := inf -> (
     infcontents := get inf;
@@ -43,11 +59,10 @@ runString = (teststring, pkg, usermode) -> (
     inf := tfn | ".m2";
     tmpf := tfn | ".tmp";
     outf := tfn | ".out";
-    rm := fn -> if fileExists fn then removeFile fn;
-    rmall := () -> rm \ {inf, tmpf, outf};
+    rmall := () -> safeRemoveFile \ {inf, tmpf, outf};
     inf << teststring << endl << close;
     ret := runFile(inf, hash teststring, outf, tmpf, pkg, identity, usermode, {});
-    if ret then (rm inf; rm outf;);
+    if ret then (safeRemoveFile inf; safeRemoveFile outf);
     ret)
 
 -- prefixes
@@ -74,7 +89,7 @@ ArgPrintWidth  = 1 << 14 -* add --print-width 77 *-
 ArgPrintWidthN = 77
 -- suffixes
 SetInputFile   = 1 << 30 -* add <inf *-
-SetOutputFile  = 1 << 31 -* add >>tmpf *-
+SetOutputFile  = 1 << 31 -* add >>errf *-
 SetCaptureErr  = 1 << 32 -* add 2>&1 *-
 -- used by CMake to signal whether check should use capture
 NoCapture      = 1 << 63 -* don't use capture *-
@@ -91,17 +106,17 @@ argumentMode = defaultMode
 -- inf       input file
 -- inputhash has of input file
 -- outf      output file
--- tmpf      temp file
+-- errf      error file
 -- pkg
 -- announcechange
 -- usermode
 -- examplefiles
 -- returns false if error
-runFile = (inf, inputhash, outf, tmpf, pkg, announcechange, usermode, examplefiles) -> (
+runFile = (inf, inputhash, outf, errf, pkg, announcechange, usermode, examplefiles) -> (
      announcechange();
-     if fileExists outf then removeFile outf;
+     safeRemoveFile outf;
      pkgname := toString pkg;
-     tmpf << "-- -*- M2-comint -*- hash: " << inputhash << endl << close; -- must match regular expression below
+     writeRunHash(errf, inputhash);
      rundir := temporaryFileName() | "-rundir/";
      makeDirectory rundir;
      -* The bits in the binary representation of argmode determine arguments to add.
@@ -140,19 +155,19 @@ runFile = (inf, inputhash, outf, tmpf, pkg, announcechange, usermode, examplefil
      needsline := concatenate(" -e 'needsPackage(",format pkgname,",Reload=>true,FileName=>",format pkg#"source file",")'");
      cmd = cmd | if not isMember(pkgname, {"Macaulay2Doc", "Core", "User"}) then needsline else "";
      cmd = cmd | readmode(SetInputFile,   "<" | format inf);
-     cmd = cmd | readmode(SetOutputFile,  ">>" | format toAbsolutePath tmpf);
+     cmd = cmd | readmode(SetOutputFile,  ">>" | format toAbsolutePath errf);
      cmd = cmd | readmode(SetCaptureErr,  "2>&1");
      for fn in examplefiles do copyFile(fn,rundir | baseFilename fn);
      r := run cmd;
      if r == 0 then (
 	  scan(reverse findFiles rundir, f -> if isDirectory f then removeDirectory f else removeFile f);
-	  moveFile(tmpf,outf);
+	  moveFile(errf,outf);
 	  return true;
 	  );
      if gotarg "--check" then if r // 255 == 2 then exit 1 else return false;
      -- print debugging info
      printerr "running failed";
-     printerr("error log:  " | logLocation tmpf);
+     printerr("error log:  " | logLocation errf);
      printerr("input code: " | testLocation inf);
      if debugLevel > 0 then
      stderr << commentize "full command:" << endl << cmd << endl;
@@ -162,6 +177,5 @@ runFile = (inf, inputhash, outf, tmpf, pkg, announcechange, usermode, examplefil
      else stderr << rundir << ": error: files remain in temporary run directory after program exits abnormally" << endl;
      -- detect user interrupts
      if r // 256 == 2 then error "interrupted";
-     numExampleErrors += 1;
      return false;
      )
