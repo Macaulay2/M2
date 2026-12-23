@@ -196,8 +196,13 @@ toJSON Thing   :=
 toJSON Symbol  :=
 toJSON MutableHashTable := o -> format @@ toString
 toJSON String  := o -> format
-toJSON RR      := o -> format_0
-toJSON Number  := o -> format_0 @@ numeric
+toJSON RR      := o -> x -> (
+    if (isInfinite or not isANumber) x then error "expected a finite number";
+    -- add leading 0
+    if match("^-?\\.", s := format_0 x) then replace("\\.", "0.", s) else s)
+toJSON Number  := o -> x -> (
+    if instance(y := numeric x, RR)
+    then toJSON y else error "expected a real number")
 toJSON ZZ      :=
 toJSON Boolean :=
 toJSON Nothing := o -> toString
