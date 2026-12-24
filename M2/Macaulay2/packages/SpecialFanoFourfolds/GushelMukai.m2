@@ -16,7 +16,7 @@ gushelMukaiFourfold (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety) := o -
     if not (dim ambient X == 8 and degrees X == {({2},6)} and codim X == 4 and degree X == 10 and sectionalGenus X == 6) then error "expected a 4-dimensional subvariety of PP^8 of degree 10 and sectional genus 6 cut out by 6 quadrics";
     if dim S != 2 then error "expected a surface";
     i := o.InputCheck;
-    if not(instance(i,ZZ) and i >= -1) then error("option InputCheck expects a nonnegative integer:"|newline|"0: no check is done about the smoothness of the fourfold and of the surface"|newline|"1: just the smoothness of the fourfold is checked"|newline|"2: both the smoothness of the fourfold and the smoothness of the surface are checked");
+    if not(instance(i,ZZ) and i >= -1) then error inputCheckMessage;
     if i >= 0 then if not isSubset(S,X) then error "the given surface is not contained in the fourfold";
     if i >= 1 then if not isSmooth X then error "expected a smooth GM fourfold";
     if i >= 2 then (

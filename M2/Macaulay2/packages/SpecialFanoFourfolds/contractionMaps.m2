@@ -79,8 +79,8 @@ exceptionalCurves HodgeSpecialFourfold := o -> X -> (
     U.cache#"exceptionalCurves" = (L%U,C%U)
 );
 
-exceptionalCurves DoublySpecialCubicFourfold := o -> X -> (
-    fanoMapDSCF(X,Verbose=>o.Verbose);
+exceptionalCurves DoublySpecialCubicFourfold := exceptionalCurves VerraFourfold := o -> X -> (
+    fanoRationalMap(X,Verbose=>o.Verbose);
     if o.Verbose then << "-- obtaining surface U corresponding to fourfold X..." << endl;
     U := surfaceDeterminingInverseOfFanoMap(X,Verbose=>o.Verbose,Strategy=>o.Strategy);
     if U.cache#?"exceptionalCurves" then return U.cache#"exceptionalCurves";
@@ -146,7 +146,7 @@ exceptionalCurves DoublySpecialCubicFourfold := o -> X -> (
     LinesInE := select(apply(Z1, l -> prToP2^* l), D -> dim D >= 1);
     LinesInE = apply(LinesInE, D -> interpolateTop(D,Verbose=>verbosityInterpolateTop(o.Verbose),cache=>true));
     if someExceptionalCurvesKnownToAppearWithMultiplicity X then LinesInE = apply(LinesInE,support);
-    assert all(LinesInE, l -> dim l == 1 and degree l == 1);
+    if not all(LinesInE, l -> dim l == 1 and degree l == 1) then error "some inverse images of plane lines are not lines";
     if o.Verbose then (
         << "-- number of lines found: " << #LinesInE << endl;
         if degree E == degree Z and #LinesInE < #Z1 then << "  -- some plane lines have inverse images of dimension < 1 (ignored)" << endl;
@@ -154,7 +154,8 @@ exceptionalCurves DoublySpecialCubicFourfold := o -> X -> (
     L := sum LinesInE;
     L.cache#"Decomposition" = LinesInE;
     if degree E == degree L then (
-        return U.cache#"exceptionalCurves" = (L%U,(0_U)%U);
+        U.cache#"exceptionalCurves" = (L%U,(0_U)%U);
+        return fixHigherDegreeExceptionalCurvesIfNecessary(X,U,o.Strategy,o.Verbose);
     );
     C := E \ L;
     if degree C != degree E - degree L then error "decomposition failed: multiplicity detected in exceptional lines (not currently supported)";
@@ -163,10 +164,12 @@ exceptionalCurves DoublySpecialCubicFourfold := o -> X -> (
     fixHigherDegreeExceptionalCurvesIfNecessary(X,U,o.Strategy,o.Verbose)
 );
 
+someExceptionalCurvesKnownToAppearWithMultiplicity = X -> isFanoMapStandard(X) and member(recognize X,{"DSCF-V1-5", "DSCF-V1-14", "VERRA-V1-10", "VERRA-V1-17", "VERRA-V1-30"});
+
 fixHigherDegreeExceptionalCurvesIfNecessary = (X,U,Str,Verb) -> (
     if isFanoMapStandard X then (
         local L; local C;
-        if member(recognizeDSCF X, {"DSCF-V1-31", "DSCF-V1-34"}) then (
+        if member(recognize X, {"DSCF-V1-31", "DSCF-V1-34"}) then (
             -- last(U.cache#"exceptionalCurves") determines a conic curve on the surface U'' corresponding to another fourfold X''
             assert(U.cache#?"special curves on U" and #(U.cache#"special curves on U") == 1);
             (L,C) = U.cache#"exceptionalCurves";
@@ -177,24 +180,21 @@ fixHigherDegreeExceptionalCurvesIfNecessary = (X,U,Str,Verb) -> (
             if Verb then << "-- applied refinement to higher-degree exceptional curves" << endl;
             return U.cache#"exceptionalCurves" = (L,C'%U);
         );
-        if member(recognizeDSCF X, {"DSCF-V1-32", "DSCF-V1-37", "DSCF-V1-40"}) then (
+        if member(recognize X, {"DSCF-V1-32", "DSCF-V1-37", "DSCF-V1-40", "VERRA-V1-49"}) then (
             -- last(U.cache#"exceptionalCurves") yields a smooth curve which will be used for polarization
             assert(not U.cache#?"special curves on U");
             (L,C) = U.cache#"exceptionalCurves";
-            if recognizeDSCF X === "DSCF-V1-32" then assert(degree L == 4 and degree C == 11 and sectionalGenus C == 4);
-            if recognizeDSCF X === "DSCF-V1-37" then assert(degree L == 2 and degree C == 13 and sectionalGenus C == 4);
-            if recognizeDSCF X === "DSCF-V1-40" then assert(degree L == 5 and degree C == 18 and sectionalGenus C == 8);
             U.cache#"special curves on U" = {C};
             if Verb then << "-- applied refinement to higher-degree exceptional curves" << endl;
             return U.cache#"exceptionalCurves" = (L,(0_U)%U);
         );
-        if member(recognizeDSCF X, {"DSCF-V1-14"}) then (
+        if member(recognize X, {"DSCF-V1-14"}) then (
             -- last(U.cache#"exceptionalCurves") is singular and does not meet in dimension 1 the surface U'' corresponding to another fourfold X''
             (L,C) = U.cache#"exceptionalCurves";
             if Verb then << "-- applied refinement to higher-degree exceptional curves" << endl;
             return U.cache#"exceptionalCurves" = (L,(0_U)%U);
         );
-        if recognizeDSCF X === "DSCF-V1-20" then (
+        if recognize X === "DSCF-V1-20" then (
             (L,C) = U.cache#"exceptionalCurves";
             assert(dim L == -1 and dim C == 1 and degree C == 4);
             if Verb then << "  -- computing the Fano scheme of lines for surface U in PP^5..." << endl;
@@ -203,19 +203,35 @@ fixHigherDegreeExceptionalCurvesIfNecessary = (X,U,Str,Verb) -> (
             if Verb then << "-- applied refinement to exceptional curves on U" << endl;
             return U.cache#"exceptionalCurves" = (L%U,C);
         );
+        if recognize X === "VERRA-V1-3" then (
+            (L,C) = U.cache#"exceptionalCurves";
+            Ls := decompose L;
+            Zs := select(Ls, l -> all(delete(l,Ls), l' -> dim(l * l') == 0));
+            if not(#Ls == 6 and #Zs == 1) then return U.cache#"exceptionalCurves";
+            U.cache#"exceptionalCurves" = ((sum delete(first Zs,Ls))%U,C);
+            if Verb then << "-- applied refinement to exceptional curves on U" << endl;
+            return U.cache#"exceptionalCurves";
+        );
+        if recognize X === "VERRA-V1-6" then (
+            (L,C) = U.cache#"exceptionalCurves";
+            if not(degree L == 7 and degree C == 3) then return (L,C);
+            U.cache#"exceptionalCurves" = ((L\C)%U, (C\L)%U);
+            if Verb then << "-- applied refinement to exceptional curves on U" << endl;
+            return U.cache#"exceptionalCurves";
+        );
     );
-    return U.cache#"exceptionalCurves";
+    U.cache#"exceptionalCurves"
 );
 
 exceptionalLinesFast = method(Options => {Verbose => true, Strategy => null});
-exceptionalLinesFast DoublySpecialCubicFourfold := o -> X -> (
-    mu := fanoMapDSCF(X,Verbose=>o.Verbose);
+exceptionalLinesFast DoublySpecialCubicFourfold := exceptionalLinesFast VerraFourfold := o -> X -> (
+    mu := fanoRationalMap(X,Verbose=>o.Verbose);
     U := surfaceDeterminingInverseOfFanoMap(X,Verbose=>o.Verbose,Strategy=>o.Strategy);
     g := quadricFibration X;
     S := surface X;
     gS := g|S;
     pts := decompose baseLocus inverse gS;
-    assert all(pts, p -> isPoint p);
+    if not all(pts,isPoint) then error "the base locus of the inverse of the quadric fibration restricted to the surface does not split into points over the coefficient field";
     if o.Verbose then << "  -- number of points in the base locus of (π_P)|S^(-1): " << #pts << endl;
     L := {}; C := {}; D := {};
     local F;
@@ -249,7 +265,10 @@ exceptionalLinesFast DoublySpecialCubicFourfold := o -> X -> (
 isExceptionalLinesFastApplicable = method();
 isExceptionalLinesFastApplicable DoublySpecialCubicFourfold := X -> (
     if not isFanoMapStandard X then return false;
-    member(recognizeDSCF X, {"DSCF-V1-1", "DSCF-V1-2", "DSCF-V1-3", "DSCF-V1-7", "DSCF-V1-8", "DSCF-V1-9", "DSCF-V1-11", "DSCF-V1-12", "DSCF-V1-15", "DSCF-V1-16", "DSCF-V1-17", "DSCF-V1-18", "DSCF-V1-21", "DSCF-V1-23", "DSCF-V1-25", "DSCF-V1-26", "DSCF-V1-28", "DSCF-V1-29", "DSCF-V1-30", "DSCF-V1-32", "DSCF-V1-33", "DSCF-V1-35", "DSCF-V1-36", "DSCF-V1-37", "DSCF-V1-38", "DSCF-V1-39"}) --, "DSCF-V1-40"})
+    member(recognize X, {"DSCF-V1-1", "DSCF-V1-2", "DSCF-V1-3", "DSCF-V1-7", "DSCF-V1-8", "DSCF-V1-9", "DSCF-V1-11", "DSCF-V1-12", "DSCF-V1-15", "DSCF-V1-16", "DSCF-V1-17", "DSCF-V1-18", "DSCF-V1-21", "DSCF-V1-23", "DSCF-V1-25", "DSCF-V1-26", "DSCF-V1-28", "DSCF-V1-29", "DSCF-V1-30", "DSCF-V1-32", "DSCF-V1-33", "DSCF-V1-35", "DSCF-V1-36", "DSCF-V1-37", "DSCF-V1-38", "DSCF-V1-39"})
+);
+isExceptionalLinesFastApplicable VerraFourfold := X -> (
+    member(recognize X, {"VERRA-V1-1", "VERRA-V1-2", "VERRA-V1-4", "VERRA-V1-5", "VERRA-V1-7", "VERRA-V1-8", "VERRA-V1-9", "VERRA-V1-11", "VERRA-V1-12", "VERRA-V1-14", "VERRA-V1-15", "VERRA-V1-16", "VERRA-V1-18", "VERRA-V1-21", "VERRA-V1-22", "VERRA-V1-23", "VERRA-V1-25", "VERRA-V1-26", "VERRA-V1-28", "VERRA-V1-29", "VERRA-V1-32", "VERRA-V1-33", "VERRA-V1-34", "VERRA-V1-37", "VERRA-V1-39", "VERRA-V1-41", "VERRA-V1-42", "VERRA-V1-43", "VERRA-V1-45", "VERRA-V1-46", "VERRA-V1-47", "VERRA-V1-49", "VERRA-V1-50"})
 );
 
 mapFromExceptionalCurves = method(Options => {Verbose => true, Strategy => null, "Normalization" => false, "ForceExperimentalNormalization" => false, "TargetExpDim" => null, "IsK3Type" => true});
@@ -272,7 +291,7 @@ mapFromExceptionalCurves (EmbeddedProjectiveVariety,Sequence) := o -> (U,dab) ->
     (L,C) := U.cache#"exceptionalCurves";
     (d,a,b) := dab;
     withNorm := o#"Normalization";
-    (eulerExpVal,strSurf) := if o#"IsK3Type" then (2,"K3") else (4,"Castelnuovo");
+    (eulerExpVal,strSurf) := if o#"IsK3Type" then (2,"K3") else (4,"Horikawa");
     if (not withNorm) and d == 1 and a == 0 and b == 0 then (
         if o.Verbose then << "-- U is already in the target space; defining f as the identity map" << endl;
         return rationalMap super toLegacyRationalMap(1_U);
@@ -330,15 +349,84 @@ makeImageMapWithStrategy = (f,Str,g,Verb) -> (
     image f;
 );
 
+linearFormsInConductor = U -> (
+    R := ring U;
+    K := coefficientRing R;
+    z := local z;
+    P := K[z_0..z_2];
+    phi := map(R,P,random(R^1,R^{3:-1}));
+    M := pushFwd(phi,R^1);
+    T := Ext^1(M,P^1);
+    if T == 0 then return {};
+    local E;
+    A := apply(gens R,x -> (E = Ext^1(pushFwd(phi,map(R^1,R^1,{{x}})),P^1); flatten entries((matrix E) % presentation target E)));
+    flatten entries(vars ring ambient U * sub(mingens kernel sub(last coefficients matrix transpose A,K),ring ambient U))
+);
+
+mapFromExceptionalCurvesWithoutNormalization = (U,dab,g,verb) -> (
+    (L,C) := U.cache#"exceptionalCurves";
+    (d,a,b) := dab;
+    if d != 1 or (b > 0 and dim C == 1 and b == degree C and not isPresumedRationalNormalCurve C) then return;
+    D := select({(L,a),(C,b)},E -> last E > 0 and dim first E == 1);
+    e := sum(D,E -> (last E) * (degree first E));
+    if verb then << "-- computing the map f from U to the minimal K3 surface in PP^" << g << " without normalizing U" << endl;
+    lin := linearFormsInConductor U;
+    if #D == 0 and #lin == 0 then return;
+    Y := ⋃(apply(D,E -> (last E) * (first E)) | (if #lin > 0 then {projectiveVariety ideal lin} else {}));
+    S := ring ambient U;
+    K := coefficientRing S;
+    local V; local Z; local q; local r; local A; local F; local f; local T; local W;
+    for m from 1 to 4 do (
+        V = try random({{m},{m}},Y) else null;
+        if V === null then continue;
+        Z = if e > 0 and dim(U * V) == 1 and degree(U * V) > e then (U * V) \ Y else null;
+        if Z =!= null and not(dim Z == 1 and degree Z == degree(U * V) - e) then continue;
+        if Z === null and not (if e == 0 then dim(U * V) <= 0 else dim(U * V) == 1 and degree(U * V) == e) then continue;
+        (q,r) = toSequence flatten entries gens ideal V;
+        A = lift(if Z === null then basis(m+1,ring U) else super basis(m+1,module sub(ideal Z,ring U)),S);
+        F = A * sub((mingens kernel sub(last coefficients((r * A | - q * A) % ideal U),K))^{0..numcols A-1},S);
+        if numcols F < g+1 then continue;
+        if numcols F > g+1 then (if Z === null then return else continue);
+        f = (Hom(U,PP_K^g)) flatten entries F;
+        T = ring ambient target f;
+        W = projectiveVariety(ideal(symmetricPower(2,vars T) * sub(mingens kernel sub(last coefficients(symmetricPower(2,F) % ideal U),K),T)),MinimalGenerators=>false,Saturate=>false);
+        if not isStandardK3surface W then (if Z === null then return else continue);
+        forceImage(f,W);
+        if verb then << "-- map obtained from sections of degree " << m+1 << " with denominators of degree " << m << (if Z =!= null then " (numerators vanishing on a fixed curve of degree " | (toString degree Z) | ")" else "") << endl;
+        return f;
+    );
+);
+
+contractionWithoutNormalization = (X,U,dab,g,verb) -> (
+    if g === null or euler hilbertPolynomial U >= 2 then return;
+    if not U.cache#?("MapWithoutNormalization",dab) then U.cache#("MapWithoutNormalization",dab) = try mapFromExceptionalCurvesWithoutNormalization(U,dab,g,verb) else null;
+    f := U.cache#("MapWithoutNormalization",dab);
+    if f === null then (
+        if verb then << "-- the computation without normalizing U did not succeed" << endl;
+        return;
+    );
+    X.cache#"CustomData2" = "Map from U to the K3 surface computed without normalizing U";
+    saveAndReturnMap(f,U)
+);
+
 saveAndReturnMap = (f,U) -> (
     if f =!= null then U.cache#"MapToMinimalK3Surface" = f;
     return f;
 );
 
+cachedMapToMinimalK3Surface = U -> (
+    if U.cache#?"MapToMinimalK3Surface" then return U.cache#"MapToMinimalK3Surface";
+    if not U.cache#?"MapFromNormalizationToMinimalK3Surface" then return;
+    g := U.cache#"MapFromNormalizationToMinimalK3Surface";
+    f := (super virtualInverse rationalMap normalization(U,Verbose=>false)) * g;
+    forceImage(f,image g);
+    U.cache#"MapToMinimalK3Surface" = f
+);
+
 contractionMap = method(Options => {Verbose => true, Strategy => null, "ForceNormalization" => false});
 
 contractionMap (EmbeddedProjectiveVariety,HodgeSpecialFourfold) := o -> (U,X) -> (
-    if U.cache#?"MapToMinimalK3Surface" then return U.cache#"MapToMinimalK3Surface";
+    if cachedMapToMinimalK3Surface U =!= null then return U.cache#"MapToMinimalK3Surface";
     withNorm := o#"ForceNormalization";
     if not U.cache#?"exceptionalCurves" then error "exceptional curves not found in cache: method exceptionalCurves() must be called first";
     (L,C) := U.cache#"exceptionalCurves";
@@ -355,6 +443,8 @@ contractionMap (EmbeddedProjectiveVariety,HodgeSpecialFourfold) := o -> (U,X) ->
         );
     ) else if instance(X,CubicFourfold) or instance(X,GushelMukaiFourfold) then (
         genK3 = lift((discriminant(X)+2)/2,ZZ);
+    ) else if instance(X,VerraFourfold) then (
+        genK3 = expectedGenusOfK3FromExceptionalCurves(U,L,C);
     );
     -------------------------------------
     --- CubicFourfold and GMFourfold ----
@@ -391,6 +481,8 @@ contractionMap (EmbeddedProjectiveVariety,HodgeSpecialFourfold) := o -> (U,X) ->
         return saveAndReturnMap(f,U);
     );
     if recognize X === 3 then (
+        f = contractionWithoutNormalization(X,U,(1,0,0),genK3,o.Verbose);
+        if f =!= null then return f;
         if withNorm then (
             f = mapFromExceptionalCurves(U,(1,0,0),Verbose=>o.Verbose,"Normalization"=>true,"TargetExpDim"=>genK3);
             return saveAndReturnMap(f,U);
@@ -400,8 +492,9 @@ contractionMap (EmbeddedProjectiveVariety,HodgeSpecialFourfold) := o -> (U,X) ->
         );
     );
     if member(recognize X,{"oneNodalSepticDelPezzoSurfaceC26", 18}) then (
+        f = contractionWithoutNormalization(X,U,(1,1,if dim C == 1 then degree C else 0),genK3,o.Verbose);
+        if f =!= null then return f;
         if withNorm then (
-            -- use "ForceExperimentalNormalization"=>true to restore previous working behavior
             f = mapFromExceptionalCurves(U,Verbose=>o.Verbose,"Normalization"=>true,"ForceExperimentalNormalization"=>false,"TargetExpDim"=>genK3);
             return saveAndReturnMap(f,U);
         ) else (
@@ -413,7 +506,6 @@ contractionMap (EmbeddedProjectiveVariety,HodgeSpecialFourfold) := o -> (U,X) ->
         if withNorm then (
             f = mapFromExceptionalCurves(U,Verbose=>o.Verbose,"Normalization"=>false);
             f = rationalMap(f,Dominant=>true);
-            -- use inverseNormalizationMapExperimentalRaw to restore previous working behavior
             n := inverseNormalizationMapRaw(image f,"f(U)",2,o.Verbose);
             f = super(f * n);
             assert(f#"image" =!= null);
@@ -443,30 +535,32 @@ contractionMap (EmbeddedProjectiveVariety,HodgeSpecialFourfold) := o -> (U,X) ->
             f = mapFromExceptionalCurves(U,(1,0,0),Verbose=>o.Verbose,"Normalization"=>true,"IsK3Type"=>false);
             return saveAndReturnMap(f,U);
         ) else (
-            if o.Verbose then << "-- skipping computation of the map f from U to the minimal Castelnuovo surface" << endl << "-- re-run associatedCastelnuovoSurface to finalize computation" << endl;
+            if o.Verbose then << "-- skipping computation of the map f from U to the minimal Horikawa surface" << endl << "-- re-run associatedHorikawaSurface to finalize computation" << endl;
             return;
         );
     );
     if recognize X === "surf-5-10-1" then (
         if withNorm then (
             n1 := rationalMap normalization(U,Verbose=>o.Verbose);
-            if o.Verbose then << "-- computing the map f from U to the minimal Castelnuovo surface" << endl;
+            if o.Verbose then << "-- computing the map f from U to the minimal Horikawa surface" << endl;
             h1 := rationalMap(source n1,tally {n1^* (random(1,0_U)),n1^* L},Dominant=>3);
             f = rationalMap inverse legacyRationalMap(ring target h1,ring target n1,take(gens ring target h1,5));
             if not((f * (inverse f) == 1 and (inverse f) * f == 1)) then error "something went wrong";
             return saveAndReturnMap(f,U);
         ) else (
-            if o.Verbose then << "-- skipping computation of the map f from U to the minimal Castelnuovo surface" << endl << "-- re-run associatedCastelnuovoSurface to finalize computation" << endl;
+            if o.Verbose then << "-- skipping computation of the map f from U to the minimal Horikawa surface" << endl << "-- re-run associatedHorikawaSurface to finalize computation" << endl;
             return;
         );
     );
     -------------------------------------
-    ---- DoublySpecialCubicFourfold -----
+    ---------- DSCF and Verra -----------
     if instance(X,DoublySpecialCubicFourfold) and isStandardK3surface U then (
         f = mapFromExceptionalCurves(U,(1,0,0),Verbose=>o.Verbose,"Normalization"=>false);
         return saveAndReturnMap(f,U);
     );
-    if instance(X,DoublySpecialCubicFourfold) and isFanoMapStandard X and recognizeDSCF X === "DSCF-V1-20" then (
+    if (instance(X,DoublySpecialCubicFourfold) and isFanoMapStandard X and recognize X === "DSCF-V1-20") or (instance(X,VerraFourfold) and member(recognize X,{"VERRA-V1-31","VERRA-V1-40","VERRA-V1-48"})) then (
+        f = contractionWithoutNormalization(X,U,(1,1,2),genK3,o.Verbose);
+        if f =!= null then return f;
         if withNorm then (
             f = mapFromExceptionalCurves(U,(1,1,2),Verbose=>o.Verbose,"Normalization"=>true,"TargetExpDim"=>genK3);
             return saveAndReturnMap(f,U);
@@ -477,6 +571,10 @@ contractionMap (EmbeddedProjectiveVariety,HodgeSpecialFourfold) := o -> (U,X) ->
     );
     -------------------------------------
     (EulerExpVal,IsK3Type) := if instance(X,IntersectionOfThreeQuadricsInP7) then (4,false) else (2,true);
+    if IsK3Type then (
+        f = contractionWithoutNormalization(X,U,(1,1,if dim C == 1 then degree C else 0),genK3,o.Verbose);
+        if f =!= null then return f;
+    );
     if withNorm or euler hilbertPolynomial U == EulerExpVal then (
         f = mapFromExceptionalCurves(U,Verbose=>o.Verbose,Strategy=>o.Strategy,"Normalization"=>(euler hilbertPolynomial U != EulerExpVal),"TargetExpDim"=>genK3,"IsK3Type"=>IsK3Type);
     );
