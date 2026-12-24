@@ -1,6 +1,7 @@
 --		Copyright 1993-1999 by Daniel R. Grayson
 
 needs "methods.m2"
+needs "remember.m2"
 
 printpass := ID -> x -> (stderr << ID << ": " << x << endl; x)
 fold3 := (f,x,v) -> (scan(v, y -> x = f(x,y)); x)
@@ -277,7 +278,7 @@ tt#"_" = "_us"					      -- our escape character
 for cap in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" do tt#cap = concatenate("__", cap)
 
 toFilename = method()
-toFilename String := s -> (
+toFilename String := memoize(s -> (
      -- Convert a string to a new string usable as a file name, and with
      -- at least one special character "_" prefixed, to avoid collisions with
      -- other file names such as "index.html".
@@ -286,7 +287,7 @@ toFilename String := s -> (
      -- meaning to Macaulay2.
      -- We should check which characters are allowed in URLs.
      s = concatenate("_", for c in s list tt#c);
-     s)
+     s))
 
 regexpString := s -> replace(///([][\.^$+*{()}])///,///\\1///,s)
 
