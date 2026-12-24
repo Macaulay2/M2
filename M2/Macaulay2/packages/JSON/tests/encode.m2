@@ -2,11 +2,21 @@
 assert Equation(toJSON 1, "1")
 assert Equation(toJSON 3.14159, "3.14159")
 assert Equation(toJSON pi, "3.141592653589793")
-assert Equation(toJSON(1/2), ".5")
+assert Equation(toJSON(1/2), "0.5")
+assert Equation(toJSON(-1/2), "-0.5")
+assert Equation(toJSON .0001, "0.0001")
+assert Equation(toJSON(-1e-7), "-1e-7")
+assert try toJSON(1/0.) then false else true
+assert try toJSON(-1/0.) then false else true
+assert try toJSON(0/0.) then false else true
+assert try toJSON infinity then false else true
+assert try toJSON ii then false else true
+assert try toJSON span(1., 2.) then false else true
 
 -- strings
 assert Equation(toJSON "Hello, world!", "\"Hello, world!\"")
 assert Equation(toJSON "¡pʃɹoʍ 'oʃʃǝH", "\"¡pʃɹoʍ 'oʃʃǝH\"")
+assert try toJSON ascii {200, 255} then false else true
 
 -- true/false/null
 assert Equation(toJSON true, "true")
