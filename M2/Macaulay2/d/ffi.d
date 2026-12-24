@@ -506,7 +506,23 @@ setupfun("ffiPointerValue", ffiPointerValue);
 ffiStringValue(e:Expr):Expr := (
     when e
     is x:pointerCell do toExpr(tostring(Ccode(charstar, "*(char **)", x.v)))
-    else WrongArgPointer());
+    is a:Sequence do (
+        if length(a) == 2 then (
+            when a.0
+            is x:pointerCell do (
+                when a.1
+                is n:ZZcell do (
+                    if isNegative(n.v)
+                    then return WrongArg(2, "a nonnegative integer");
+                    if isInt(n)
+                    then toExpr(tostringn(
+                            Ccode(constcharstar, "*(char **)", x.v),
+                            toInt(n)))
+                    else WrongArgSmallInteger(2))
+                else WrongArgZZ(2))
+            else WrongArgPointer(1))
+        else WrongNumArgs(2))
+    else WrongArg("a pointer or a pointer and an integer"));
 setupfun("ffiStringValue", ffiStringValue);
 
 ptrfinalizer(x:voidPointer, a:Sequence):void := (
