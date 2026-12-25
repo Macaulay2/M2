@@ -142,7 +142,8 @@ fromLARModule = (M,R) -> new Tally from apply(pairs M#"DecompositionIntoIrreduci
 
 --------------- --------- tensor product -------------------------------------
 
--- tensor product of two irreducible representations
+-- tensor product of two irreducible representations (internal: the tensor
+-- product of bundles is a method of tensor, see Plethysms.m2)
 tensorProduct = method();
 tensorProduct (Weight,Weight,RootSystem) := (l1,l2,R) -> (
     new HashTable from fromLARModule(larModule(l1,R) ** larModule(l2,R), R)

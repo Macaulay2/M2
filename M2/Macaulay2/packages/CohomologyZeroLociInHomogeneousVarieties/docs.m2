@@ -85,7 +85,7 @@ document {
 	TO isAmple,
 	TO isGloballyGenerated,
 	"Operations on homogeneous vector bundles",
-	TO tensorProduct,
+	TO (tensor, HomogeneousVectorBundle, HomogeneousVectorBundle),
 	TO (symbol *, HomogeneousVectorBundle, HomogeneousVectorBundle),
 	TO (symbol +, HomogeneousVectorBundle, HomogeneousVectorBundle),
 	TO (symmetricPower, ZZ, HomogeneousVectorBundle),
@@ -756,11 +756,11 @@ document {
 --------------------------------------------------------------------------------
 
 document {
-    Key => {tensorProduct, (tensorProduct, HomogeneousVectorBundle, HomogeneousVectorBundle),
-	(tensorProduct, FiltrationBundle, HomogeneousVectorBundle),
-	(tensorProduct, HomogeneousVectorBundle, FiltrationBundle), (tensorProduct, FiltrationBundle, FiltrationBundle)},
+    Key => {(tensor, HomogeneousVectorBundle, HomogeneousVectorBundle),
+	(tensor, FiltrationBundle, HomogeneousVectorBundle),
+	(tensor, HomogeneousVectorBundle, FiltrationBundle), (tensor, FiltrationBundle, FiltrationBundle)},
     Headline => "the tensor product of homogeneous vector bundles",
-    Usage => "E = tensorProduct(E1,E2)",
+    Usage => "E = tensor(E1,E2)",
     Inputs => {
 	"E1" => HomogeneousVectorBundle => {"or a ", TO FiltrationBundle},
 	"E2" => HomogeneousVectorBundle => {"or a ", TO FiltrationBundle, ", on the same variety as ",
@@ -781,7 +781,7 @@ document {
 	"X = homogeneousVariety(R,set{2,4});",
 	"E1 = homogeneousVectorBundle({weight(R,{1,1,0,0})},{1},X);",
 	"E2 = homogeneousVectorBundle({weight(R,{0,0,0,1})},{1},X);",
-	"E = tensorProduct(E1,E2);",
+	"E = tensor(E1,E2);",
 	"rank E",
 	"#(E#\"weights\")"
 	},
@@ -792,81 +792,47 @@ document {
     EXAMPLE {
 	"X = Gr{1,3};",
 	"F = filtrationBundle({structureSheaf X, homogeneousTangentBundle X},X);",
-	"G = tensorProduct(F,F);",
+	"G = tensor(F,F);",
 	"apply(G#\"factors\", rank)"
 	},
-    SeeAlso => {(symbol *, HomogeneousVectorBundle, HomogeneousVectorBundle), (tensorProduct, List),
-	(symmetricPower, ZZ, HomogeneousVectorBundle)}
-    }
-
-document {
-    Key => {(tensorProduct, Weight, Weight, RootSystem), (tensorProduct, HashTable, HashTable, RootSystem)},
-    Headline => "the tensor product of representations",
-    Usage => "tensorProduct(l1,l2,R)\ntensorProduct(L1,L2,R)",
-    Inputs => {
-	"l1" => {"a dominant ", TO Weight, " of ", TEX///$R$///, ", the highest weight of an irreducible ",
-	    "representation; or a hash table whose keys are dominant weights and whose values are their ",
-	    "multiplicities, describing a completely reducible representation"},
-	"l2" => {"the same for the second factor"},
-	"R" => RootSystem
-	},
-    Outputs => {HashTable => {"the decomposition of the tensor product into irreducible representations: ",
-	    "its keys are the highest weights and its values the multiplicities"}},
-    PARA {"These are the representation-theoretic counterparts of ",
-	TO (tensorProduct, HomogeneousVectorBundle, HomogeneousVectorBundle),
-	"; they are computed with the package ", TT "LieAlgebraRepresentations", "."},
-    EXAMPLE {
-	"R = rootSystemA(2);",
-	"tensorProduct(weight(R,{1,0}), weight(R,{0,1}), R)",
-	"L = new HashTable from {weight(R,{1,0}) => 2};",
-	"M = new HashTable from {weight(R,{0,1}) => 1, weight(R,{0,0}) => 1};",
-	"tensorProduct(L, M, R)"
-	},
-    SeeAlso => {(tensorProduct, HomogeneousVectorBundle, HomogeneousVectorBundle)}
-    }
-
-document {
-    Key => (tensorProduct, List),
-    Headline => "the tensor product of a list of homogeneous vector bundles",
-    Usage => "E = tensorProduct S",
-    Inputs => {
-	"S" => List => {"a list of bundles to be tensored together from the left"}
-	},
-    Outputs => {
-	HomogeneousVectorBundle => {"the tensor product of the bundles in ", TEX///$S$///,
-	    ", decomposed into irreducible summands"}
-	},
-    PARA {"Several bundles can be multiplied at once by giving a list, as a shortcut for repeatedly ",
-	"applying ", TO (tensorProduct, HomogeneousVectorBundle, HomogeneousVectorBundle), "."},
+    PARA {"Several bundles can be multiplied at once, with ", TT "tensor(E1,E2,E3)", " or ",
+	TT "tensor{E1,E2,E3}", "; the operators ", TT "*", " and ", TT "**", " are shorthands for ",
+	TT "tensor", "."},
     EXAMPLE {
 	"R = rootSystemD(4);",
 	"X = homogeneousVariety(R,set{2,4});",
 	"E1 = homogeneousVectorBundle({weight(R,{1,0,0,0})},{1},X);",
 	"E2 = homogeneousVectorBundle({weight(R,{0,1,0,0})},{1},X);",
 	"E3 = homogeneousVectorBundle({weight(R,{0,0,1,0})},{1},X);",
-	"rank tensorProduct{E1,E2,E3}"
+	"rank tensor{E1,E2,E3}"
 	},
-    SeeAlso => {(tensorProduct, HomogeneousVectorBundle, HomogeneousVectorBundle)}
+    SeeAlso => {(symbol *, HomogeneousVectorBundle, HomogeneousVectorBundle),
+	(symmetricPower, ZZ, HomogeneousVectorBundle)}
     }
 
 document {
     Key => {(symbol *, HomogeneousVectorBundle, HomogeneousVectorBundle),
 	(symbol *, FiltrationBundle, HomogeneousVectorBundle), (symbol *, HomogeneousVectorBundle, FiltrationBundle),
-	(symbol *, FiltrationBundle, FiltrationBundle)},
+	(symbol *, FiltrationBundle, FiltrationBundle),
+	(symbol **, HomogeneousVectorBundle, HomogeneousVectorBundle),
+	(symbol **, FiltrationBundle, HomogeneousVectorBundle), (symbol **, HomogeneousVectorBundle, FiltrationBundle),
+	(symbol **, FiltrationBundle, FiltrationBundle)},
     Headline => "the tensor product of two homogeneous vector bundles",
-    Usage => "E1 * E2",
+    Usage => "E1 * E2\nE1 ** E2",
     Inputs => {"E1" => HomogeneousVectorBundle => {"or a ", TO FiltrationBundle},
 	"E2" => HomogeneousVectorBundle => {"or a ", TO FiltrationBundle}},
     Outputs => {HomogeneousVectorBundle => {"or a ", TO FiltrationBundle, " if one of the factors is one"}},
-    PARA {"A shorthand for ", TO tensorProduct, "."},
+    PARA {"Shorthands for ", TO (tensor, HomogeneousVectorBundle, HomogeneousVectorBundle), "; ", TT "**", " is the usual Macaulay2 notation for tensor ",
+	"products, while ", TT "*", " is more convenient to type."},
     EXAMPLE {
 	"X = Gr{2,5};",
 	"R = rootSystem X;",
 	"E = homogeneousVectorBundle({weight(R,{0,1,0,0})},{1},X);",
 	"L = homogeneousVectorBundle({weight(R,{0,1,0,0})},{1},X);",
-	"rank (E*L)"
+	"rank (E*L)",
+	"E*L == E**L"
 	},
-    SeeAlso => {tensorProduct}
+    SeeAlso => {(tensor, HomogeneousVectorBundle, HomogeneousVectorBundle)}
     }
 
 document {
@@ -935,7 +901,7 @@ document {
 	"E = homogeneousVectorBundle({weight(R,{0,1,0,0})},{1},X);",
 	"rank symmetricPower(2,E)"
 	},
-    SeeAlso => {(exteriorPower, ZZ, HomogeneousVectorBundle), tensorProduct}
+    SeeAlso => {(exteriorPower, ZZ, HomogeneousVectorBundle), (tensor, HomogeneousVectorBundle, HomogeneousVectorBundle)}
     }
 
 document {

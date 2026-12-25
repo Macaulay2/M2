@@ -82,7 +82,7 @@ chi FiltrationBundle := E -> eulerCharacteristic(E)
 cohomologyRestriction = method();
 cohomologyRestriction (HomogeneousVariety,HomogeneousVectorBundle,FiltrationBundle) := (X,F,G) -> (
     K := reverse koszul(X,F);
-    tK := apply(K, f -> tensorProduct(f,G));
+    tK := apply(K, f -> tensor(f,G));
     cohom := apply(tK, f -> first cohomology f);
     A := cohom#0;
     B := cohom#1;
@@ -110,7 +110,7 @@ isEmpty EmbeddedVariety := Y -> (
 
 eulerCharacteristic (HomogeneousVariety,HomogeneousVectorBundle,FiltrationBundle) := (X,F,G) -> (
     K := koszul(X,F);
-    tK := apply(K, f -> eulerCharacteristic tensorProduct(f,G));
+    tK := apply(K, f -> eulerCharacteristic tensor(f,G));
     c := 0;
     for i from 0 to #tK-1 do (
         c = c + ((-1)^i) * tK#i;
@@ -136,7 +136,7 @@ eulerCharacteristicCotangent (ZZ,EmbeddedVariety) := (p,Y) -> (
     SymF' := multipleSymmetricPower(p, F');
     comp := compositions(2,p);
     L := for m in comp list (
-        tensorProduct(SymF'#(m#0),Vcotangent#(m#1))
+        tensor(SymF'#(m#0),Vcotangent#(m#1))
         );
     (sum apply(#L, i -> ((-1)^i)*eulerCharacteristic(X,F,(L)#i)))*(-1)^p
     )
@@ -154,7 +154,7 @@ eulerCharacteristicTangent (ZZ,EmbeddedVariety) := (p,Y) -> (
     SymF := multipleSymmetricPower(p, F);
     comp := compositions(2,p);
     L := for m in comp list (
-        tensorProduct(SymF#(m#0),Vtangent#(m#1))
+        tensor(SymF#(m#0),Vtangent#(m#1))
         );
     (sum apply(#L, i -> ((-1)^i)*eulerCharacteristic(X,F,(L)#i)))*(-1)^p
     )
@@ -653,9 +653,9 @@ hodgeNumbers EmbeddedVariety := o -> Y -> (
             start := 1;
             for i from 1 to floor(n/2)+1 do (
                 for p from start to floor(n/2) do (
-                    if i == 1 then pages#(i,p) = apply(K, k -> tensorProduct(k,Vcotangent#p))
-                    else if i == p+1 then pages#(i,p) = apply(K, k -> tensorProduct(k,SymF'#p))
-                    else pages#(i,p) = apply(pages#(i,i-1), l -> tensorProduct(l,Vcotangent#(p-i+1)));
+                    if i == 1 then pages#(i,p) = apply(K, k -> tensor(k,Vcotangent#p))
+                    else if i == p+1 then pages#(i,p) = apply(K, k -> tensor(k,SymF'#p))
+                    else pages#(i,p) = apply(pages#(i,i-1), l -> tensor(l,Vcotangent#(p-i+1)));
                     );
                 if i =!= 1 then start = start + 1;
                 );
@@ -706,7 +706,7 @@ hodgeNumbers EmbeddedVariety := o -> Y -> (
             for p from 0 to floor(n/2) do (
                 comp := compositions(2,p);
                 L := for m in comp list (
-                    tensorProduct(SymF'#(m#0),Vcotangent#(m#1))
+                    tensor(SymF'#(m#0),Vcotangent#(m#1))
                     );
                 listOfCohom = {};
                 listOfBounds = {};
@@ -715,7 +715,7 @@ hodgeNumbers EmbeddedVariety := o -> Y -> (
                 cohomTemp := {};
                 temp := {};
                 for l in L do (
-                    cohomTemp = apply(K, k -> cohomology(tensorProduct(k,l)));
+                    cohomTemp = apply(K, k -> cohomology(tensor(k,l)));
                     listOfCohomTemp =  apply(cohomTemp, v -> v#0);
                     listOfBoundsTemp = apply(cohomTemp, v -> v#1);
                     temp = longExactSequenceCoker(listOfCohomTemp, listOfBoundsTemp);
@@ -844,7 +844,7 @@ hodgeNumbers (ZZ,EmbeddedVariety) := o -> (k,Y) -> (
         for p from 0 to floor(k/2) do (
             comp := compositions(2,p);
             L := for m in comp list (
-                tensorProduct(SymF'#(m#0),Vcotangent#(m#1))
+                tensor(SymF'#(m#0),Vcotangent#(m#1))
                 );
             listOfCohom = {};
             listOfBounds = {};
@@ -853,7 +853,7 @@ hodgeNumbers (ZZ,EmbeddedVariety) := o -> (k,Y) -> (
             cohomTemp := {};
             temp := {};
             for l in L do (
-                cohomTemp = apply(K, k -> cohomology(tensorProduct(k,l)));
+                cohomTemp = apply(K, k -> cohomology(tensor(k,l)));
                 listOfCohomTemp =  apply(cohomTemp, v -> v#0);
                 listOfBoundsTemp = apply(cohomTemp, v -> v#1);
                 temp = longExactSequenceCoker(listOfCohomTemp, listOfBoundsTemp);
@@ -979,7 +979,7 @@ hochschildNumbers EmbeddedVariety := o -> Y -> (
         for p from 0 to n do (
             comp := compositions(2,p);
             L := for m in comp list (
-                tensorProduct(Vtangent#(m#0),SymF#(m#1))
+                tensor(Vtangent#(m#0),SymF#(m#1))
                 );
             listOfCohom = {};
             listOfBounds = {};
@@ -988,7 +988,7 @@ hochschildNumbers EmbeddedVariety := o -> Y -> (
             cohomTemp := {};
             temp := {};
             for l in L do (
-                cohomTemp = apply(K, k -> cohomology(tensorProduct(k,l)));
+                cohomTemp = apply(K, k -> cohomology(tensor(k,l)));
                 listOfCohomTemp =  apply(cohomTemp, v -> v#0);
                 listOfBoundsTemp = apply(cohomTemp, v -> v#1);
                 temp = longExactSequenceCoker(listOfCohomTemp, listOfBoundsTemp);
@@ -1101,7 +1101,7 @@ hilbertPolynomial(HomogeneousVectorBundle,HomogeneousVectorBundle,EmbeddedVariet
     l := (L#"weights")#0;
     F := Y#"normalBundle";
     K := koszul(X,F);
-    tK := apply(K, f -> tensorProduct(f,E));
+    tK := apply(K, f -> tensor(f,E));
     chis := apply(tK, f -> hilbertPolynomial(f,L));
     x := symbol x;
     finalRing := QQ[x];
@@ -1224,7 +1224,7 @@ hochschildNumbersTwisted (EmbeddedVariety,HomogeneousVectorBundle) := o -> (Y,E)
         for p from 0 to n do (
             comp := compositions(2,p);
             L := for m in comp list (
-                tensorProduct(Vtangent#(m#0),SymF#(m#1))*E
+                tensor(Vtangent#(m#0),SymF#(m#1))*E
                 );
             listOfCohom = {};
             listOfBounds = {};
@@ -1233,7 +1233,7 @@ hochschildNumbersTwisted (EmbeddedVariety,HomogeneousVectorBundle) := o -> (Y,E)
             cohomTemp := {};
             temp := {};
             for l in L do (
-                cohomTemp = apply(K, k -> cohomology(tensorProduct(k,l)));
+                cohomTemp = apply(K, k -> cohomology(tensor(k,l)));
                 listOfCohomTemp =  apply(cohomTemp, v -> v#0);
                 listOfBoundsTemp = apply(cohomTemp, v -> v#1);
                 temp = longExactSequenceCoker(listOfCohomTemp, listOfBoundsTemp);
@@ -1299,7 +1299,7 @@ eulerCharacteristicTangentTwisted (ZZ,EmbeddedVariety,HomogeneousVectorBundle) :
     SymF := multipleSymmetricPower(p, F);
     comp := compositions(2,p);
     L := for m in comp list (
-        tensorProduct(SymF#(m#0),Vtangent#(m#1))*E
+        tensor(SymF#(m#0),Vtangent#(m#1))*E
         );
     (sum apply(#L, i -> ((-1)^i)*eulerCharacteristic(X,F,(L)#i)))*(-1)^p
     )

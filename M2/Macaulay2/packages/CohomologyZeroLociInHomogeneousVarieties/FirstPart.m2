@@ -343,10 +343,10 @@ homogeneousCotangentBundle HomogeneousVariety := X -> (
         if ((orderedDynkinType R)#0)#0 == "A" then (
             bundleR := bundles X;
             F := {};
-            if #l == 1 then return X#"cotangent" = tensorProduct(bundleR#0, dual bundleR#1);
+            if #l == 1 then return X#"cotangent" = tensor(bundleR#0, dual bundleR#1);
             for i from 1 to #bundleR -1 do (
                 for j from 0 to i-1 do (
-                    F = F | {tensorProduct(bundleR#(i-1-j), dual bundleR#i)};
+                    F = F | {tensor(bundleR#(i-1-j), dual bundleR#i)};
                     );
                 );
             return X#"cotangent" = filtrationBundle(F,X);

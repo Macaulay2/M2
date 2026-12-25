@@ -51,7 +51,6 @@ export {
     "chiStructure",
     "volumeFano",
     "cohomologyRestriction",
-    "tensorProduct",
     "hodgeNumbers",
     "displayHN",
     "hochschildNumbers",

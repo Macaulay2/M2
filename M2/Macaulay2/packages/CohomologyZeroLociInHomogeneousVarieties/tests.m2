@@ -482,21 +482,21 @@ R = rootSystemA(4);
 X = homogeneousVariety(R,set{2,4});
 E1 = homogeneousVectorBundle({weight(R,{1,1,0,0})},{1},X);
 E2 = homogeneousVectorBundle({weight(R,{0,0,0,1})},{1},X);
-E = tensorProduct(E1,E2);
+E = tensor(E1,E2);
 assert(rank E == 4)
 R = rootSystemB(3);
 X = homogeneousVariety(R,set{3});
 E1 = homogeneousVectorBundle({weight(R,{1,0,0})},{1},X);
 E2 = homogeneousVectorBundle({weight(R,{0,1,0})},{1},X);
 F = filtrationBundle({E1,E1},X);
-E = tensorProduct(F,E2);
+E = tensor(F,E2);
 assert(rank E == 2)
 R = rootSystemD(4);
 X = homogeneousVariety(R,set{2,4});
 E1 = homogeneousVectorBundle({weight(R,{1,0,0,0})},{1},X);
 E2 = homogeneousVectorBundle({weight(R,{0,1,0,0})},{1},X);
 E3 = homogeneousVectorBundle({weight(R,{0,0,1,0})},{1},X);
-E = tensorProduct{E1,E2,E3};
+E = tensor{E1,E2,E3};
 assert(rank E == 3)
 ///
 

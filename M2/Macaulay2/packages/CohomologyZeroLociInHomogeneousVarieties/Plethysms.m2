@@ -1,7 +1,7 @@
 
 
 -- tensor product of two completely reducible homogeneous bundles
-tensorProduct (HomogeneousVectorBundle, HomogeneousVectorBundle) := (E1,E2) -> (
+tensor (HomogeneousVectorBundle, HomogeneousVectorBundle) := (E1,E2) -> (
     if not (E1#"underlyingVariety" == E2#"underlyingVariety") then error "expected vector bundles on the same variety";
     X := E1#"underlyingVariety";
     T := new MutableHashTable;
@@ -51,6 +51,7 @@ tensorProductIrreducible = (E1,E2) -> (
     if rank(E1) == 1 then return homogeneousVectorBundle(apply(E2#"weights", l -> l + (E1#"weights")#0), E2#"multiplicities",X);
     l1 := (E1#"parabolicWeights")#0;
     l2 := (E2#"parabolicWeights")#0;
+    -- tensor product of representations (internal function, see LieFunctions.m2)
     Ttemp = tensorProduct(l1,l2,RP);
     Ttemp = new HashTable from Ttemp;
     d := (rank(E2)*chern(1,E1) + rank(E1)*chern(1,E2))/(rank(E1)*rank(E2));
@@ -68,19 +69,19 @@ tensorProductIrreducible = (E1,E2) -> (
     )
 
 -- tensor product of a completely reducible bundle with a filtration
-tensorProduct (FiltrationBundle, HomogeneousVectorBundle) := (F,E) -> (
+tensor (FiltrationBundle, HomogeneousVectorBundle) := (F,E) -> (
     X := E#"underlyingVariety";
     return filtrationBundle(apply(F#"factors", f -> f*E),X);
     )
 
-tensorProduct (HomogeneousVectorBundle, FiltrationBundle) := (E,F) -> (
+tensor (HomogeneousVectorBundle, FiltrationBundle) := (E,F) -> (
     X := E#"underlyingVariety";
     return filtrationBundle(apply(F#"factors", f -> f*E),X);
     )
 
 -- tensor product of two filtrations F1={E_j^1} F2={E_j^2}
 -- the intermediate factors are sum_{k = a+b}E_a^1*E_b^2
-tensorProduct (FiltrationBundle, FiltrationBundle) := (F1,F2) -> (
+tensor (FiltrationBundle, FiltrationBundle) := (F1,F2) -> (
     X := F1#"underlyingVariety";
     L1 := F1#"factors";
     L2 := F2#"factors";
@@ -95,22 +96,22 @@ tensorProduct (FiltrationBundle, FiltrationBundle) := (F1,F2) -> (
     )
     
 
--- tensor product of more than two bundles
-tensorProduct List := S -> (
-    E := S#0;
-    for i from 1 to length S -1 do (
-        E = tensorProduct(E,S#i);
-        );
-    E
-    )
+-- tensor products of lists of bundles, tensor{E1,E2,...}, come for free
+-- from the binary methods of tensor
 
-HomogeneousVectorBundle * HomogeneousVectorBundle := (E1,E2) -> tensorProduct(E1,E2)    
+HomogeneousVectorBundle * HomogeneousVectorBundle := (E1,E2) -> tensor(E1,E2)    
 
-FiltrationBundle * HomogeneousVectorBundle := (E1,E2) -> tensorProduct(E1,E2)    
+FiltrationBundle * HomogeneousVectorBundle := (E1,E2) -> tensor(E1,E2)    
 
-HomogeneousVectorBundle * FiltrationBundle := (E1,E2) -> tensorProduct(E1,E2)    
+HomogeneousVectorBundle * FiltrationBundle := (E1,E2) -> tensor(E1,E2)    
 
-FiltrationBundle * FiltrationBundle := (E1,E2) -> tensorProduct(E1,E2)    
+FiltrationBundle * FiltrationBundle := (E1,E2) -> tensor(E1,E2)    
+
+-- ** is the usual Macaulay2 notation for tensor products
+HomogeneousVectorBundle ** HomogeneousVectorBundle := (E1,E2) -> tensor(E1,E2)
+FiltrationBundle ** HomogeneousVectorBundle := (E1,E2) -> tensor(E1,E2)
+HomogeneousVectorBundle ** FiltrationBundle := (E1,E2) -> tensor(E1,E2)
+FiltrationBundle ** FiltrationBundle := (E1,E2) -> tensor(E1,E2)
 
 
 
@@ -156,7 +157,7 @@ symmetricPower (ZZ,HomogeneousVectorBundle) := (n,E) -> (
     LX := sort toList ((set toList(1..rank X#"rootSystem")) - ((X#"parabolicSubgroup")#"parabolic")); 
     if n == 1 then return E;
     if n == 0 then return structureSheaf X;
-    if r == 1 then return tensorProduct(toList apply(1..n, i -> E));
+    if r == 1 then return tensor(toList apply(1..n, i -> E));
     if E#"irreducible" then (
         l := (E#"parabolicWeights")#0;
         if rank RP == 0 then Ttemp = new HashTable from {(l,1)} -- case of the complete flag
@@ -180,7 +181,7 @@ symmetricPower (ZZ,HomogeneousVectorBundle) := (n,E) -> (
         listSym := multipleSymmetricPower(n,E');
         for l in L do (
             l' := join(toList l, m - #l : 0);
-            ListBundles#(l') = tensorProduct (apply(l', i -> listSym#i));
+            ListBundles#(l') = tensor (apply(l', i -> listSym#i));
             );
         ListBundles = new HashTable from ListBundles;
         M := kunnethPartitions(n,m);
@@ -200,7 +201,7 @@ symmetricPower (ZZ,HomogeneousVectorBundle) := (n,E) -> (
             multipleSymmetricPower(n,homogeneousVectorBundle({(E#"weights")#i},{(E#"multiplicities")#i},X))
             );
         for l in L do (
-            ListBundles#l = tensorProduct (toList apply(0..#l-1, i -> (listSym#i)#(l#i)));
+            ListBundles#l = tensor (toList apply(0..#l-1, i -> (listSym#i)#(l#i)));
             );
         ListBundles = new HashTable from ListBundles;
         for l in L do (
@@ -295,7 +296,7 @@ multipleSymmetricPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
             L := apply(partitions(i,m), s -> conjugate s);
             for l in L do (
                 l' := join(toList l, m - #l : 0);
-                ListBundles#(l') = tensorProduct (apply(l', s -> (newResult#w)#s));
+                ListBundles#(l') = tensor (apply(l', s -> (newResult#w)#s));
                 );
             ListBundles = new HashTable from ListBundles;
             N := kunnethPartitions(i,m);
@@ -341,7 +342,7 @@ multipleSymmetricPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
             L := apply(partitions(i,m'), s -> conjugate s);
             for l in L do (
                 l' := join(toList l, m' - #l : 0);
-                ListBundles#(l') = tensorProduct (apply(l', s -> (newResult#w)#s));
+                ListBundles#(l') = tensor (apply(l', s -> (newResult#w)#s));
                 );
             ListBundles = new HashTable from ListBundles;
             N := kunnethPartitions(i,m');
@@ -360,7 +361,7 @@ multipleSymmetricPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
         S := homogeneousVectorBundle({},{},X);
         L := compositions(len,j);
         for l in L do (
-            S = S + tensorProduct (apply(toList(0..#l-1), s -> (powers#s)#(l#s)));
+            S = S + tensor (apply(toList(0..#l-1), s -> (powers#s)#(l#s)));
             );
         output = output | {S};
         );
@@ -377,7 +378,7 @@ exteriorPower (ZZ,HomogeneousVectorBundle) := o -> (n,E) -> (
     r := rank E;
     if n == r then return determinant E;
     if n > r then return homogeneousVectorBundle({},{},X);
-    if  n > r/2 then return tensorProduct(determinant E,exteriorPower(r-n,dual E));
+    if  n > r/2 then return tensor(determinant E,exteriorPower(r-n,dual E));
     R := X#"rootSystem";
     S := homogeneousVectorBundle({},{},X);
     RP := E#"rootSystem";
@@ -408,7 +409,7 @@ exteriorPower (ZZ,HomogeneousVectorBundle) := o -> (n,E) -> (
         listExt := multipleExteriorPower(n, E');
         for l in L do (
             l' := join(toList l, m - #l : 0);
-            ListBundles#(l') = tensorProduct (apply(toList l, i -> listExt#i));
+            ListBundles#(l') = tensor (apply(toList l, i -> listExt#i));
             );
         ListBundles = new HashTable from ListBundles;
         M := kunnethPartitions(n,m);
@@ -428,7 +429,7 @@ exteriorPower (ZZ,HomogeneousVectorBundle) := o -> (n,E) -> (
             multipleExteriorPower(n,homogeneousVectorBundle({(E#"weights")#i},{(E#"multiplicities")#i},X))
             );
         for l in L do (
-            ListBundles#l = tensorProduct (apply(toList(0..#l-1), i -> (listExt#i)#(l#i)));
+            ListBundles#l = tensor (apply(toList(0..#l-1), i -> (listExt#i)#(l#i)));
             );
         ListBundles = new HashTable from ListBundles;
         for l in L do (
@@ -540,7 +541,7 @@ multipleExteriorPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
             L := apply(partitions(i,m), s -> conjugate s);
             for l in L do (
                 l' := join(toList l, m - #l : 0);
-                ListBundles#(l') = tensorProduct (apply(l', s -> (newResult#w)#s));
+                ListBundles#(l') = tensor (apply(l', s -> (newResult#w)#s));
                 );
             ListBundles = new HashTable from ListBundles;
             N := kunnethPartitions(i,m);
@@ -586,7 +587,7 @@ multipleExteriorPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
             L := apply(partitions(i,m'), s -> conjugate s);
             for l in L do (
                 l' := join(toList l, m' - #l : 0);
-                ListBundles#(l') = tensorProduct (apply(l', s -> (newResult#w)#s));
+                ListBundles#(l') = tensor (apply(l', s -> (newResult#w)#s));
                 );
             ListBundles = new HashTable from ListBundles;
             N := kunnethPartitions(i,m');
@@ -605,7 +606,7 @@ multipleExteriorPower(ZZ, HomogeneousVectorBundle) := (k,B) -> (
         S := homogeneousVectorBundle({},{},X);
         L := compositions(len,j);
         for l in L do (
-            S = S + tensorProduct (apply(toList (0..#l-1), s -> (powers#s)#(l#s)));
+            S = S + tensor (apply(toList (0..#l-1), s -> (powers#s)#(l#s)));
             );
         output = output | {S};
         );
@@ -623,7 +624,7 @@ centralMemberWedge (ZZ,List) := (k,S) -> (
     X := (S#0)#"underlyingVariety";
     C := compositions(length S,k);
     V := homogeneousVectorBundle({},{},X);
-    F := apply(C, c -> tensorProduct(for i from 0 to length S - 1 list exteriorPower(c#i,S#i)));
+    F := apply(C, c -> tensor(for i from 0 to length S - 1 list exteriorPower(c#i,S#i)));
     filtrationBundle(select(F, f -> f != V),X)
     )
 
@@ -658,7 +659,7 @@ cokernelWedge (ZZ,HomogeneousVectorBundle,HomogeneousVectorBundle) := (k,A,B) ->
                 );
             );
         detC := homogeneousVectorBundle({weight(R,L)},{1},X);
-        return apply(kernelWedge(rC-k,dual B, dual A), f -> tensorProduct(detC,f));
+        return apply(kernelWedge(rC-k,dual B, dual A), f -> tensor(detC,f));
         );
     -- we build the exterior powers of B in a smart way
     -- we keep in memory the computations already done
@@ -667,7 +668,7 @@ cokernelWedge (ZZ,HomogeneousVectorBundle,HomogeneousVectorBundle) := (k,A,B) ->
     comp := compositions(2,k);
     output := {};
     for m in comp do (
-        output = output | {tensorProduct(outputA#(m#0),outputB#(m#1))};
+        output = output | {tensor(outputA#(m#0),outputB#(m#1))};
         );
     return output;
     )
@@ -703,7 +704,7 @@ kernelWedge (ZZ,HomogeneousVectorBundle,HomogeneousVectorBundle) := (k,B,C) -> (
                 );
             );
         detA := homogeneousVectorBundle({weight(R,L)},{1},X);
-        return apply(cokernelWedge(rA-k,dual B, dual C), f -> tensorProduct(detA,f));
+        return apply(cokernelWedge(rA-k,dual B, dual C), f -> tensor(detA,f));
         );
     -- we build the exterior powers of B in a smart way
     -- we keep in memory the computations already done
@@ -712,7 +713,7 @@ kernelWedge (ZZ,HomogeneousVectorBundle,HomogeneousVectorBundle) := (k,B,C) -> (
     comp := compositions(2,k);
     output := {};
     for m in comp do (
-        output = output | {tensorProduct(outputB#(m#0),outputC#(m#1))};
+        output = output | {tensor(outputB#(m#0),outputC#(m#1))};
         );
     return output;
     )
@@ -725,7 +726,7 @@ exteriorPower (ZZ,FiltrationBundle) := o -> (n,E) -> (
     if n == 1 then return E;
     if n > r then return homogeneousVectorBundle({},{},X);
     if n == r then return determinant E;
-    if  n > r/2 then return tensorProduct(exteriorPower(r-n,dual E),determinant E);
+    if  n > r/2 then return tensor(exteriorPower(r-n,dual E),determinant E);
     centralMemberWedge (n,E#"factors")
     )
 
@@ -743,7 +744,7 @@ multipleExteriorPower(ZZ, FiltrationBundle) := (k,B) -> (
     S = apply(S, s -> multipleExteriorPower(k,s)); -- I do all the heavy computations here
     for j from 2 to k do (
         C := compositions(length S,j);
-        F := apply(C, c -> tensorProduct(for i from 0 to length S - 1 list (S#i)_(c#i)));
+        F := apply(C, c -> tensor(for i from 0 to length S - 1 list (S#i)_(c#i)));
         output = output | {filtrationBundle(F,X)};
         );
     output
@@ -769,10 +770,10 @@ koszul (HomogeneousVariety,HomogeneousVectorBundle) := (X,F) -> (
         -- one more step of the same recursion instead of a separate computation
         extTemp := multipleExteriorPower(floor(r/2),F);
         for i from 1 to floor((r-1)/2) do (
-            S = S|{tensorProduct(extTemp#i,D)};
+            S = S|{tensor(extTemp#i,D)};
             S' = {dual extTemp#i}|S';
             );
-        if even r then S = S|{tensorProduct(extTemp#(lift(r/2,ZZ)),D)}|S';
+        if even r then S = S|{tensor(extTemp#(lift(r/2,ZZ)),D)}|S';
         if odd r then S = S|S';
         F#"koszul" = reverse S;
         return F#"koszul";
