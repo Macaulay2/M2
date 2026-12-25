@@ -1044,8 +1044,6 @@ then gfan_version=`gfan _version | head -2 | tail -1 | sed 's/gfan//'`
            BUILD_gfan=yes])
 else AC_MSG_RESULT([no, will build])
      BUILD_gfan=yes
-     dnl we'll also build cddlib until gfan can find its files in /usr/include instead of in /usr/include/cdd
-     BUILD_cddlib=yes
 fi
 
 AC_MSG_CHECKING(whether the package lrs is installed)

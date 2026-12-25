@@ -39,6 +39,12 @@ Description: Build gfan on a wider variety of systems
  The existing vectorize= switch, which previously set the same value in
  both of its branches, now turns it back on.
  .
+ Missing includes: three files used std::is_trivial, std::stringstream
+ and std::inserter without including <type_traits>, <sstream> and
+ <iterator>, relying on other standard headers to pull them in.  The
+ libc++ in Homebrew's LLVM 23 no longer does, so gfan failed to compile
+ with Homebrew's clang.
+ .
  One change is not a build fix but was made along the way: virtual
  destructors for EnumerationTarget and EnumerationAlgorithm, which are
  deleted through base class pointers.
@@ -46,8 +52,9 @@ Description: Build gfan on a wider variety of systems
  Verified by building and running the gfan test suite (50/50) on Ubuntu
  18.04, 20.04, 22.04, 24.04 and 25.04 (GCC 7.5 through 14.2), Rocky Linux
  8 (GCC 8.5), macOS 26 on arm64, and with clang.
-Author: Doug Torrance <dtorrance9@gatech.edu>, Claude Opus 5 <noreply@anthropic.com>
-Last-Update: 2026-08-13
+Author: Doug Torrance <dtorrance9@gatech.edu>
+Author: Claude Opus 5 <noreply@anthropic.com>
+Last-Update: 2026-12-20
 diff --git gfan0.8beta/Makefile gfan0.8beta/Makefile
 index 1d5fad9..e64e65d 100644
 --- gfan0.8beta/Makefile
@@ -111,6 +118,18 @@ index 1d5fad9..e64e65d 100644
  # Define suffixes to make the program compile on legolas.imf.au.dk :
  .SUFFIXES: .o .cpp .c
  
+diff --git gfan0.8beta/src/app_anton.h gfan0.8beta/src/app_anton.h
+index 082d8ab..ad9756b 100644
+--- gfan0.8beta/src/app_anton.h
++++ gfan0.8beta/src/app_anton.h
+@@ -7,6 +7,7 @@
+ #include <set>
+ #include <algorithm>
+ #include <memory>
++#include <iterator>
+ #include "parser.h"
+ #include "gfanapplication.h"
+ #include "linalg.h"
 diff --git gfan0.8beta/src/app_components.cpp gfan0.8beta/src/app_components.cpp
 index 407c23e..a42efea 100644
 --- gfan0.8beta/src/app_components.cpp
@@ -269,10 +288,18 @@ index b0bd187..650b74a 100644
    virtual void enumerate(const PolynomialSet &groebnerBasis){}
  };
 diff --git gfan0.8beta/src/gfanlib_circuittableint.h gfan0.8beta/src/gfanlib_circuittableint.h
-index 6078a36..9698a3a 100644
+index 6078a36..c6769df 100644
 --- gfan0.8beta/src/gfanlib_circuittableint.h
 +++ gfan0.8beta/src/gfanlib_circuittableint.h
-@@ -318,6 +318,7 @@ public:
+@@ -16,6 +16,7 @@
+ #include <iostream>
+ #include <iomanip>
+ #include <algorithm>
++#include <type_traits>
+ #include "gfanlib_frequencytable.h"
+ 
+ namespace gfan{
+@@ -318,6 +319,7 @@ public:
  	friend bool operator<(CircuitTableIntPOD const &a, CircuitTableIntPOD const &b){return a.v<b.v;}
  	friend bool operator<=(CircuitTableIntPOD const &a, CircuitTableIntPOD const &b){return a.v<=b.v;}
  	friend bool operator==(CircuitTableIntPOD const &a, CircuitTableIntPOD const &b){return a.v==b.v;}
@@ -396,6 +423,18 @@ index f54d7aa..8d5f29a 100644
  
  // DELETE?
  class ResourceInvariant
+diff --git gfan0.8beta/src/gfanlib_paralleltraverser.cpp gfan0.8beta/src/gfanlib_paralleltraverser.cpp
+index 757e010..402f248 100644
+--- gfan0.8beta/src/gfanlib_paralleltraverser.cpp
++++ gfan0.8beta/src/gfanlib_paralleltraverser.cpp
+@@ -11,6 +11,7 @@
+ #include <utility>	//anders
+ #include <mutex>
+ #include <cassert>
++#include <sstream>
+ 
+ #include "gfanlib_paralleltraverser.h"
+ #include "interrupt.h"                  // Added by Anders
 diff --git gfan0.8beta/src/log.h gfan0.8beta/src/log.h
 index 008b020..2a197f4 100644
 --- gfan0.8beta/src/log.h
