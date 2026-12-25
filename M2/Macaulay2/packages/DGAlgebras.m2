@@ -294,9 +294,10 @@ freeDGAlgebra (Ring,List) := opts -> (R,degList) -> (
             | "Pass Variable => \"<fresh base name>\" (or an explicit list of symbols) to freeDGAlgebra / koszulComplexDGA to avoid the clash.");
    );
    A#(symbol diff) = {};
-   -- Handle empty degree list: build a trivial polynomial ring over R with no T-generators.
+   -- With no generators, specify the grading explicitly: the base lies in homological degree zero.
    if #degList == 0 then (
-      A#(symbol natural) = R[varsList, Join => false];
+      A#(symbol natural) = R[varsList, Join => false, DegreeRank => 1 + degreeLength R,
+         DegreeMap => (d -> prepend(0,d)), DegreeLift => (d -> drop(d,1))];
    )
    else if isHomogeneous R then (
       -- make sure the degree list has the right form.
@@ -309,7 +310,7 @@ freeDGAlgebra (Ring,List) := opts -> (R,degList) -> (
    A#(symbol isHomogeneous) = false;
    A.natural.cache = new CacheTable;
    if #degList == 0 then
-      A.natural.cache#(symbol basisAlgebra) = (A.ring)[varsList, Join => false, DegreeMap => (d -> {0}), MonomialOrder => GRevLex]
+      A.natural.cache#(symbol basisAlgebra) = (A.ring)[varsList, Join => false, DegreeRank => 1, DegreeMap => (d -> {0}), MonomialOrder => GRevLex]
    else
       A.natural.cache#(symbol basisAlgebra) = (A.ring)[varsList, Join => false, DegreeMap => (d -> {0}), MonomialOrder => GRevLex, Degrees => apply(degList, i -> {first i}), SkewCommutative => select(toList(0..(#degList-1)), i -> odd first degList#i)];
    use A.natural;
@@ -741,25 +742,26 @@ expandGeomSeries (List,ZZ) := (fList,n) -> (
    homVar := first gens A;
    B := A/ideal (homVar^(n+1));
    phi := map(B,A);
-   substitute(product apply(fList, f -> sum apply(n,i -> phi(f)^i)),A)
+   substitute(product apply(fList, f -> sum apply(n+1,i -> phi(f)^i)),A)
 )
 
 deviationsToPoincare = method(Options=>{DegreeLimit=>0})
 deviationsToPoincare HashTable := opts -> devHash -> (
    S := getSymbol("S");
    T := getSymbol("T");
-   pairsDevHash := pairs devHash;
-   if instance(first first pairsDevHash, Sequence) then pairsDevHash = apply(pairsDevHash, p -> (p#0#0,p#0#1,p#1));
-   numTVars := #(first pairsDevHash) - 3;
-   tVars := toList (T_0..T_numTVars);
-   n := opts.DegreeLimit;
-   n = max(n,max apply(pairsDevHash, p -> first p));
-   A := ZZ[S,tVars];
-   B := A/ideal (first gens A)^(n+1);
-   tVars = drop(gens B,1);
-   powerFunc := p -> if numTVars == -1 then 1_B else product apply(#(p#1), i -> (tVars#i)^(p#1#i));
-   product apply(pairsDevHash, p -> if even first p then (expandGeomSeries((first gens B)^(first p)*(powerFunc p),n))^(last p)
-                                                    else (1+((first gens B)^(first p)*(powerFunc p)))^(last p))
+   -- Each entry records the homological degree, internal degrees and multiplicity.
+   data := apply(pairs devHash, (key,m) ->
+       if instance(key,Sequence) then (key#0,key#1,m) else (key,{},m));
+   numInternal := if #data == 0 then 0 else #(data#0#1);
+   n := max(prepend(opts.DegreeLimit,apply(data,first)));
+   A := ZZ[S,apply(numInternal,i -> T_i)];
+   B := A/ideal (A_0^(n+1));
+   1_B * product(data, entry -> (
+       (h,internal,multiplicity) := entry;
+       mon := B_(prepend(h,internal));
+       factor := if even h then expandGeomSeries(mon,n) else 1_B+mon;
+       factor^multiplicity
+   ))
 )
 
 torAlgebra = method(TypicalValue=>Ring, Options=>{GenDegreeLimit=>infinity,RelDegreeLimit=>infinity})
@@ -2321,16 +2323,24 @@ koszulComplexDGM (DGAlgebra, Module) := (A, M) -> (
 -- m * e_i in M.natural. Used by moduleDifferential's general path.
 moduleBasisPairs = (M, n) -> (
     A := M.dgAlgebra;
+    monomialsByDegree := new MutableHashTable;
     numGens := rank M.natural;
     flatten apply(numGens, i -> (
         di := first M.Degrees#i;
         needed := n - di;
         if needed < 0 then {}
         else (
-            mons := flatten entries getBasis(needed, A);
-            apply(mons, m -> (i, m))
+            if not monomialsByDegree#?needed then
+                monomialsByDegree#needed = flatten entries getBasis(needed, A);
+            apply(monomialsByDegree#needed, m -> (i, m))
         )
     ))
+)
+
+-- Group basis positions by module generator, retaining the original row indices.
+moduleCoefficientRows = pairs -> (
+    byGen := partition(k -> first pairs#k, toList(0 ..< #pairs));
+    applyValues(byGen, rows -> (rows, matrix{apply(rows, k -> last pairs#k)}))
 )
 
 -- moduleLeibniz(M, i, m): the Leibniz differential of the basis element
@@ -2401,13 +2411,7 @@ moduleDifferential (ZZ, DGModule) := (n, M) -> (
         return r1;
     );
     numNatGens := rank M.natural;
-    -- Group target pairs by generator index j; keep original column index.
-    tgtByGen := new MutableHashTable;
-    scan(numNatGens, j -> tgtByGen#j = {});
-    scan(numTgt, k -> (
-        (j, mp) := targetPairs#k;
-        tgtByGen#j = append(tgtByGen#j, (k, mp));
-    ));
+    tgtByGen := moduleCoefficientRows targetPairs;
     mat := mutableMatrix(R, numTgt, numSrc);
     scan(numSrc, c -> (
         (i, m) := sourcePairs#c;
@@ -2415,14 +2419,12 @@ moduleDifferential (ZZ, DGModule) := (n, M) -> (
         dbList := entries db;
         scan(numNatGens, j -> (
             fj := dbList#j;
-            if fj == 0 then return;
-            rowsForJ := tgtByGen#j;
-            if #rowsForJ == 0 then return;
-            tgtMonsJ := apply(rowsForJ, pr -> pr#1);
-            coefMat := (coefficients(matrix{{fj}}, Monomials => matrix{tgtMonsJ}))#1;
+            if fj == 0 or not tgtByGen#?j then return;
+            (rowsForJ, tgtMonsJ) := tgtByGen#j;
+            coefMat := (coefficients(matrix{{fj}}, Monomials => tgtMonsJ))#1;
             coefMatR := sub(coefMat, R);
             scan(#rowsForJ, idx -> (
-                rowIdx := (rowsForJ#idx)#0;
+                rowIdx := rowsForJ#idx;
                 cij := coefMatR_(idx, 0);
                 if cij != 0 then mat_(rowIdx, c) = cij;
             ));
@@ -2780,7 +2782,13 @@ isMinimalSemifreeResolution DGModule := M -> (
     -- (1) Augmentation-ideal check.
     killT := map(R, A.natural,
         matrix{apply(numgens A.natural, i -> 0_R)});
-    mR := if numgens R > 0 then ideal vars R else ideal 0_R;
+    -- The augmentation kills the variables at every level of a polynomial tower.
+    mR := ideal 0_R;
+    C := R;
+    while (instance(C, PolynomialRing) or instance(C, QuotientRing)) and not isField C do (
+        mR = mR + sub(ideal vars C, R);
+        C = coefficientRing C;
+    );
     augIsZero := f -> (
         if f == 0 then true
         else (killT f) % mR == 0
@@ -2837,12 +2845,12 @@ minimizeDGModule DGModule := M -> (
     A := M.dgAlgebra;
     R := A.ring;
     kk := coefficientRing R;
-    -- Test if an A.natural element lifts to a nonzero scalar in kk.
+    -- The coefficient ring of a polynomial tower can itself have nonunits.
     asScalarUnit := u -> (
         if u == 0 then return null;
         v := null;
         try (v = lift(u, kk)) else return null;
-        if v == 0 then null else v
+        if isUnit v then v else null
     );
     -- Find the first (i, j, u) where M.diff#j has scalar unit u on row i.
     findPair := M0 -> (
@@ -2860,31 +2868,17 @@ minimizeDGModule DGModule := M -> (
     -- then drop e_i and e_j.
     absorbPair := (M0, i, j, u) -> (
         uInvA := sub(1_kk / u, A.natural);
-        djVec := M0.diff#j;
-        -- Step 1: modify same-deg generators (any l != j with c_{l,i} != 0).
-        modifiedDiffs := apply(#M0.diff, l -> (
-            if l == i or l == j then null  -- to be dropped
-            else (
-                cLI := (entries M0.diff#l)#i;
-                if cLI == 0 then M0.diff#l
-                else M0.diff#l - (cLI * uInvA) * djVec
-            )
-        ));
-        -- Step 2: drop both i and j from generator list and from rows.
-        keepIdx := select(toList(0..#M0.diff - 1), k -> k != i and k != j);
-        newDegs := apply(keepIdx, k -> M0.Degrees#k);
-        Mnew := freeDGModule(A, newDegs);
-        translateVec := v -> (
-            if v == 0 then return 0_(Mnew.natural);
-            ents := entries v;
-            sum apply(#keepIdx, newIdx -> (
-                oldIdx := keepIdx#newIdx;
-                e := ents#oldIdx;
-                if e == 0 then 0_(Mnew.natural)
-                else e * (Mnew.natural)_newIdx
-            ))
-        );
-        setDiff(Mnew, apply(keepIdx, k -> translateVec modifiedDiffs#k));
+        pivotColumn := M0.diff#j;
+        keepIdx := select(toList(0..#M0.diff-1), k -> k != i and k != j);
+        Mnew := freeDGModule(A, apply(keepIdx, k -> M0.Degrees#k));
+        -- Clear row i with the pivot column, then project onto the surviving generators.
+        projection := map(Mnew.natural, M0.natural, (id_(M0.natural))^keepIdx);
+        setDiff(Mnew, apply(keepIdx, k -> (
+            column := M0.diff#k;
+            coefficient := column_i;
+            if coefficient != 0 then column = column - (coefficient * uInvA) * pivotColumn;
+            projection column
+        )));
         Mnew
     );
     Mcur := M;
@@ -3089,76 +3083,68 @@ displayModuleBlockDiff (DGModule, List, List) := (M, srcLbl, tgtLbl) -> (
 -- below convert between Vectors in M.natural and their coefficient
 -- columns over A.ring in that basis.
 -------------------------------------------------------------------------
--- moduleCoefficients(M, v, n): column vector over A.ring of coefficients
--- of v (a Vector in M.natural, assumed at hom-degree n) in the F_n basis.
+-- Express each vector as a column in the same ordered basis of pairs.
+moduleCoefficientMatrix = (M, vectors, pairs) -> (
+    R := M.ring;
+    cols := mutableMatrix(R, #pairs, #vectors);
+    vEntries := apply(vectors, v -> if v == 0 then null else entries v);
+    rowsByGen := moduleCoefficientRows pairs;
+    scan(keys rowsByGen, i -> (
+        (rows, mons) := rowsByGen#i;
+        active := select(toList(0 ..< #vectors), j -> vEntries#j =!= null and vEntries#j#i != 0);
+        if #active > 0 then (
+            polys := matrix{apply(active, j -> vEntries#j#i)};
+            coeffs := sub((coefficients(polys, Monomials => mons))#1, R);
+            scan(#rows, r -> scan(#active, c -> cols_(rows#r,active#c) = coeffs_(r,c)));
+        );
+    ));
+    matrix cols
+)
+
 moduleCoefficients = method()
 moduleCoefficients (DGModule, Vector, ZZ) := (M, v, n) -> (
     if not isFreeModule M.natural then
         error "moduleCoefficients: requires a free DGModule (freeDGModule output).";
-    A := M.dgAlgebra;
-    R := A.ring;
-    pairs := moduleBasisPairs(M, n);
-    if #pairs == 0 then return map(R^0, R^1, 0);
-    vEntries := entries v;
-    numNatGens := rank M.natural;
-    byGen := new MutableHashTable;
-    scan(numNatGens, i -> byGen#i = {});
-    scan(#pairs, k -> (
-        (i, mon) := pairs#k;
-        byGen#i = append(byGen#i, (k, mon));
-    ));
-    col := mutableMatrix(R, #pairs, 1);
-    scan(numNatGens, i -> (
-        fi := vEntries#i;
-        if fi == 0 then return;
-        rows := byGen#i;
-        if #rows == 0 then return;
-        tgtMons := apply(rows, pr -> pr#1);
-        coefMat := (coefficients(matrix{{fi}}, Monomials => matrix{tgtMons}))#1;
-        coefMatR := sub(coefMat, R);
-        scan(#rows, idx -> (
-            rowIdx := (rows#idx)#0;
-            col_(rowIdx, 0) = coefMatR_(idx, 0);
-        ));
-    ));
-    matrix col
+    moduleCoefficientMatrix(M, {v}, moduleBasisPairs(M,n))
 )
 
--- moduleFromCoefficients(M, col, n): reconstitute a Vector in M.natural
--- (at hom-degree n) from a column vector of A.ring coefficients.
+-- Recover all vectors using the same ordered basis as the coefficient matrix.
+moduleVectorsFromCoefficients = (M, cols, pairs) -> (
+    if #pairs == 0 then return toList(numcols(cols) : 0_(M.natural));
+    basisVectors := apply(pairs, (i,m) -> m * (M.natural)_i);
+    apply(numcols cols, c -> sum(#pairs, r -> (
+        a := cols_(r,c);
+        if a == 0 then 0_(M.natural) else a * basisVectors#r)))
+)
+
 moduleFromCoefficients = method()
 moduleFromCoefficients (DGModule, Matrix, ZZ) := (M, col, n) -> (
     if not isFreeModule M.natural then
         error "moduleFromCoefficients: requires a free DGModule.";
-    pairs := moduleBasisPairs(M, n);
+    pairs := moduleBasisPairs(M,n);
     if #pairs == 0 then return 0_(M.natural);
-    natGens := apply(rank M.natural, i -> (M.natural)_i);
-    sum apply(#pairs, k -> (
-        (i, mon) := pairs#k;
-        c := col_(k, 0);
-        if c == 0 then 0_(M.natural) else c * mon * natGens#i
-    ))
+    first moduleVectorsFromCoefficients(M, col_{0}, pairs)
 )
 
 -- diff(M, v): apply the DG module differential to a Vector v in M.natural.
 -- Uses Leibniz directly (no basis reconstruction needed).
-diff (DGModule, Vector) := (M, v) -> (
+moduleVectorDifferential = (M, v) -> (
     A := M.dgAlgebra;
-    vEntries := entries v;
-    numGens := rank M.natural;
-    natGens := apply(numGens, i -> (M.natural)_i);
-    sum apply(numGens, i -> (
-        fi := vEntries#i;
-        if fi == 0 then 0_(M.natural)
-        else (
-            term1 := polyDifferential(A, fi) * natGens#i;
-            signExp := first degree fi;
-            sign := if odd signExp then -1 else 1;
-            term2 := sign * fi * M.diff#i;
-            term1 + term2
+    result := 0_(M.natural);
+    -- For a quotient, entries are indexed by its presentation generators.
+    scanPairs(entries v, (i, fi) -> if fi != 0 then (
+        result = result + polyDifferential(A, fi) * (M.natural)_i;
+        if M.diff#i != 0 then (
+            -- Apply the Leibniz sign to each homological-degree summand.
+            signed := if isHomogeneous fi then
+                (if odd first degree fi then -fi else fi)
+                else sum(terms fi, t -> if odd first degree t then -t else t);
+            result = result + signed * M.diff#i
         )
-    ))
+    ));
+    result
 )
+diff (DGModule, Vector) := moduleVectorDifferential
 
 
 -------------------------------------------------------------------------
@@ -3171,8 +3157,6 @@ diff (DGModule, Vector) := (M, v) -> (
 getBoundaryPreimage (DGModule, List) := (M, boundaryList) -> (
     if not isFreeModule M.natural then
         error "getBoundaryPreimage DGModule: requires a free DGModule.";
-    A := M.dgAlgebra;
-    R := A.ring;
     nonzeros := select(boundaryList, b -> b != 0);
     if nonzeros == {} then return (true, boundaryList);
     homDegree := first degree first nonzeros;
@@ -3183,26 +3167,17 @@ getBoundaryPreimage (DGModule, List) := (M, boundaryList) -> (
         -- No basis at this degree => only zero can be a boundary.
         return (true, apply(#boundaryList, i -> 0_(M.natural)));
     );
-    coefCols := apply(boundaryList, b ->
-        if b == 0 then map(R^(#srcPairs), R^1, 0) else moduleCoefficients(M, b, homDegree)
-    );
-    boundaryMat := matrix {coefCols};
+    boundaryMat := moduleCoefficientMatrix(M, boundaryList, srcPairs);
     dnplus1 := moduleDifferential(homDegree + 1, M);
-    -- Align boundaryMat's target with dnplus1's target so that // sees
-    -- a common graded target (moduleCoefficients builds an ungraded
-    -- R^(#srcPairs) by default; retarget it to R^(tgtDegs) of dn).
+    -- Put the coefficient columns in the graded module of chains before division.
     dn := moduleDifferential(homDegree, M);
     boundaryMat = map(source dn, source boundaryMat, boundaryMat);
     liftMat := boundaryMat // dnplus1;
     residual := boundaryMat - dnplus1 * liftMat;
     if residual != 0 then (
-        residueVectors := apply(numcols boundaryMat, j ->
-            moduleFromCoefficients(M, residual_{j}, homDegree));
-        return (false, residueVectors);
+        return (false, moduleVectorsFromCoefficients(M,residual,srcPairs));
     );
-    preimages := apply(numcols boundaryMat, j ->
-        moduleFromCoefficients(M, liftMat_{j}, homDegree + 1));
-    (true, preimages)
+    (true, moduleVectorsFromCoefficients(M,liftMat,moduleBasisPairs(M,homDegree+1)))
 )
 
 getBoundaryPreimage (DGModule, Vector) := (M, b) -> (
@@ -3263,7 +3238,7 @@ moduleMultMap (DGModule, RingElement) := (M, z) -> (
     if z == 0 then
         return map(cxM, cxM, i -> map(cxM_i, cxM_i, 0), Degree => 0);
     d := first degree z;
-    cxM2 := cxM ** R^(-(drop(degree z, 1)));
+    cxM2 := cxM ** R^{-drop(degree z, 1)};
     buildDegMap := i -> (
         srcPairs := moduleBasisPairs(M, i);
         tgtPairs := moduleBasisPairs(M, i + d);
@@ -3271,24 +3246,17 @@ moduleMultMap (DGModule, RingElement) := (M, z) -> (
         srcMod := cxM2_i;
         if #srcPairs == 0 or #tgtPairs == 0 then
             return map(tgtMod, srcMod, 0);
-        tgtByGen := new MutableHashTable;
-        scan(rank M.natural, j -> tgtByGen#j = {});
-        scan(#tgtPairs, k -> (
-            (j, mp) := tgtPairs#k;
-            tgtByGen#j = append(tgtByGen#j, (k, mp));
-        ));
+        tgtByGen := moduleCoefficientRows tgtPairs;
         mat := mutableMatrix(R, #tgtPairs, #srcPairs);
         scan(#srcPairs, c -> (
             (j, mon) := srcPairs#c;
             zMon := z * mon;
-            if zMon == 0 then return;
-            rows := tgtByGen#j;
-            if #rows == 0 then return;
-            tgtMonsJ := apply(rows, pr -> pr#1);
-            coefMat := (coefficients(matrix{{zMon}}, Monomials => matrix{tgtMonsJ}))#1;
+            if zMon == 0 or not tgtByGen#?j then return;
+            (rows, tgtMonsJ) := tgtByGen#j;
+            coefMat := (coefficients(matrix{{zMon}}, Monomials => tgtMonsJ))#1;
             coefMatR := sub(coefMat, R);
             scan(#rows, idx -> (
-                rowIdx := (rows#idx)#0;
+                rowIdx := rows#idx;
                 cij := coefMatR_(idx, 0);
                 if cij != 0 then mat_(rowIdx, c) = cij;
             ));
@@ -4041,13 +4009,7 @@ toComplexMap (DGModuleMap, ZZ) := opts -> (f, n) -> (
     numTgt := #tgtPairs;
     -- Precompute f(e_i) as Vectors in N.natural.
     fImages := apply(rank M.natural, i -> f.natural * (M.natural)_i);
-    -- Group target pairs by N-generator index.
-    tgtByGen := new MutableHashTable;
-    scan(rank N.natural, j -> tgtByGen#j = {});
-    scan(numTgt, k -> (
-        (j, mp) := tgtPairs#k;
-        tgtByGen#j = append(tgtByGen#j, (k, mp));
-    ));
+    tgtByGen := moduleCoefficientRows tgtPairs;
     mat := mutableMatrix(R, numTgt, numSrc);
     scan(numSrc, c -> (
         (i, mon) := srcPairs#c;
@@ -4056,14 +4018,12 @@ toComplexMap (DGModuleMap, ZZ) := opts -> (f, n) -> (
         imgEntries := entries imgVec;
         scan(rank N.natural, j -> (
             fj := imgEntries#j;
-            if fj == 0 then return;
-            rowsForJ := tgtByGen#j;
-            if #rowsForJ == 0 then return;
-            tgtMonsJ := apply(rowsForJ, pr -> pr#1);
-            coefMat := (coefficients(matrix{{fj}}, Monomials => matrix{tgtMonsJ}))#1;
+            if fj == 0 or not tgtByGen#?j then return;
+            (rowsForJ, tgtMonsJ) := tgtByGen#j;
+            coefMat := (coefficients(matrix{{fj}}, Monomials => tgtMonsJ))#1;
             coefMatR := sub(coefMat, R);
             scan(#rowsForJ, idx -> (
-                rowIdx := (rowsForJ#idx)#0;
+                rowIdx := rowsForJ#idx;
                 cij := coefMatR_(idx, 0);
                 if cij != 0 then mat_(rowIdx, c) = cij;
             ));
@@ -4827,26 +4787,7 @@ DGModule / DGSubmodule := (M, S) -> dgQuotientModule(M, S)
 -- (a list of columns in Q.natural), and .dgAlgebra.  Used by
 -- isWellDefined DGModuleMap to verify chain-map conditions when source
 -- or target is a DGQuotientModule.
-diff (DGQuotientModule, Vector) := (Q, v) -> (
-    A := Q.dgAlgebra;
-    vEntries := entries v;
-    -- Use #vEntries (= presentation generator count) rather than rank,
-    -- which would try codim on a cokernel module and may fail over
-    -- non-affine graded ambients.
-    numGens := #vEntries;
-    natGens := apply(numGens, i -> (Q.natural)_i);
-    sum apply(numGens, i -> (
-        fi := vEntries#i;
-        if fi == 0 then 0_(Q.natural)
-        else (
-            term1 := polyDifferential(A, fi) * natGens#i;
-            signExp := first degree fi;
-            sign := if odd signExp then -1 else 1;
-            term2 := sign * fi * Q.diff#i;
-            term1 + term2
-        )
-    ))
-)
+diff (DGQuotientModule, Vector) := moduleVectorDifferential
 
 ambient DGQuotientModule := Q -> Q.ambient
 subDGModule = method()
