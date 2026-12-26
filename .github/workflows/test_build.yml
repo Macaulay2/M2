@@ -164,7 +164,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DBUILD_NATIVE=OFF \
             -DCMAKE_PREFIX_PATH="`brew --prefix`;`brew --prefix libffi`" \
             -DCMAKE_INSTALL_PREFIX=/usr \
-            --debug-trycompile
+            --debug-trycompile -DBUILD_PROGRAMS=cohomcalg
 
       - name: Build libraries using Ninja
         if: matrix.build-system == 'cmake'
@@ -194,7 +194,7 @@ jobs:
         if: matrix.build-system == 'autotools'
         run: |
           ../../autogen.sh
-          ../../configure --with-system-gc --with-fplll
+          ../../configure --with-system-gc --with-fplll --enable-build-libraries=cohomcalg
 
       - name: Build libraries using Make
         if: matrix.build-system == 'autotools'

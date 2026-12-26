@@ -830,8 +830,8 @@ _ADD_COMPONENT_DEPENDENCY(programs 4ti2 "gmp;glpk" 4TI2)
 # https://github.com/BenjaminJurke/cohomCalg
 # cohomCalg is used by the package CohomCalg
 ExternalProject_Add(build-cohomcalg
-  URL               ${M2_SOURCE_URL}/cohomCalg-0.32.tar.gz
-  URL_HASH          SHA256=367c52b99c0b0a4794b215181439bf54abe4998872d3ef25d793bc13c4d40e42
+  URL               https://github.com/BenjaminJurke/cohomCalg/archive/refs/tags/v0.50.tar.gz
+  URL_HASH          SHA256=e59f4bf69b6d10cbc1349d0e2f41bc4bc455f6f39ae865ebbc65cf4206e97a85
   PREFIX            libraries/cohomcalg
   SOURCE_DIR        libraries/cohomcalg/build
   DOWNLOAD_DIR      ${CMAKE_SOURCE_DIR}/BUILD/tarfiles
