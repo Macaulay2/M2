@@ -2,7 +2,9 @@ SUBMODULE = true
 # LIBNAME = flint2
 HOMEPAGE = http://flintlib.org
 URL = https://github.com/flintlib/flint
-VERSION = 3.6.0
+VERSION = 3.7.0-dev
+# Inverse incomplete gamma and beta functions (flintlib/flint#3020).
+GIT_REF = 5fdee48df04f63c4aa9e63dc007edc1df5ab10b9
 # PATCHFILE = @abs_srcdir@/patch-$(VERSION)
 PARALLEL = yes
 
@@ -14,7 +16,7 @@ ifeq (@DEBUG@,yes)
 CONFIGOPTIONS += --enable-assert
 CFLAGS += -O0 -fno-unroll-loops 
 endif
-CFLAGS += -std=c90 -pedantic-errors
+CFLAGS += -std=c11 -pedantic-errors
 
 PRECONFIGURE = ./bootstrap.sh
 ifeq (@SHARED@,no)

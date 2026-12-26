@@ -65,7 +65,12 @@ doc ///
   Description
     Text
       This is the inverse of @TO regularizedBeta@ with respect to the first
-      argument.
+      argument.  The shape parameters @TT "a"@ and @TT "b"@ must be finite
+      and positive, and @TT "y"@ must lie in the interval from zero to one.
+      At @TT "y = 0"@ the result is zero, and at @TT "y = 1"@ it is one.
+      The result has the minimum precision of the arguments.  FLINT computes
+      an enclosure and an error is reported if it cannot determine the result
+      at that precision.
     Example
       regularizedBeta(1/2, 3, 4)
       inverseRegularizedBeta(oo, 3, 4)
