@@ -13,13 +13,15 @@ needs "indeterminates.m2" -- runLengthEncode
 PolynomialRing = new Type of EngineRing
 PolynomialRing.synonym = "polynomial ring"
 PolynomialRing#AfterPrint = R -> (
-    class R,
-    if #R.monoid.Options.SkewCommutative > 0
-    then (", ", #R.monoid.Options.SkewCommutative, " skew commutative variable(s)"),
-    if #R.monoid.Options.WeylAlgebra > 0
-    then (", ", #R.monoid.Options.WeylAlgebra, " differential variable(s)"),
-    if R.?homogenize then (" and one homogenizing variable")
+    -- access M via `monoid` method so this AfterPrint can be used with any ring class that supports it.
+    M := monoid R;
+    (
+        class R,
+        if #M.Options.SkewCommutative > 0 then (", ", #M.Options.SkewCommutative, " skew commutative variable(s)"),
+        if #M.Options.WeylAlgebra > 0 then (", ", #M.Options.WeylAlgebra, " differential variable(s)"),
+        if R.?homogenize then (" and one homogenizing variable")
     )
+)
 
 isPolynomialRing = method(TypicalValue => Boolean)
 isPolynomialRing Thing := x -> false
@@ -134,11 +136,18 @@ newWeylAlgebra = (S, R, RWeyl, M, MWeyl, num) -> (
     if any(xvars, dvars, (x, dx) -> dx < x) then error "WeylAlgebra: expected differential variables to occur to the right of their variables";
     --
     RM := new PolynomialRing from rawWeylAlgebra(S, xvars, dvars, hvar);
-    RM.xvars = xvars; RM.dvars = dvars;
+    RM.xvars = xvars;
+    RM.dvars = dvars;
     if hvar != -1 then RM.homogenize = hvar;
-    addHook(RM, QuotientRingHook, S -> (S.xvars = xvars; S.dvars = dvars));
     RM.WeylAlgebra = pack_2 mingle(xvars, dvars);
-    RM)
+    addHook(RM, QuotientRingHook, S -> (
+        S.xvars = xvars;
+        S.dvars = dvars;
+        -- todo: should S get RM.WeylAlgebra if present as well?
+        if hvar != -1 then S.homogenize = hvar;
+    ));
+    RM
+)
 
 -----------------------------------------------------------------------------
 -- Main polynomial ring constructor

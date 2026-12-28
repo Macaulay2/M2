@@ -55,8 +55,7 @@ expression QuotientRing := S -> (
     if hasAttribute(S, ReverseDictionary)
     then expression getAttribute(S, ReverseDictionary)
     else new Divide from { unhold expression ambient S, unhold expression printRels S })
--- TODO: add AfterPrint for QuotientRing
-
+QuotientRing#AfterPrint = PolynomialRing#AfterPrint
 -----------------------------------------------------------------------------
 
 savedQuotients = new MutableHashTable
