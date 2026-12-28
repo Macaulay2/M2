@@ -1350,20 +1350,20 @@ dualizingComplexViaAInfinity QuotientRing := opts -> R -> (
     A := mA#"resolution";
     p := length A;
 
-    -- Construct the packaged dual A-infinity structure.
-    mH := dualAInfinityStructure(mR,mA);
-    mRop := mH#"algebra";
-    lo := mH#"normalizationShift";
+    -- Same normalization shift as in dualAInfinityStructure.
+    lo := d-p;
     if not opts.Bounded and opts.LengthLimit < lo then
         error("LengthLimit must be at least the first normalized homological degree " | toString lo);
 
-    -- In bounded mode, degree p+1 supplies the map used to form the top
-    -- cokernel.  In free mode, LengthLimit is a normalized output degree, so
-    -- subtract the normalization shift to obtain the Burke degree.
-    -- The A-infinity data above are already complete for arbitrary prefixes:
-    -- operations with larger total degree have zero target in the finite
-    -- complexes B and H.
+    -- Degree p+1 supplies the map defining the bounded top cokernel.
+    -- Free prefixes are indexed in normalized homological degrees.
     burkeTopDegree := if opts.Bounded then p+1 else opts.LengthLimit-lo;
+
+    -- Each operation in the degree-t differential acts on a block of
+    -- nonnegative indices summing to at most t. Keep the source structures
+    -- complete since low-degree dual operations can use high source degrees.
+    mH := dualAInfinityStructure(mR,mA,LengthLimit=>burkeTopDegree);
+    mRop := mH#"algebra";
     F := burkeData(mRop,mH,burkeTopDegree);
     diffs := for t from 1 to burkeTopDegree list (
         dS := burkeDifferentialFromData(mRop,mH,F,t);
@@ -2386,12 +2386,19 @@ Description
   ring, the result is the one-term complex @TT "S[dim S]"@ in the package's
   homological indexing convention.
  Text
-  With @TT "Bounded => false"@, @TT "LengthLimit => n"@ instead returns the
-  free Burke model through normalized homological degree @TT "n"@.  This is
-  distinct from @TT "LengthLimit"@ on the A-infinity transformation methods,
-  where the option bounds the total degree of higher operation keys.  A
-  finite free prefix can have spurious homology in its terminal degree and is
-  not by itself a bounded dualizing complex.
+  With @TT "Bounded => false"@, @TT "LengthLimit => n"@ returns the free
+  Burke model through normalized homological degree @TT "n"@.  A finite free
+  prefix can have spurious homology in its terminal degree.
+ Text
+  For a quotient ring, let @TT "p"@ be the length of the resolution over
+  @TT "S"@.  The method constructs the full source structures and limits
+  higher operations on the dual module and opposite algebra to total degree
+  @TT "n-(dim S-p)"@ in free mode or @TT "p+1"@ in bounded mode.  The latter
+  degree supplies the map used to form the terminal cokernel.
+ Text
+  To set the operation bound directly, use
+  @TT "dualAInfinityStructure(mR,LengthLimit => t)"@ with @TT "mR = aInfinity R"@.
+  Omit @TT "LengthLimit"@ there to obtain the full dual structure.
  Text
   The normalization is ungraded: no internal canonical-module twist is
   added for a graded presentation.  The method currently requires a
@@ -3332,6 +3339,79 @@ assert all(toList(2..4),i->isFreeModule F_i)
 D = dualizingComplexViaAInfinity R
 assert(prune HH_2 D != 0 and prune HH_3 D == 0)
 assert(D == dualizingComplexViaAInfinity(R,Check=>false,VerifyComplex=>false))
+///
+
+TEST ///
+-- A normalized endpoint of 4 gives Burke degree 3 for this shifted example.
+-- The shorter prefix must retain every differential through its endpoint.
+S = QQ[x,y,z,w]
+R = S/intersect(ideal(x,y),ideal(z,w))
+F = dualizingComplexViaAInfinity(R,Bounded=>false,LengthLimit=>4)
+G = dualizingComplexViaAInfinity(R,Bounded=>false,LengthLimit=>6)
+assert((min F,max F) == (1,4))
+assert all(2..4,i -> F.dd_i == G.dd_i)
+///
+
+TEST ///
+-- The regular module has p=3. Its source operation {2,2} is needed
+-- already at dual degree 2, while the opposite algebra reaches degree 5.
+S = QQ[x,y,z]
+R = S/ideal(x^2,y^2,z^2)
+mR = aInfinity R
+mA = aInfinity(mR,R^1)
+H = dualAInfinityStructure(mR,mA)
+assert(mA#{2,2} != 0 and H#{2,0} != 0)
+assert((H#"algebra")#{2,3} != 0)
+checkCutoff = (full,part,t) -> (
+    ops := m -> sort select(keys m,k -> class k === List);
+    expected := select(ops full,k -> #k == 1 or sum k <= t);
+    assert(ops part == expected);
+    assert all(expected,k -> part#k == full#k))
+for t from 0 to 5 do (
+    h := dualAInfinityStructure(mR,mA,LengthLimit=>t);
+    checkCutoff(H,h,t);
+    checkCutoff(H#"algebra",h#"algebra",t))
+shortSource = aInfinity(mR,R^1,LengthLimit=>2)
+assert(try (dualAInfinityStructure(mR,shortSource,LengthLimit=>2); false) else true)
+///
+
+TEST ///
+-- Build a reference from unrestricted operations for a tower of quotients.
+-- The shift is 4-3=1 over S. Sweep from Burke degree 0 through one degree
+-- beyond the last opposite operation, including the first binary maps.
+S = QQ[x,y,z,w]
+T = S/ideal(x^2)
+R = T/ideal(y^2,z^2)
+H = dualAInfinityStructure aInfinity R
+assert(H#"normalizationShift" == 1)
+diffs = for t from 1 to 6 list (
+    f := burkeDifferential(H#"algebra",H,t);
+    map(R ** target f,R ** source f,substitute(matrix f,R)))
+G = (complex diffs)[-1]
+assert(try (dualizingComplexViaAInfinity(R,Bounded=>false,LengthLimit=>0); false) else true)
+for n from 1 to 7 do (
+    F := dualizingComplexViaAInfinity(R,Bounded=>false,LengthLimit=>n);
+    assert((min F,max F) == (1,n));
+    assert all(1..n,i -> F_i == G_i);
+    assert all(2..n,i -> F.dd_i == G.dd_i))
+///
+
+TEST ///
+-- In bounded mode the incoming map at p+1 determines both the top
+-- cokernel and its outgoing differential. Use the full dual as reference.
+S = QQ[x,y,z,w]
+R = S/(x*ideal(x,y,z))
+H = dualAInfinityStructure aInfinity R
+assert(H#{4,0} != 0)
+diffs = for t from 1 to 4 list (
+    f := burkeDifferential(H#"algebra",H,t);
+    map(R ** target f,R ** source f,substitute(matrix f,R)))
+G = (complex diffs)[-1]
+D = dualizingComplexViaAInfinity R
+assert((min D,max D) == (1,4))
+assert(G.dd_5 != 0 and D_4 == coker G.dd_5)
+assert(D.dd_4 * map(D_4,G_4,1) == G.dd_4)
+assert all(2..3,i -> D.dd_i == G.dd_i)
 ///
 
 TEST ///
