@@ -1,6 +1,6 @@
 newPackage( "FrobeniusThresholds",
-    Version => "2.1",
-    Date => "June 15th, 2020",
+    Version => "2.2",
+    Date => "December 8th, 2026",
     Authors => {
 	 {Name => "Juliette Bruce",
 	 Email => "juliette.bruce@dartmouth.edu",

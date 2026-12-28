@@ -1,7 +1,7 @@
 newPackage(
     "AssociativeAlgebras",
-    Version => "0.9", 
-    Date => "23 Oct 2024",
+    Version => "0.9.1",
+    Date => "30 Oct 2026",
     Authors => {{Name => "Frank Moore", 
 	   Email => "moorewf@wfu.edu",
 	   HomePage => "https://users.wfu.edu/moorewf/"},

@@ -17,8 +17,8 @@
 ------------------------------------------------------------------------------
 newPackage(
     "SimplicialComplexes",
-    Version => "2.0", 
-    Date => "7 May 2022",
+    Version => "2.1",
+    Date => "23 November 2026",
     Authors => {
 	{Name     => "Gregory G. Smith", 
 	 Email    => "ggsmith@mast.queensu.ca", 

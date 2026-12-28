@@ -18,8 +18,8 @@
 newPackage(
     "NormalToricVarieties",
     AuxiliaryFiles => true,
-    Version => "1.9",
-    Date => "31 May 2020",
+    Version => "1.10",
+    Date => "23 November 2026",
     Authors => {{
         Name => "Gregory G. Smith", 
         Email => "ggsmith@mast.queensu.ca", 

@@ -27,8 +27,8 @@
 ---------------------------------------------------------------------------
 newPackage(
     "LocalRings",
-    Version => "2.1",
-    Date => "May 08, 2021",
+    Version => "2.2",
+    Date => "September 05, 2026",
     Authors => {
         {Name => "Mahrud Sayrafi", Email => "msayrafi2@unl.edu",        HomePage => "https://mahrud.github.io"},
         {Name => "Mike Stillman",  Email => "mikestillman1@gmail.com", HomePage => "https://mikestillman.github.io"},
