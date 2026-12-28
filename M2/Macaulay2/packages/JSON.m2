@@ -17,8 +17,8 @@
 newPackage(
     "JSON",
     Headline => "JSON encoding and decoding",
-    Version => "0.7",
-    Date => "June 5, 2026",
+    Version => "0.8",
+    Date => "December 23, 2026",
     Authors => {{
 	    Name => "Doug Torrance",
 	    Email => "dtorrance9@gatech.edu",
@@ -33,6 +33,10 @@ newPackage(
 ---------------
 
 -*
+
+0.8 (2026-12-23, M2 1.27.01)
+* fixes to toJSON(RR), toJSON(Number), and toJSON(String) to ensure that
+  we output valid json
 
 0.7 (2026-06-05, M2 1.26.06)
 * update my contact info
@@ -195,9 +199,14 @@ toJSON = method(
 toJSON Thing   :=
 toJSON Symbol  :=
 toJSON MutableHashTable := o -> format @@ toString
-toJSON String  := o -> format
-toJSON RR      := o -> format_0
-toJSON Number  := o -> format_0 @@ numeric
+toJSON String  := o -> s -> (utf8check s; format s)
+toJSON RR      := o -> x -> (
+    if (isInfinite or not isANumber) x then error "expected a finite number";
+    -- add leading 0
+    if match("^-?\\.", s := format_0 x) then replace("\\.", "0.", s) else s)
+toJSON Number  := o -> x -> (
+    if instance(y := numeric x, RR)
+    then toJSON y else error "expected a real number")
 toJSON ZZ      :=
 toJSON Boolean :=
 toJSON Nothing := o -> toString
