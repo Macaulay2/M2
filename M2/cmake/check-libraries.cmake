@@ -124,6 +124,10 @@ find_package(GMP	6.0.0 REQUIRED)
 #   mathic	symbolic algebra data structures	(needs memtailor  + thread)
 #   mathicgb	signature Groebner bases library	(needs mathic     + thread, tbb)
 
+# Isolate candidate targets so AUTO can reject an installed config without
+# colliding with the bundled libraries' aliases. Discovery uses Find*.cmake.
+add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/mathic ${CMAKE_BINARY_DIR}/cmake/mathic)
+
 ###############################################################################
 ## Libraries we can download and build:
 #   eigen3	C++ template library for linear algebra
@@ -188,9 +192,6 @@ find_package(MSolve	0.7.0)
 find_package(Frobby	0.9.0)
 find_package(CDDLIB)  # 0.94m?
 find_package(GTest	1.16)
-#find_package(Memtailor 1.0.0)
-#find_package(Mathic    1.0.0)
-#find_package(Mathicgb  1.0.0)
 find_package(GLPK      4.59.0)
 
 pkg_search_module(FFLAS_FFPACK	IMPORTED_TARGET	fflas-ffpack>=2.4.3)
