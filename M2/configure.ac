@@ -1046,6 +1046,16 @@ else AC_MSG_RESULT([no, will build])
      BUILD_gfan=yes
 fi
 
+dnl gfan is built with -DGMPRATIONAL and links with -lcddgmp, so it needs the
+dnl GMP-enabled variant of cddlib, which may be missing from an installed cddlib
+AS_IF([test $BUILD_gfan = yes && test $BUILD_cddlib = no],
+    [AC_CHECK_HEADER([cdd_f.h],
+         [AC_CHECK_LIB([cddgmp], [ddf_Equal], [:], [BUILD_cddlib=yes])],
+         [BUILD_cddlib=yes],
+         [#include <setoper.h>])
+     AS_IF([test $BUILD_cddlib = yes],
+         [AC_MSG_NOTICE([GMP-enabled cddlib (needed by gfan) not found, will build cddlib])])])
+
 AC_MSG_CHECKING(whether the package lrs is installed)
 if command -v lrs > /dev/null
 then AC_MSG_RESULT(yes)
