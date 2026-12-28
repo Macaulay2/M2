@@ -1,21 +1,42 @@
 ###############################################################################
 ## This directory contains the rules for building M2-engine and M2-unit-tests
-## memtailor, mathic, and mathicgb are also imported as subdirectories here
-## - run unit tests:  ctest -R unit-tests (includes mathicgb and friends)
+## Create the selected system or bundled memtailor, mathic and mathicgb targets
+## - run unit tests:  ctest -R unit-tests (includes bundled library tests)
 
 set(with_tbb ${WITH_TBB}) # for mathicgb
 
-add_subdirectory(memtailor)
-add_subdirectory(mathic)
-add_subdirectory(mathicgb)
+# Provider discovery and compatibility checks are in cmake/check-libraries.cmake.
+set(_bundled_mathic_targets)
+foreach(lib IN ITEMS memtailor mathic mathicgb)
+  string(TOUPPER ${lib} upper)
+  if(_${lib}_external)
+    # Keep a custom prefix ahead of system include directories from other deps.
+    # IMPORTED_NO_SYSTEM also supports our CMake 3.24 minimum.
+    set_property(TARGET ${_${lib}_target} PROPERTY IMPORTED_NO_SYSTEM TRUE)
+    add_library(${lib} ALIAS ${_${lib}_target})
+    message(STATUS "${lib}: using system library (${_m2_mathic_macro_${lib}}=${_${lib}_debug})")
+  else()
+    if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${lib}/CMakeLists.txt)
+      message(FATAL_ERROR "Cannot build bundled ${lib}: its submodule is absent. Install a usable external package and select ${upper}_PROVIDER=SYSTEM, or initialize its submodule.")
+    endif()
+    add_subdirectory(${lib})
+    # The pinned submodules set these privately. Propagate their actual layout
+    # to the engine and to bundled libraries consuming a debug dependency.
+    target_compile_definitions(${lib} PUBLIC $<$<CONFIG:Debug>:${_m2_mathic_macro_${lib}}>)
+    list(APPEND _bundled_mathic_targets ${lib})
+    message(STATUS "${lib}: bundled (${_${lib}_reason})")
+  endif()
+endforeach()
+set(_bundled_mathic_targets "${_bundled_mathic_targets}" PARENT_SCOPE)
 
-target_compile_options(mathicgb PRIVATE
-  -Wall -Wextra -Wno-unused-parameter -Wno-unused-value -Wno-unused-variable -Wno-sign-compare
-  -Wno-deprecated-declarations
-  )
+# version.dd needs the selected libraries' headers and ABI definitions.
+target_link_libraries(M2-interpreter PRIVATE memtailor mathic mathicgb)
 
-if(CMAKE_BUILD_TYPE MATCHES "Debug") # Debugging
-  add_compile_definitions(MEMT_DEBUG MATHIC_DEBUG MATHICGB_DEBUG)
+if(NOT _mathicgb_external)
+  target_compile_options(mathicgb PRIVATE
+    -Wall -Wextra -Wno-unused-parameter -Wno-unused-value -Wno-unused-variable -Wno-sign-compare
+    -Wno-deprecated-declarations
+    )
 endif()
 
 ###############################################################################
@@ -375,6 +396,18 @@ target_include_directories(M2-engine PUBLIC
 
 # TODO: make engine independent of interpreter headers
 target_link_libraries(M2-engine PUBLIC memtailor mathic mathicgb)
+foreach(lib IN ITEMS memtailor mathic mathicgb)
+  if(_${lib}_external)
+    get_target_property(_includes ${_${lib}_target} INTERFACE_INCLUDE_DIRECTORIES)
+    if(_includes)
+      foreach(consumer IN ITEMS M2-engine M2-interpreter)
+        target_include_directories(${consumer} BEFORE PUBLIC
+          "$<BUILD_INTERFACE:${_includes}>")
+      endforeach()
+    endif()
+  endif()
+endforeach()
+
 
 if(EIGEN3_FOUND)
   target_link_libraries(M2-engine PUBLIC Eigen3::Eigen)
@@ -423,7 +456,7 @@ target_compile_options(M2-engine PRIVATE
 ## Export the target
 
 # TODO: change ARCHIVE to LIBRARY once M2-engine can be used independently
-install(TARGETS M2-engine mathicgb mathic memtailor EXPORT Macaulay2
+install(TARGETS M2-engine ${_bundled_mathic_targets} EXPORT Macaulay2
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}/Macaulay2/lib
   COMPONENT devel EXCLUDE_FROM_ALL
   PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/Macaulay2
