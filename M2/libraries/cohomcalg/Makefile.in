@@ -1,20 +1,15 @@
-HOMEPAGE = http://wwwth.mpp.mpg.de/members/bjurke/cohomcalg/
-HOMEPAGE = http://wwwth.mppmu.mpg.de/members/blumenha/cohomcalg/
-HOMEPAGE = https://github.com/BenjaminJurke/cohomCalg/
-# Note: download https://github.com/BenjaminJurke/cohomCalg/archive/v0.32.tar.gz but rename the file to cohomCalg-0.32.tar.gz
-# Warning: this no longer compiles with gcc version 4.8.5, and it doesn't help with
-#   https://github.com/Macaulay2/M2/issues/977, so we may want to go back to the old version.
-URL = https://macaulay2.com/Downloads/OtherSourceCode
-VERSION = 0.32
-SHA256SUM = 367c52b99c0b0a4794b215181439bf54abe4998872d3ef25d793bc13c4d40e42
-TARFILE = cohomCalg-$(VERSION).tar.gz
+HOMEPAGE = https://github.com/BenjaminJurke/cohomCalg
+URL = https://github.com/BenjaminJurke/cohomCalg/archive/refs/tags/
+VERSION = 0.50
+TARFILE = v$(VERSION).tar.gz
+SHA256SUM = e59f4bf69b6d10cbc1349d0e2f41bc4bc455f6f39ae865ebbc65cf4206e97a85
 LICENSEFILES = LICENSE
 CHECKTARGET = .
 CONFIGURECMD = :
 INSTALLCMD = :
 PROGRAMS = bin/cohomcalg
 STRIPFILES = $(PROGRAMS)
-TARDIR = cohomCalg-0.32
+TARDIR = cohomCalg-$(VERSION)
 include ../Makefile.library
 BUILDOPTIONS := CC="@CC@" CXX="@CXX@" LD="@CXX@" CFLAGS="$(CFLAGS)" CXXFLAGS="$(CXXFLAGS)" LDFLAGS="$(LDFLAGS)"
 Makefile: @srcdir@/Makefile.in ; cd ../.. && ./config.status libraries/cohomcalg/Makefile
