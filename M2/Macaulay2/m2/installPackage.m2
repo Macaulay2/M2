@@ -48,7 +48,6 @@ readDirectory' = (pattern, dir) -> select(readDirectory dir, match_pattern)
 resetCounters := () -> (
     seenErrors   = new MutableHashTable;
     seenWarnings = new MutableHashTable;
-    numExampleErrors =
     numDocumentationErrors =
     numDocumentationWarnings = 0)
 
@@ -465,7 +464,7 @@ installSearchData := (pkg, installPrefix, installLayout, nodes, verboseLog) -> (
     -- Style is installed first; clear the file and write the init line so that
     -- the file exists before any other package begins writing in parallel.
     if pkgname === "Style" then (
-	if fileExists searchDataFile then removeFile searchDataFile;
+	safeRemoveFile searchDataFile;
 	searchDataFile << "window.M2SearchData={docs:{}};" << newline << close);
 
     records := nonnull apply(nodes, tag -> (
@@ -558,78 +557,88 @@ reproduciblePaths = outstr -> (
      outstr
     )
 
+
+-- returns count of fkeys with example errors
 generateExampleResults := (pkg, rawDocumentationCache, exampleDir, exampleOutputDir, verboseLog, pkgopts, opts) -> (
     fnbase := temporaryFileName();
-    inpfn  := fkey ->           fnbase | toFilename fkey | ".m2";
-    outfn' := fkey ->       exampleDir | toFilename fkey | ".out";
-    outfn  := fkey -> exampleOutputDir | toFilename fkey | ".out";
-    errfn  := fkey -> exampleOutputDir | toFilename fkey | ".errors";
-    gethash := outf -> (
-	f := get outf;
-	-- this regular expression detects the format used in runFile
-	m := regex("\\`.* hash: *(-?[0-9]+)", f);
-	if m =!= null then value substring(m#1, f));
+    makeInputFilename := fkey -> fnbase | toFilename fkey | ".m2";
+    makeCachedOutputFilename := fkey -> exampleDir | toFilename fkey | ".out";
+    makeOutputFilename := fkey -> exampleOutputDir | toFilename fkey | ".out";
+    makeErrorFilename := fkey -> exampleOutputDir | toFilename fkey | ".errors";
     changeFunc := fkey -> () -> remove(rawDocumentationCache, fkey);
 
-    possiblyCache := (outf, outf', fkey) -> () -> (
-	if opts.CacheExampleOutput =!= false and pkgopts.CacheExampleOutput === true
-	and ( not fileExists outf' or fileExists outf' and fileTime outf > fileTime outf' ) then (
-	    verboseLog("caching example results for ", fkey, " in ", outf');
-	    if not isDirectory exampleDir then makeDirectory exampleDir;
-	    copyFile(outf, outf', Verbose => true)));
+    makePossiblyCache := (outf, outf', fkey) -> () -> (
+        if opts.CacheExampleOutput === false or pkgopts.CacheExampleOutput =!= true then return;
+        if fileExists outf' and fileTime outf < fileTime outf' then return;
 
-    cmphash := (cachef, inputhash) -> (
-	cachehash := gethash cachef;
-	samehash := cachehash === inputhash;
-	if not samehash then verboseLog("warning: cached example file " |
-	    cachef | " does not have expected hash" | newline |
-	    "expected: " | toString inputhash |", actual: " |
-	    toString cachehash);
-	samehash);
+        verboseLog("caching example results for ", fkey, " in ", outf');
+        if not isDirectory exampleDir then makeDirectory exampleDir;
+        copyFile(outf, outf', Verbose => true)
+    );
 
     errorList := new MutableList;
 
     usermode := if opts.UserMode === null then not noinitfile else opts.UserMode;
     scan(pairs pkg#"example inputs", (fkey, inputs) -> (
-	    inpf  := inpfn  fkey; -- input file
-	    outf' := outfn' fkey; -- cached file
-	    outf  := outfn  fkey; -- output file
-	    errf  := errfn  fkey; -- error file
-	    desc  := "example results for " | format fkey;
-	    data  := if pkg#"example data files"#?fkey then pkg#"example data files"#fkey else {};
-	    inputhash := hash inputs;
-	    -- use cached example results
-	    if  not opts.RunExamples
-	    or  not opts.RerunExamples and fileExists outf  and cmphash(outf, inputhash) then (
-		(possiblyCache(outf, outf', fkey))())
-	    -- use distributed example results
-	    else if pkgopts.UseCachedExampleOutput
-	    and not opts.RerunExamples and fileExists outf' and cmphash(outf', inputhash) then (
-		if fileExists errf then removeFile errf;
-		copyFile(outf', outf);
-		verboseLog("using cached " | desc)
-		)
-	    -- run and capture example results
-	    else if elapsedTime captureExampleOutput(
-		desc, demark_newline inputs, pkg,
-		inpf, outf, errf, data,
-		inputhash, changeFunc fkey,
-		usermode) then (possiblyCache(outf, outf', fkey))()
-	    else errorList##errorList = fkey;
-	    storeExampleOutput(pkg, fkey, outf, verboseLog)));
+        inpf  := makeInputFilename fkey;
+        outf' := makeCachedOutputFilename fkey;
+        outf  := makeOutputFilename fkey;
+        errf  := makeErrorFilename fkey;
+        desc  := "example results for " | format fkey;
+        data  := if pkg#"example data files"#?fkey then pkg#"example data files"#fkey else {};
+        inputhash := hash inputs;
 
-    if #errorList > 0 then (
+        -- fkey specific cacher with logic to determine whether to cache or not
+        possiblyCache := makePossiblyCache(outf, outf', fkey);
+
+        -- use cached example results
+        if not opts.RunExamples or
+            not opts.RerunExamples and fileExists outf and compareRunHashes(outf, inputhash, verboseLog) then possiblyCache()
+        -- use distributed example results
+        else if pkgopts.UseCachedExampleOutput and not opts.RerunExamples and fileExists outf' and compareRunHashes(outf', inputhash, verboseLog) then (
+            safeRemoveFile errf;
+            copyFile(outf', outf);
+            verboseLog("using cached " | desc)
+        )
+        -- run and capture example results
+        else if elapsedTime captureExampleOutput(
+            desc,
+            demark_newline inputs,
+            pkg,
+            inpf,
+            outf,
+            errf,
+            data,
+            inputhash,
+            changeFunc fkey,
+            usermode
+        ) then possiblyCache()
+        else errorList##errorList = fkey;
+        storeExampleOutput(pkg, fkey, outf, verboseLog)
+    ));
+
+    numErrors := #errorList;
+
+    if numErrors > 0 then (
 	stderr << concatenate(printWidth:"=") << endl;
-	printerr("Summary: ", toString(#errorList), " example(s) failed in package ", pkg#"pkgname", ":");
-	printerr netList(Boxes => false, HorizontalSpace => 2,
-	    apply(toList errorList, fkey -> { fkey, locate makeDocumentTag fkey })));
+	printerr("Summary: ", toString(numErrors), " example(s) failed in package ", pkg#"pkgname", ":");
+	printerr netList(
+            Boxes => false,
+            HorizontalSpace => 2,
+            apply(toList errorList, fkey -> { fkey, locate makeDocumentTag fkey })
+        );
+    );
 
     -- check for obsolete example output files and remove them
     if chkdoc then (
-	exampleOutputFiles := set apply(keys pkg#"example inputs", outfn);
-	scan(readDirectory'_"\\.out$" exampleOutputDir,
-	    fn -> if not exampleOutputFiles#?(fn = exampleOutputDir | fn) then removeFile fn));
-    )
+	exampleOutputFiles := set apply(keys pkg#"example inputs", makeOutputFilename);
+	scan(
+            readDirectory'_"\\.out$" exampleOutputDir,
+            fn -> if not exampleOutputFiles#?(fn = exampleOutputDir | fn) then removeFile fn
+        );
+    );
+    numErrors
+)
 
 getErrors = fn -> (
     -- show several lines before the error and everything afterward
@@ -771,6 +780,7 @@ installPackage Package := opts -> pkg -> (
 	else if pkgopts.AuxiliaryFiles
 	then error("installPackage: package ", toString pkg, " has no directory of auxiliary files, but newPackage was given AuxiliaryFiles => true"));
 
+    hasExampleErrors := false;
     if opts.MakeDocumentation then (
 	-- here's where we get the list of nodes from the raw documentation
 	nodes := packageTagList(pkg, topDocumentTag);
@@ -786,7 +796,8 @@ installPackage Package := opts -> pkg -> (
 	rawdbnametmp := rawdbname | ".tmp";
 	verboseLog("storing raw documentation in ", minimizeFilename rawdbname);
 	makeDirectory databaseDirectory(installLayout, pkg#"package prefix", pkg#"pkgname");
-	if fileExists rawdbnametmp then removeFile rawdbnametmp;
+	safeRemoveFile rawdbnametmp;
+
 	if fileExists rawdbname then (
 	    tmp := openDatabase rawdbname;   -- just to make sure the database file isn't open for writing
 	    copyFile(rawdbname, rawdbnametmp);
@@ -796,18 +807,21 @@ installPackage Package := opts -> pkg -> (
 	-- remove any keys from the processed database no longer used
 	scan(keys rawdocDatabase - set keys rawDoc, key -> remove(rawdocDatabase, key));
 	scan(nodes, tag -> (
-		fkey := format tag;
-		if rawDoc#?fkey then (
-		    v := evaluateWithPackage(getpkg "Text", rawDoc#fkey, toExternalString);
-		    if rawdocDatabase#?fkey
-		    then if rawdocDatabase#fkey === v then rawDocumentationCache#fkey = true else rawdocDatabase#fkey = v
-		    else (
-			rawdocDatabase#fkey = v;
-			verboseLog("new raw documentation, not already in database, for ", fkey)))
-		else if rawdocDatabase#?fkey
-		then warning("installPackage: raw documentation for " | fkey | ", in database, is no longer present")
-		else rawDocumentationCache#fkey = true;
-		));
+            fkey := format tag;
+            if rawDoc#?fkey then (
+                v := evaluateWithPackage(getpkg "Text", rawDoc#fkey, toExternalString);
+                if rawdocDatabase#?fkey
+                then if rawdocDatabase#fkey === v then rawDocumentationCache#fkey = true else rawdocDatabase#fkey = v
+                else (
+                    rawdocDatabase#fkey = v;
+                    verboseLog("new raw documentation, not already in database, for ", fkey)
+                )
+            )
+            else if rawdocDatabase#?fkey then
+                warning("installPackage: raw documentation for " | fkey | ", in database, is no longer present")
+            else rawDocumentationCache#fkey = true;
+        ));
+
 	close rawdocDatabase;
 	verboseLog "closed the database";
 
@@ -820,14 +834,29 @@ installPackage Package := opts -> pkg -> (
 
 	-- make example output files, or else copy them from old package directory tree
 	verboseLog("making example result files in ", minimizeFilename exampleOutputDir);
-	generateExampleResults(pkg, rawDocumentationCache, exampleDir, exampleOutputDir, verboseLog, pkgopts, opts);
+	numExampleErrors := generateExampleResults(
+            pkg,
+            rawDocumentationCache,
+            exampleDir,
+            exampleOutputDir,
+            verboseLog,
+            pkgopts,
+            opts
+        );
 
-	if 0 < numExampleErrors then verboseLog stack apply(readDirectory exampleOutputDir,
-	    file -> if match("\\.errors$", file) then stack {
-		file, concatenate(width file : "="), getErrors(exampleOutputDir | file)});
-	if not opts.IgnoreExampleErrors and  0 < numExampleErrors
-	then error("installPackage: ", numExampleErrors,
-	    " error(s) occurred in running examples for package ", pkg);
+        if numExampleErrors > 0 then (
+            hasExampleErrors = true;
+            printerr stack apply(
+                readDirectory exampleOutputDir,
+                file -> if match("\\.errors$", file) then stack {
+                    file,
+                    concatenate(width file : "="),
+                    getErrors(exampleOutputDir | file)
+                }
+            );
+            if not opts.IgnoreExampleErrors then
+                error("installPackage: ", numExampleErrors, " error(s) occurred in running examples for package ", pkg);
+        );
 
 	-- if no examples were generated, then remove the directory
 	if length readDirectory exampleOutputDir == 2 then removeDirectory exampleOutputDir;
@@ -880,16 +909,16 @@ installPackage Package := opts -> pkg -> (
 	if opts.MakePDF then installPDF(pkg, installPrefix, installLayout, verboseLog)
 	else verboseLog("not making documentation in PDF format");
 
-	); -- end of opts.MakeDocumentation
+    ); -- end of opts.MakeDocumentation
 
     -- touch .installed if no errors occurred
-    if 0 == numExampleErrors then (
+    if not hasExampleErrors then (
 	libDir := pkg#"package prefix" | replace("PKG", pkg#"pkgname", installLayout#"packagelib");
 	iname := libDir|".installed";
 	if not fileExists libDir then makeDirectory libDir;
 	iname << close;
 	verboseLog("file created: ", minimizeFilename iname);
-	);
+    );
 
     verboseLog("installed package ", toString pkg, " in ", installPrefix);
     popvar(symbol currentPackage);
@@ -898,7 +927,8 @@ installPackage Package := opts -> pkg -> (
     installLayout = null;
     installPrefix = null;
     tallyInstalledPackages();
-    pkg)
+    pkg
+)
 
 -----------------------------------------------------------------------------
 -- installedPackages

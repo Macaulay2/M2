@@ -263,7 +263,7 @@ mergeArchive = f -> (
     oldFiles := readDirectory examplesDir();
     if any(newFiles, s -> member(s, oldFiles)) then error "cannot merge archive: some examples already exist in the local archive; use KeepFiles=>false to replace it";
     welcome := examplesDir() | "/welcome.m2";
-    if fileExists welcome then removeFile welcome;
+    safeRemoveFile welcome;
     e := run("tar -xzkf '" | f | "' -C '" | applicationDirectory() | "'");
     if e =!= 0 then error "failed to merge archive";
     << "-- examples archive successfully merged" << endl;

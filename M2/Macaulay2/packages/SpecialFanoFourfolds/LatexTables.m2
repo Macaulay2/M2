@@ -136,8 +136,8 @@ texTableRaw List := o -> L -> (
     );
     tableName := o.FileName;
     if tableName === null then (if o#"IncludeK3Info" then tableName = "tableK3" else tableName = "tableAll");
-    if fileExists(tableName | ".tex") then removeFile(tableName | ".tex");
-    if fileExists(tableName | ".pdf") then removeFile(tableName | ".pdf");
+    safeRemoveFile(tableName | ".tex");
+    safeRemoveFile(tableName | ".pdf");
     (tableName | ".tex") << latexTablePreamble() << (if o#"IncludeK3Info" then latexTableHeaderK3(first L,exampleID =!= false) else latexTableHeaderAll(first L,exampleID =!= false)) << tableRows << latexTableEnding(first L) << close;
     pdflatex := findProgram("pdflatex",RaiseError=>true);
     runProgram(pdflatex, "\"" | tableName | ".tex\" > /dev/null 2>&1", RaiseError=>true, Verbose=>false);

@@ -40,7 +40,7 @@ moveFile = method(Options => new OptionTable from { Verbose => false })
 moveFile(String,String) := opts -> (src,tar) -> (
      if opts.Verbose then stderr << "--moving: " << src << " -> " << tar << endl;
      if not fileExists src then error("file '",src,"' doesn't exist");
-     if fileExists tar then removeFile tar;
+     safeRemoveFile tar;
      linkFile(src,tar);
      removeFile src;
      )
@@ -56,6 +56,9 @@ moveFile String := opts -> src -> if fileExists src or readlink src =!= null the
 	  if opts.Verbose then stderr << "--backup file created: " << bak << endl;
      	  removeFile src;
 	  return bak))
+
+-- todo: document this
+safeRemoveFile = p -> if fileExists p then removeFile p
 
 baseFilename = fn -> (
     m := regex("([^/]+)/*$", fn);

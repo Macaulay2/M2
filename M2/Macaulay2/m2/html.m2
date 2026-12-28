@@ -205,7 +205,7 @@ html Thing := x -> "$" | htmlLiteral texMath x | "$" -- by default, we use math 
 showHtml =
 show Hypertext := x -> (
     fn := temporaryFileName() | ".html";
-    addEndFunction( () -> if fileExists fn then removeFile fn );
+    addEndFunction(() -> safeRemoveFile fn);
     fn << html HTML { defaultHEAD "Macaulay2 Output", BODY {x}} << endl << close;
     show URL urlEncode(rootURI | realpath fn))
 show URL := url -> (

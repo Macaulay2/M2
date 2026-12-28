@@ -148,7 +148,7 @@ getNmzExec = () -> (
 rmNmzFiles = () -> (
     suffixes := {"in","gen","out","sup","egn","esp","inv","tri","typ","ht1","ext","cst","tgn","lat","mod","dec"};
     checkNmzFile("rmNmzFiles");
-    for s in suffixes do if fileExists(nmzFile | "." | s) then removeFile(nmzFile | "." | s);
+    for s in suffixes do safeRemoveFile(nmzFile | "." | s);
     nmzFilename = "");
 
 ----------------------------------------------------------------------
