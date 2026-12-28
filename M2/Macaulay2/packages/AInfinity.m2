@@ -1,7 +1,7 @@
 newPackage(
 	"AInfinity",
-        Version => "0.3",
-        Date => "November 25, 2026",
+        Version => "0.3.1",
+        Date => "December 28th, 2026",
         Authors => {{Name => "David Eisenbud", 
                   Email => "de@msri.org", 
                   HomePage => "http://www.msri.org/~de"},
@@ -1063,14 +1063,14 @@ oppositeAInfinityAlgebra HashTable := opts -> mR -> (
     -- Preserve the non-operation metadata, including the resolution, ring,
     -- and base ring.  The recorded limit is the smaller of the source limit
     -- and the requested one.
-    pairs := apply(select(keys mR, key -> class key =!= List and key =!= "lengthLimit"),
+    pairsht := new MutableHashTable from apply(select(keys mR, key -> class key =!= List and key =!= "lengthLimit"),
         key -> key => mR#key);
     if mR#?"lengthLimit" then
         limit = if limit === null then mR#"lengthLimit" else min(limit,mR#"lengthLimit");
-    if limit =!= null then pairs = append(pairs,"lengthLimit" => limit);
+    if limit =!= null then pairsht#"lengthLimit" = limit;        
 
     for key in keys mR do if class key === List then (
-        if #key == 1 then pairs = append(pairs, key => mR#key)
+        if #key == 1 then pairsht#key = mR#key            
         else if withinDualAInfinityLengthLimit(key,limit) then (
             revkey := reverse key;
             if not mR#?revkey then
@@ -1080,12 +1080,13 @@ oppositeAInfinityAlgebra HashTable := opts -> mR -> (
             if source f != target rho then
                 error "oppositeAInfinityAlgebra: source/target mismatch";
             if target f != B_(sum(key)-1) then
-                error "oppositeAInfinityAlgebra: operation has the wrong target";
-            pairs = append(pairs, key => f * rho);
+                error "oppositeAInfinityAlgebra: operation has the wrong target";            
+            pairsht#key = f * rho;
         );
     );
 
-    hashTable pairs
+    new HashTable from pairsht
+    --    hashTable pairs
 );
 
 -- Given mA = A-infinity module structure on A, build the dual A-infinity
@@ -1129,6 +1130,7 @@ dualAInfinityModule(HashTable,HashTable) := opts -> (mR,mA) -> (
 
     -- Add the ordinary differentials.
     pairs = pairs | for j from 1 to p list {j} => dH#(j-1);
+    pairsht := new MutableHashTable from pairs;
 
     -- Original structure map:
     --     mA#{u1,...,ut,i0} : B_u ** A_i0 --> A_i
@@ -1170,13 +1172,13 @@ dualAInfinityModule(HashTable,HashTable) := opts -> (mR,mA) -> (
                 g0 := (-1)^(dualTensorSign u) * raw * (rho ** dual A_i);
                 src := tensor(ring B,apply(u, v -> B_v) | {H_j});
                 tar := H_(su+j-1);
-                g := map(tar,src,matrix g0);
-                pairs = append(pairs, append(u,j) => g);
+                g := map(tar,src,matrix g0);                
+                pairsht#(append(u,j)) = g
             );
         );
     );
 
-    hashTable pairs
+    new HashTable from pairsht
 );
 
 checkAInfinityAlgebraForDual = (mR,limit) -> (
