@@ -18,6 +18,7 @@
 #include "basic-rings/aring-ZZp-ffpack.hpp"
 #include "basic-rings/aring-ZZp-flint.hpp"
 #include "basic-rings/aring-m2-GF.hpp"
+#include "basic-rings/aring-glue.hpp"
 #include "basic-rings/reader.hpp"
 #include "rings/ZZp.hpp"
 #include "unit-tests/ARingTest.hpp"
@@ -193,6 +194,20 @@ TEST(ARingZZpFFPACK, create)
   R.set_from_long(a, 103);
   EXPECT_EQ(R.coerceToLongInteger(a), 2);
   R.clear(a);
+}
+
+TEST(ARingZZpFFPACK, promoteDifferentCharacteristic)
+{
+  // Promotion between ZZ/p rings with different primes is rejected.
+
+  using RingZZpFFPACK = M2::ConcreteRing<M2::ARingZZpFFPACK>;
+  RingZZpFFPACK *R5 =
+      RingZZpFFPACK::create(std::make_unique<M2::ARingZZpFFPACK>(5));
+  RingZZpFFPACK *R7 =
+      RingZZpFFPACK::create(std::make_unique<M2::ARingZZpFFPACK>(7));
+  ring_elem a = R5->from_long(4);
+  ring_elem b;
+  EXPECT_FALSE(R7->promote(R5, a, b));
 }
 
 TEST(ARingZZp, read)
