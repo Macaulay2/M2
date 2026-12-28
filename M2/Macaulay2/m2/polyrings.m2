@@ -122,11 +122,18 @@ newWeylAlgebra = (S, R, RWeyl, M, MWeyl, num) -> (
     if any(xvars, dvars, (x, dx) -> dx < x) then error "WeylAlgebra: expected differential variables to occur to the right of their variables";
     --
     RM := new PolynomialRing from rawWeylAlgebra(S, xvars, dvars, hvar);
-    RM.xvars = xvars; RM.dvars = dvars;
+    RM.xvars = xvars;
+    RM.dvars = dvars;
     if hvar != -1 then RM.homogenize = hvar;
-    addHook(RM, QuotientRingHook, S -> (S.xvars = xvars; S.dvars = dvars));
     RM.WeylAlgebra = pack_2 mingle(xvars, dvars);
-    RM)
+    addHook(RM, QuotientRingHook, S -> (
+        S.xvars = xvars;
+        S.dvars = dvars;
+        -- todo: should S get RM.WeylAlgebra if present as well?
+        if hvar != -1 then S.homogenize = hvar;
+    ));
+    RM
+)
 
 -----------------------------------------------------------------------------
 -- Main polynomial ring constructor
