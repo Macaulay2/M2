@@ -82,3 +82,11 @@ M  -- still {{1}}
 MM -- also ok
 assert(M == matrix {{1_R}})
 assert(matrix MM == matrix mutableMatrix {{x}})
+
+-- fillMatrix used to overwrite randomHeight
+importFrom(Core, "randomHeight")
+oldht = randomHeight
+fillMatrix(mutableMatrix(ZZ, 2, 2), Height => 2*oldht + 1)
+assert Equation(randomHeight, oldht)
+fillMatrix(mutableMatrix(ZZ, 2, 2), 2, Height => 2*oldht + 1)
+assert Equation(randomHeight, oldht)
