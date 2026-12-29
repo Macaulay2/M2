@@ -40,7 +40,7 @@ Makefile: Makefile.in; cd ../..; ./config.status Macaulay2/system/Makefile
 distclean::; rm -f Makefile
 
 # how was this test file supposed to work?
-LDLIBS += -lgc -lpthread
+LDLIBS += @GC_LIBS@ -lpthread
 #check : tests; ./tests
 tests : tests.o supervisor.o
 	$(LINK.cpp) $^ $(LOADLIBES) $(LDLIBS) -o $@

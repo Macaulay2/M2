@@ -33,7 +33,7 @@ ARGS := --silent -q --stop --no-core -e 'srcdir = "@srcdir@/"'
 	@ touch $@
 
 clean::	; rm -f *.okay
-LOADLIBES += -lgc -pthread
+LOADLIBES += @GC_LIBS@ -pthread
 testgc:
 check-gc: testgc.okay
 testgc.okay : testgc ; ./testgc && touch $@

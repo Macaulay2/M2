@@ -40,7 +40,7 @@ endif
 ifeq (@OS@,Linux)
 LDFLAGS += -Wl,-rpath,$(BUILTLIBPATH)/lib
 endif
-LOADLIBES += -lgc
+LOADLIBES += @GC_LIBS@
 
 ############################## compiling
 scc1: $(OFILES) 

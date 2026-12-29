@@ -253,7 +253,7 @@ Makefile.files: Makefile.files.in; cd ../..; ./config.status Macaulay2/d/Makefil
 clean::; rm -f .gdbinit .gdb-directories
 
 # for experimenting with stand-alone programs
-LOADLIBES = -lgc
+LOADLIBES = @GC_LIBS@
 
 # Local Variables:
 # compile-command: "make -C $M2BUILDDIR/Macaulay2/d MORE_SCCFLAGS= "
