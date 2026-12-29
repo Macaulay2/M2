@@ -53,48 +53,64 @@ isMatrixFactorization(ZZdFactorization) := X -> (
     --error "Your ZZdFactorization is not an actual matrix factorization."
     )*-
 
---Note: previous version had an issue when the differential composed to the zero map
---fixed now, I think
---input is a d-fold matrix factorization, and the output is a sequence
---specifying whether the differentials of the factorization compose to a scalar multiple
---of the identity, then specifying the scalar multiple as the second term of the sequence
+
 isdFactorization = method()
-isdFactorization(ZZdFactorization) := (Boolean, RingElement) =>  X -> (
+isdFactorization(ZZdFactorization) := X -> (
+    R := ring X;
     p := period X;
-    S := (X.dd)^p;
-    --f := (S_0)_(0,0);
-    --if S == f*id_X then (true,f) else (false, "no potential")
-    if S == 0 then (true, 0)
-    else if S == (S_0)_(0,0) then (true, (S_0)_(0,0))
-    else (false, "no potential")
+    S := (dd^X)^p;
+    if S == 0 then return (true,0_R);
+    -- A nonzero free component determines the only possible scalar.
+    i := position(toList(0..<p), j -> numgens X_j > 0 and isFreeModule X_j);
+    if i =!= null then (
+        f := (S_i)_(0,0);
+        return if S == f*id_X then (true,f) else (false,"no potential")
+        );
+    -- On presented modules a scalar is determined only modulo the common
+    -- annihilator. Solve simultaneously for its action on every generator.
+    columns := flatten for j to p-1 list (
+        M := X_j;
+        for k to numgens M-1 list map(M,R^2,(id_M)_{k} | (S_j)_{k})
+        );
+    equations := matrix pack(1,columns);
+    scalar := (equations_{1} // equations_{0})_(0,0);
+    if S == scalar*id_X then (true,scalar) else (false,"no potential")
     )
-
-
 
 --function for generating matrix factorization from a
 --module M over hypersurface ring
 tailMF = method()
 tailMF(Module) := ZZdFactorization => M -> (
-    F := res(M, LengthLimit=>dim ring M + 1);
-    C := complex sub(F.dd_(dim ring M + 1), ambient ring M);
-    f := extend(C, C, ((ring M).relations)_(0,0)*id_(C_0));
-    h := (nullHomotopy(f, FreeToExact => true))_0;
-    ZZdfactorization{sub(F.dd_(dim ring M + 1), ambient ring M), h}
+    R := ring M;
+    if not instance(R,QuotientRing) or numcols presentation R != 1 then
+        error "expected a module over a hypersurface";
+    Q := ambient R;
+    k := dim R + 1;
+    F := res(M, LengthLimit=>k);
+    -- A terminating resolution has zero stable tail, including in dimension zero.
+    if F_k == 0 then return ZZdfactorization(Q^0,2);
+    A := sub(F.dd_k,Q);
+    C := complex A;
+    f := extend(C,C,(presentation R)_(0,0)*id_(C_0));
+    h := (nullHomotopy(f,FreeToExact=>true))_0;
+    ZZdfactorization{A,h}
     )
 
 tailMF(Ideal) := ZZdFactorization => I -> tailMF(module I)
 
---cone
---in: map of MFs
---out: new MF
+
+-- The higher-period cone is the pushout of the source inflation along f.
 cone(ZZdFactorizationMap) := ZZdFactorization => f -> (
-    s := source f;
-    t := target f;
-    m1 := matrix{{(dd^s)_1, map(s_0, t_0, 0)},
-    {f_1, -(dd^t)_2}};
-    m2 := matrix{{(dd^s)_2, map(s_1, t_1, 0)}, 
-    {f_0, -(dd^t)_1}};
-    ZZdfactorization{m1, m2}
+    if degree f != 0 then error "expected a degree-zero map";
+    A := source f;
+    B := target f;
+    if period A != 2 then (
+        if not isFactorizationMorphism f then error "expected a morphism for the higher-period cone";
+        return prune coker (injectiveCover A || (-f))
+        );
+    ZZdfactorization for i from 1 to 2 list matrix {
+        {-A.dd_(i-1), map(A_(i-2),B_i,0)},
+        {f_(i-1), B.dd_i}}
     )
 
 --dual
@@ -148,43 +164,75 @@ mfTensorGrading = (F,G) -> (
         u#j + v#k - u#i + floor((j+k)/p)*w)))
     )
 
+-- In total degree i the j-th summand is F_j ** G_(i-j). The G part
+-- of the differential is block diagonal. The F part sends block j to
+-- block j-1, so a cyclic row permutation of a block diagonal matrix
+-- gives it in exactly the same labelled basis.
+mfTensorObject = (F,G,t) -> (
+    p := period F;
+    R := ring F;
+    zeroDegree := degree 1_R;
+    shifts := mfTensorGrading(F,G);
+    terms := apply(p,i -> directSum for j to p-1 list (
+        k := (i-j)%p;
+        h := F_j ** G_k;
+        {j,k} => if shifts === null or shifts#i#j == zeroDegree then h
+                  else h ** R^{shifts#i#j}
+        ));
+    phases := apply(p,j -> t^j);
+    secondScalar := all(p,j -> isFreeModule G_j and numgens G_j == 1);
+    bothScalar := secondScalar and all(p,j -> isFreeModule F_j and numgens F_j == 1);
+    firstEntries := if bothScalar then apply(p,j -> (F.dd_j)_(0,0));
+    secondEntries := if secondScalar then apply(p,j -> (G.dd_j)_(0,0));
+    -- Equal module components and repeated differentials occur in many
+    -- cyclic degrees. Reuse their Kronecker blocks within this tensor.
+    onLeft := if not secondScalar then memoize((d,M) -> d ** id_M);
+    onRight := if not secondScalar then memoize((M,d) -> id_M ** d);
+    diffs := hashTable for i to p-1 list (
+        src := terms#i;
+        tar := terms#((i-1)%p);
+        diff := if bothScalar then (
+            -- Each generator is a whole block. Write just the two entries
+            -- in each column; the diagonals coincide when the period is one.
+            values := if p == 1 then {(0,0) => firstEntries#0 + secondEntries#0}
+                else join(apply(p,j -> ((j-1)%p,j) => firstEntries#j),
+                    apply(p,j -> (j,j) => phases#j * secondEntries#((i-j)%p)));
+            map(tar,src,values)
+            )
+        else (
+            -- Tensoring with a single free generator leaves the first
+            -- factor's matrix entries intact, including when it has relations.
+            left := if secondScalar then apply(p,j -> F.dd_j)
+                else apply(p,j -> onLeft(F.dd_j,G_(i-j)));
+            right := if secondScalar then apply(p,j ->
+                (phases#j * secondEntries#((i-j)%p)) * id_(F_j))
+                else apply(p,j -> phases#j * onRight(F_j,G.dd_(i-j)));
+            if p == 2 then (
+                blocks := (right#0 | left#1) || (left#0 | right#1);
+                map(tar,src,blocks,Degree=>zeroDegree)
+                )
+            else (
+                a := matrix directSum left;
+                wrap := numrows left#0;
+                rows := join(toList(wrap..<numrows a),toList(0..<wrap));
+                u := map(tar,src,a^rows,Degree=>zeroDegree);
+                v := map(tar,src,directSum right,Degree=>zeroDegree);
+                u+v
+                )
+            );
+        i => mfRegradeMatrix diff
+        );
+    result := ZZdfactorization diffs;
+    result.cache.tensor = (F,G);
+    result
+    )
+
 tensorMF = method()
 tensorMF(ZZdFactorization, ZZdFactorization) := ZZdFactorization => (F,G) -> (
     Y := youngest(F,G);
     if Y.cache#?(tensor,F,G) then return Y.cache#(tensor,F,G);
-    N := F.period;
-    R := ring F;
-    shifts := mfTensorGrading(F,G);
-    modules := hashTable for i to N-1 list i => (
-	directSum for j to N-1 list (
-	    {j,(i-j)%N} => (
-                h := F_j ** G_(i-j);
-                if shifts === null or shifts#i#j == degree 1_R then h
-                else h ** R^{shifts#i#j})
-	    )
-	);
-    t := -1;
-    dF := dd^F;
-    dG := dd^G;
-    M := for i from 1 to N list(
-	mfRegradeMatrix map(modules#((i-1)%N),
-            modules#(i%N),
-            matrix table(
-                indices modules#((i-1)%N),
-                indices modules#(i%N),
-                (j,k) -> (
-                    tar := component(modules#((i-1)%N), j);
-                    src := component(modules#(i%N), k);
-                    map(tar, src, 
-                        if ({(k#0-j#0)%N,(k#1-j#1)%N} == {0,1}) then (t^(k#0)*id_(F_(k#0)))**(dG_(k#1))
-                        else if ({(k#0-j#0)%N,(k#1-j#1)%N} == {1,0})  then (dF_(k#0))**(id_(G_(k#1)))
-                        else 0)
-                    ))));
-    result := ZZdfactorization(M);
-    result.cache.tensor = (F,G);
-    Y.cache#(tensor,F,G) = result;
-    result
-)
+    Y.cache#(tensor,F,G) = mfTensorObject(F,G,-1)
+    )
 
 
 
@@ -290,12 +338,21 @@ koszulMFhelper(List, RingElement) := (L, omega) -> (
 ---Koszul matrix factorization from ideal and a polynomial
 koszulMF = method()
 koszulMF(List, RingElement) := (L,f) -> (
-    M := f //matrix{L};
-    N := transpose (matrix{L}) | M;     
-    E  := entries N;
-    F := select(E, i -> not(i#1 == 0)); 
-    A := flatten F;
-    koszulMFhelper(A)
+    R := ring f;
+    if not all(L,a -> instance(a,RingElement) and ring a === R) then
+        error "expected generators in the ring of the potential";
+    if #L == 0 then (
+        if f != 0 then error "potential is outside the ideal generated by the list";
+        return ZZdfactorization(R^1,2)
+        );
+    row := matrix{L};
+    coeffs := f // row;
+    if (row*coeffs)_(0,0) != f then
+        error "potential is outside the ideal generated by the list";
+    pairs := entries(transpose row | coeffs);
+    -- For f=0 the Koszul construction uses the pairs (a_i,0).
+    if f != 0 then pairs = select(pairs, pair -> pair#1 != 0);
+    koszulMFhelper flatten pairs
 )
 
 koszulMF(Ideal, RingElement) := (I,f) -> (
@@ -346,42 +403,43 @@ cycloPoly = (i,v) -> (
 	    )
 
 
---adjoin a root of unity to the underlying object input
-adjoinRoot = method();
-adjoinRoot(ZZ,Ring,Symbol) := (d,Q,t) -> (S1 := Q[t,Degrees => {0}];
-    var := (S1_*)_0;
-    cyclo := cycloPoly(d, var);
-    S := S1/(cyclo);
-    S.rootOfUnity = (S_*)_0;
+
+-- Evaluate the cyclotomic polynomial after forming it over ZZ: division
+-- by t-1 is unavailable, for example, when t specializes to 1 in char p.
+mfCyclotomic = memoize(d -> (u := local u; A := ZZ[u]; cycloPoly(d,A_0)))
+mfValidRoot = memoize((d,t) -> (
+    poly := mfCyclotomic d;
+    (map(ring t,ring poly,{t})) poly == 0
+    ))
+mfRootOfUnity = C -> (
+    p := period C;
+    R := ring C;
+    if p == 1 then return 1_R;
+    if p == 2 then return -1_R;
+    if not R.?rootOfUnity then error "expected a distinguished root of unity for this period";
+    t := promote(R.rootOfUnity,R);
+    if not mfValidRoot(p,t) then error "the distinguished root does not satisfy the cyclotomic polynomial for this period";
+    t
+    )
+mfAdjoinRoot = (d,Q,t) -> (
+    poly := mfCyclotomic d;
+    A := Q[t,Degrees => {0}];
+    S := A/((map(A,ring poly,{A_0})) poly);
+    S.rootOfUnity = S_0;
     S
     )
-
-adjoinRoot(ZZ,Ring,RingElement) := (d,Q,t) -> (adjoinRoot(d,Q,getSymbol "t"))
-
-adjoinRoot(ZZdFactorization,RingElement) := (F,t) -> (
-    adjoinRoot(F,getSymbol "t")
-    )
-
-adjoinRoot(ZZdFactorization,Symbol) := (F,t) -> (
-        d := period F;
-	S := adjoinRoot(d,ring F,t);
-	P := F**S;
-	P.cache.rootOfUnity = (S_*)_0;
-	P
-	)
-    
-    adjoinRoot(ZZdFactorizationMap,RingElement) := (F,t) -> (
-    adjoinRoot(F,getSymbol "t")
-    )
-
+adjoinRoot = method();
+adjoinRoot(ZZ,Ring,Symbol) := mfAdjoinRoot
+adjoinRoot(ZZ,Ring,RingElement) := (d,Q,t) -> mfAdjoinRoot(d,Q,baseName t)
+adjoinRoot(ZZdFactorization,RingElement) :=
+adjoinRoot(ZZdFactorizationMap,RingElement) :=
+adjoinRoot(ZZdFactorization,Symbol) :=
 adjoinRoot(ZZdFactorizationMap,Symbol) := (F,t) -> (
-        d := period F;
-	S := adjoinRoot(d,ring F,t);
-	P := F**S;
-	P.cache.rootOfUnity = (S_*)_0;
-	P
-	)
-     
+    S := adjoinRoot(period F,ring F,t);
+    P := F**S;
+    P.cache.rootOfUnity = S.rootOfUnity;
+    P
+    )
 
 --dTensor = method(Options => {RootOfUnity=>false})
 -*dTensor = method(Options => {RootOfUnity => true})
@@ -415,67 +473,17 @@ dTensor(ZZdFactorization, ZZdFactorization,RingElement) := ZZdFactorization => o
 
 
 --dTensor = method(Options => {RootOfUnity=>false})
-dTensor = method(Options => {RootOfUnity => true})
-dTensor(ZZdFactorization, ZZdFactorization,RingElement) := ZZdFactorization => opts -> (F,G,t) -> (
-    --put in check for F.period = G.period
-    --if (period F)==2 then return tensorMF(F,G);
-    if not(opts.RootOfUnity) and not(F.period == 2) then return dTensor(F,G,getSymbol "t",RootOfUnity => false);
+dTensor = method()
+dTensor(ZZdFactorization, ZZdFactorization,RingElement) := ZZdFactorization => (F,G,t) -> (
+    if period F != period G or ring F =!= ring G then error "expected equal periods and coefficient rings";
     Y := youngest(F,G);
-    if Y.cache#?(tensor,F,G) then return Y.cache#(tensor,F,G);
-    N := F.period;
-    R := ring F;
-    shifts := mfTensorGrading(F,G);
-    modules := hashTable for i to N-1 list i => (
-	directSum for j to N-1 list (
-	    {j,(i-j)%N} => (
-                h := F_j ** G_(i-j);
-                if shifts === null or shifts#i#j == degree 1_R then h
-                else h ** R^{shifts#i#j})
-	    )
-	);
-    dF := dd^F;
-    dG := dd^G;
-    M := for i from 1 to N list(
-	mfRegradeMatrix map(modules#((i-1)%N),
-            modules#(i%N),
-            matrix table(
-                indices modules#((i-1)%N),
-                indices modules#(i%N),
-                (j,k) -> (
-                    tar := component(modules#((i-1)%N), j);
-                    src := component(modules#(i%N), k);
-                    map(tar, src, 
-                        if ({(k#0-j#0)%N,(k#1-j#1)%N} == {0,1}) then (t^(k#0)*id_(F_(k#0)))**(dG_(k#1))
-                        else if ({(k#0-j#0)%N,(k#1-j#1)%N} == {1,0})  then (dF_(k#0))**(id_(G_(k#1)))
-                        else 0)
-                    ))));
-    result := ZZdfactorization(M);
-    result.cache.tensor = (F,G);
-    Y.cache#(tensor,F,G) = result;
-    result
+    if Y.cache#?(tensor,F,G,t) then return Y.cache#(tensor,F,G,t);
+    Y.cache#(tensor,F,G,t) = mfTensorObject(F,G,t)
 )
 
 
 
-dTensor(ZZdFactorization,ZZdFactorization,Symbol) := ZZdFactorization => opts -> (F,G,t) -> (S := adjoinRoot(period F,ring F,t);
-    dTensor(F**S,G**S,(S_*)_0)
-    )
-
-dTensor(List,RingElement) := ZZdFactorization => opts -> (L,t) -> (
-    if #L==2 then return dTensor(L_0,L_1,t,opts);
-    if not(opts.RootOfUnity) then return dTensor(L,getSymbol "t");
-    dTensor(dTensor(L_{0..#L-2},t),L_(#L-1),t)
-    )
-
-dTensor(List,Symbol) := ZZdFactorization => opts -> (L,t) -> (
-    if #L==2 then return dTensor(L_0,L_1,t,opts);
-    S := adjoinRoot(period L_0,ring L_0,t);
-    Ln := apply(L,i->i**S);
-    dTensor(dTensor(Ln_{0..#Ln-2},(S_*)_0),Ln_(#Ln-1),(S_*)_0)
-    )
-
-dTensor(ZZdFactorizationMap,ZZdFactorizationMap,RingElement) := ZZdFactorizationMap => opts -> (f,g,t) -> (
-    if not(opts.RootOfUnity) then return dTensor(f,g,getSymbol "t");
+dTensor(ZZdFactorizationMap,ZZdFactorizationMap,RingElement) := ZZdFactorizationMap => (f,g,t) -> (
     df := degree f;
     dg := degree g;
     per := period f;
@@ -510,56 +518,30 @@ dTensor(ZZdFactorizationMap,ZZdFactorizationMap,RingElement) := ZZdFactorization
     result    
     )
 
-dTensor(ZZdFactorizationMap,ZZdFactorizationMap,Symbol) := ZZdFactorizationMap => opts -> (f,g,t) -> (
-    S := adjoinRoot(period source f,ring f,t);
-    dTensor(f**S,g**S,(S_*)_0)
+mfTensorOverExtension = (F,G,t) -> (
+    if period F != period G or ring F =!= ring G then error "expected equal periods and coefficient rings";
+    if period F == 2 then error "no root argument is needed in period two";
+    S := adjoinRoot(period F,ring F,t);
+    tensor(F**S,G**S)
     )
-	    
-    
-tensor(ZZdFactorization,ZZdFactorization) := ZZdFactorization => {} >> opts -> (F,G) -> (
+
+tensor(ZZdFactorization,ZZdFactorization) := ZZdFactorization => {RootOfUnity=>null} >> opts -> (F,G) -> (
+    if opts.RootOfUnity =!= null then return mfTensorOverExtension(F,G,opts.RootOfUnity);
     if not(F.period == G.period) then error "Expected factorizations with the same period";
+    if ring F =!= ring G then error "expected factorizations over the same ring";
     if F.period==2 then return tensorMF(F,G);
-    if (ring F).?rootOfUnity then return dTensor(F,G,(ring F).rootOfUnity)
-    else error "Must adjoin dth root of unity when input has period d > 2";
+    dTensor(F,G,mfRootOfUnity F)
     )
 
-tensor(ZZdFactorization,ZZdFactorization,RingElement) := ZZdFactorization => {Dispatch => {ZZdFactorization,ZZdFactorization,RingElement}} >> opts -> (F,G,t) -> (
-    if not(F.period==G.period) then error "Expected factorizations with the same period";
-    if F.period==2 then error "No need to specify root of unity for ZZ/2-graded factorization";
-    dTensor(F,G,t,RootOfUnity=>false)
-    )
-
-tensor(ZZdFactorization,ZZdFactorization,Symbol) := ZZdFactorization => {} >> opts -> (F,G,t) -> (
-    if not(F.period==G.period) then error "Expected factorizations with the same period";
-    if F.period==2 then error "No need to specify root of unity for ZZ/2-graded factorization";
-    dTensor(F,G,t)
-    )
-
-tensor(ZZdFactorizationMap,ZZdFactorizationMap) := ZZdFactorizationMap => {} >> opts -> (f,g) -> (
+tensor(ZZdFactorizationMap,ZZdFactorizationMap) := ZZdFactorizationMap => {RootOfUnity=>null} >> opts -> (f,g) -> (
+    if opts.RootOfUnity =!= null then return mfTensorOverExtension(f,g,opts.RootOfUnity);
     F := source f;
     G := source g;
     if not(F.period == G.period) then error "Expected factorizations with the same period";
+    if ring F =!= ring G then error "expected maps over the same ring";
     if F.period==2 then return tensorMF(f,g);
-    if (ring F).?rootOfUnity then return dTensor(f,g,(ring F).rootOfUnity)
-    else error "Must adjoin dth root of unity when input has period d > 2";
+    dTensor(f,g,mfRootOfUnity F)
     )
-
-tensor(ZZdFactorizationMap,ZZdFactorizationMap,RingElement) := ZZdFactorizationMap => {} >> opts -> (f,g,t) -> (
-    F := source f;
-    G := source g;
-    if not(F.period==G.period) then error "Expected factorizations with the same period";
-    if F.period==2 then error "No need to specify root of unity for ZZ/2-graded factorization";
-    dTensor(f,g,t,RootOfUnity=>false)
-    )
-
-tensor(ZZdFactorizationMap,ZZdFactorizationMap,Symbol) := ZZdFactorizationMap => {} >> opts -> (f,g,t) -> (
-    F := source f;
-    G := source g;
-    if not(F.period==G.period) then error "Expected factorizations with the same period";
-    if F.period==2 then error "No need to specify root of unity for ZZ/2-graded factorization";
-    dTensor(f,g,t)
-    )
-
 
 ZZdFactorization ** ZZdFactorization := ZZdFactorization => (F,G) -> (tensor(F,G))
 Complex ** ZZdFactorization := ZZdFactorization => (C,F) -> (tensor(Fold(C**(ring F),period F),F))
@@ -576,87 +558,40 @@ ZZdFactorizationMap ** Complex := ZZdFactorizationMap => (f,C) -> (tensor(f,Fold
 
 
 
+
 dual(ZZdFactorization) := ZZdFactorization => {} >> opts -> F -> (
-    if F.period == 2 then return ZZdfactorization {-dual F.dd_2,dual F.dd_1};
-    if (ring F).?rootOfUnity then return dDual(F,(ring F).rootOfUnity)
-    else error "Must adjoin dth root of unity when input has period d > 2";
+    t := mfRootOfUnity F;
+    ZZdfactorization for i from 1 to period F list -t^(i-1)*dual(F.dd_(1-i))
     )
-
-dual(ZZdFactorization,RingElement) := ZZdFactorization => {} >> opts -> (F,t) -> (
-    if F.period ==2 then error "No need to specify root of unity for ZZ/2-graded factorization";
-    dDual(F,t,RootOfUnity=>false)
-    )
-
-dual(ZZdFactorization,Symbol) := ZZdFactorization => {} >> opts -> (F,t) -> (
-    if F.period ==2 then error "No need to specify root of unity for ZZ/2-graded factorization";
-    dDual(F,t)
-    )
-
 dual(ZZdFactorizationMap) := ZZdFactorizationMap => {} >> opts -> f -> (
-    deg := degree f;
-    F := source f;
-    G := target f;
-    dF := dual F;
-    dG := dual G;
-    if F.period==2 then return map(dual F,dual G,new HashTable from {1=>map(dF_(1-deg), dG_1, dual f_0),2=>map(dF_(-deg), dG_0, dual f_1)},Degree => -degree f);
-    if (ring F).?rootOfUnity then return dDual(f,(ring F).rootOfUnity)
-    else error "Must adjoin dth root of unity when input has period d > 2";
+    p := period f;
+    t := mfRootOfUnity source f;
+    k := degree f;
+    -- (F*)_i = (F_(-i))*. The phase gives the same graded commutation
+    -- rule as f; its constant term makes dual reverse composition strictly.
+    map(dual source f, dual target f,
+        i -> t^((-3*(k*i+binomial(k,2)))%p) * dual(f_(-i-k)), Degree=>k)
     )
-
+dual(ZZdFactorization,Symbol) :=
+dual(ZZdFactorization,RingElement) := ZZdFactorization => {} >> opts -> (F,t) -> (
+    if period F == 2 then error "no root argument is needed in period two";
+    dual adjoinRoot(F,t)
+    )
+dual(ZZdFactorizationMap,Symbol) :=
 dual(ZZdFactorizationMap,RingElement) := ZZdFactorizationMap => {} >> opts -> (f,t) -> (
-    if f.period ==2 then error "No need to specify root of unity for ZZ/2-graded factorization";
-    dDual(f,t,RootOfUnity=>false)
+    if period f == 2 then error "no root argument is needed in period two";
+    dual adjoinRoot(f,t)
     )
-
-dual(ZZdFactorizationMap,Symbol) := ZZdFactorizationMap => {} >> opts -> (f,t) -> (
-    if f.period ==2 then error "No need to specify root of unity for ZZ/2-graded factorization";
-    dDual(f,t)
-    )
-
-dDual = method(Options => {RootOfUnity => true});
-dDual(ZZdFactorization,RingElement) := ZZdFactorization => opts -> (F,t) -> (
-    if not(opts.RootOfUnity) then return dDual(F,getSymbol "t");
-    diffs := reverse values (F.dd.map);
-    ZZdfactorization toList apply(0..#diffs-1,i->-t^i*dual(diffs#i))
-    )
-
-dDual(ZZdFactorization,Symbol) := ZZdFactorization => opts -> (F,t) -> (
-    S := adjoinRoot(period F,ring F,t);
-    dDual(F**S,(S_*)_0)
-    )
-
-dDual(ZZdFactorizationMap,RingElement) := ZZdFactorization => opts -> (f,t) -> (
-    if not(opts.RootOfUnity) then return dDual(t,getSymbol "t");
-    dualMaps := reverse values (f.map);
-    d := #dualMaps;
-    srcf := source f;
-    trgf := target f;
-    degf := degree f;
-    map(dual srcf, dual trgf, new HashTable from toList apply(1..d,i->i=>dual(dualMaps#(i%d))),Degree => -degf)
-    )
-
-dShift =  method(Options => {RootOfUnity => true});
-dShift(ZZ, ZZdFactorization, RingElement) := ZZdFactorization => opts -> (s,F,t) -> (
-    if not(opts.RootOfUnity) then return dShift(s,F,getSymbol "t");
-    d := period F;
-    diffs := values (F.dd.map);
-    ZZdfactorization toList apply(0..#diffs-1,i->t^s*diffs#((i+s)%d))
-    )
-
-dShift(ZZ, ZZdFactorization,Symbol) := ZZdFactorization => opts -> (s,F,t) -> (
-    S := adjoinRoot(period F,ring F,t);
-    dShift(s,F**S,(S_*)_0)
-    )
-
---shift of a matrix factorization
 ZZdFactorization Array := ZZdFactorization => (C, L) -> (
     if #L != 1 or not instance(L#0,ZZ) then error "expected an integer shift";
-    if period C == 2 then return ZZdfactorization {(-1)^(L#0)*C.dd_(L#0+1),(-1)^(L#0)*C.dd_(L#0)};
-    if (ring C).?rootOfUnity then return dShift(L#0,C,(ring C).rootOfUnity)
-    else error "Must adjoin dth root of unity when input has period d > 2";
+    s := L#0 % period C;
+    if s == 0 then return C;
+    t := mfRootOfUnity C;
+    ZZdfactorization for i from 1 to period C list t^s*C.dd_(i+s)
     )
 
 ZZdFactorizationMap Array := ZZdFactorizationMap => (f, L) -> (
+    if #L != 1 or not instance(L#0,ZZ) then error "expected an integer shift";
     p := period source f;
     maps := hashTable for k in keys f.map list (if (k - L#0)%p==0 then p else (k-L#0)%p) => f.map#k;
     result := map((target f)[L#0], (source f)[L#0], maps, Degree=> degree f);
@@ -690,37 +625,65 @@ ZZdFactorizationMap || ZZdFactorizationMap := ZZdFactorizationMap => (f,g) -> (
 
     
 
---this gives a trivial d-fold factorization of a monomial
+-- Split polynomial terms over the degree-zero coefficient parameters.
+-- Flattening exposes the original polynomial variables after adjoining a root.
+mfMonomialFactors = f -> (
+    R := ring f;
+    if f == 0 then error "expected a nonzero polynomial";
+    (S,p,q) := flattenRing(R,Result=>3);
+    vs := select(gens S,v -> any(degree v,i -> i != 0));
+    if #vs == 0 then (
+        vs = gens S;
+        if R.?rootOfUnity then vs = delete(p(promote(R.rootOfUnity,R)),vs);
+        )
+    else if not all(vs,v -> sum degree v == 1 and all(degree v,i -> i >= 0)) then
+        error "expected polynomial variables of standard degree, or all of degree zero";
+    if #vs == 0 then error "expected a nonconstant polynomial";
+    (monomials,coeffs) := coefficients(p f,Variables=>vs);
+    variables := apply(gens S,v -> q v);
+    targetModule := R^1;
+    for i to numcols monomials-1 list (
+        powers := first exponents monomials_(0,i);
+        factors := reverse flatten apply(#powers,j -> toList(powers#j:variables#j));
+        if #factors == 0 then error "expected terms of positive ordinary polynomial degree";
+        factors = prepend(q(coeffs_(i,0))*first factors,drop(factors,1));
+        firstFactor := first factors;
+        factorDegree := degree firstFactor;
+        if all(factors,h -> isHomogeneous h and degree h === factorDegree) then (
+            -- All component modules have the same shift. Multiplication on
+            -- that module gives each differential its internal degree directly.
+            unit := id_(source map(targetModule,,{{firstFactor}}));
+            ZZdfactorization apply(factors,h -> h*unit)
+            )
+        else ZZdfactorization apply(factors,h -> map(targetModule,,{{h}}))
+        )
+    )
+
 monomialMF = method()
-monomialMF(RingElement) := f -> (if not(#(terms f)==1) then error "Expected ring element to be monomial";
-    Lk := toList factor(f);
-    theDiffs := (flatten(Lk/(i->toList(i#1:i#0))))/(j->matrix{{j}});
-    if first degree f < #theDiffs then theDiffs = {(last theDiffs)*first(theDiffs)}|(theDiffs_{1..#theDiffs-2});
-    ZZdfactorization theDiffs
+monomialMF(RingElement) := f -> (
+    factors := mfMonomialFactors f;
+    if #factors != 1 then error "expected a monomial";
+    first factors
     )
 
---constructs a Koszul d-fold factorization of a homogeneous element of degree d
+mfLinearFactorization = (f,t) -> (
+    if not isHomogeneous f then error "expected a homogeneous polynomial";
+    L := mfMonomialFactors f;
+    d := period first L;
+    if not all(L,C -> period C == d) then
+        error "expected terms of the same ordinary polynomial degree";
+    if d == 1 then return ZZdfactorization{matrix{{f}}};
+    if t =!= null then (
+        S := adjoinRoot(d,ring f,t);
+        L = apply(L,C -> C**S)
+        );
+    if #L == 1 then first L else tensor L
+    )
+
 linearMF = method();
-linearMF(RingElement) := ZZdFactorization => (f) -> (
-    if not isHomogeneous f then error "Expected homogeneous element";
-    if not((ring f).?rootOfUnity) and not first degree(f)==2 then error "Must adjoint dth root of unity if degree > 2";
-    L := (terms f)/monomialMF;
-    if first degree f == 2 then return tensor(L);
-    --if not(opts.RootOfUnity) then return dTensor(L,getSymbol "t",opts);
-    dTensor(L,(ring f).rootOfUnity)
-    )
-
-linearMF(RingElement,RingElement) := ZZdFactorization => (f,t) -> (
-    if not isHomogeneous f then error "Expected homogeneous element";
-    L := (terms f)/monomialMF;
-    dTensor(L,getSymbol "t")
-    )
-
-linearMF(RingElement,Symbol) := ZZdFactorization =>  (f,t) -> (
-     if not isHomogeneous f then error "Expected homogeneous element";
-    L := (terms f)/monomialMF;
-    dTensor(L,t)
-    )
+linearMF(RingElement) := ZZdFactorization => f -> mfLinearFactorization(f,null)
+linearMF(RingElement,RingElement) := ZZdFactorization =>
+linearMF(RingElement,Symbol) := ZZdFactorization => (f,t) -> mfLinearFactorization(f,t)
 
 --generates a linear d-fold factorization of a random degree d polynomial
 randomLinearMF = method();
@@ -845,29 +808,29 @@ euler(ZZdFactorization) := ZZ => F -> (p := period F;
 --    if p==2 then error "expected factorization of period at least 3";
     
 
-forceCx = L -> (n := length L;
-    Ln := new MutableList from {};
-    for i from 0 to n-2 do Ln#(#Ln) = map(source L_i,source L_(i+1),L_(i+1));
-    complex ({L_0}|toList(Ln))
-    )
 
---turn a factorization into a complex, where the list specifies the endpoint homological degrees
 unfold = method();
 unfold(ZZdFactorization,List) := Complex => (F,L) -> (
-    a := L_0;
-    b := L_1;
-    if not(length L ==2) then error "expected list of length 2 specifying endpoints of homological degrees";
-    (forceCx for i from 1 to b-a list F.dd_i)[-a]
+    if #L != 2 or not all(L,i -> instance(i,ZZ)) or L#0 > L#1 then
+        error "expected a pair of increasing or equal integer endpoints";
+    (a,b) := toSequence L;
+    if a == b then return complex(F_a,Base=>a);
+    complex hashTable for i from a+1 to b list i => F.dd_i
     )
-
 unfold(ZZdFactorization,ZZ) := Complex => (F,d) -> unfold(F,{0,d})
 
-unfold(ZZdFactorizationMap, List) := ComplexMap => (f, L) -> (
-    map(unfold(target f, L), unfold(source f, L), i -> f_i)
+unfold(ZZdFactorizationMap,List) := ComplexMap => (f,L) -> (
+    A := unfold(source f,L);
+    k := degree f;
+    B := unfold(target f,apply(L,i -> i+k));
+    if f == 0 then return map(B,A,0,Degree=>k);
+    -- Normalize at the left endpoint and turn the cyclic commutation
+    -- scalar into the ordinary chain-map sign along the interval.
+    unit := (-1)^k * factorizationCommutationFactor(source f,-k);
+    map(B,A,i -> unit^(i-L#0) * f_i,Degree=>k)
     )
+unfold(ZZdFactorizationMap,ZZ) := ComplexMap => (f,d) -> unfold(f,{0,d})
 
-unfold(ZZdFactorizationMap, ZZ) := ComplexMap => (f, d) -> unfold(f, {0,d})
-    
 --checks if the differentials of a factorization compose to 0
 isZZdComplex = method();
 isZZdComplex(ZZdFactorization) := F -> (p := period F;
@@ -910,21 +873,14 @@ fullCollapse(ZZdFactorization,ZZ,ZZ) := ZZdFactorization => (X,n,r) -> (
 --the element f with all other differentials being the identity
 trivialMF = method();
 trivialMF(ZZ,ZZ,Module,RingElement) := ZZdFactorization => (d,i,M,f) -> (
-    ZZdfactorization for j from 1 to d list (
-	if j==i then f*id_M else id_M
-	) 
+    if d <= 0 then error "expected a positive period";
+    ZZdfactorization for j from 1 to d list
+        if (j-i)%d == 0 then f*id_M else id_M
     )
 
 trivialMF(ZZ, Module, RingElement) := ZZdFactorization => (d, M, f) -> trivialMF(d,1,M,f)
-
 trivialMF(Module, RingElement) := ZZdFactorization => (M,f) -> trivialMF(2,1,M,f)
-
-trivialMF(ZZ,ZZ,Module,ZZ) := ZZdFactorization => (d,i,M,f) -> (
-    ZZdfactorization for j from 1 to d list (
-	if j==i then f*id_M else id_M
-	) 
-    )
-
+trivialMF(ZZ,ZZ,Module,ZZ) := ZZdFactorization => (d,i,M,f) -> trivialMF(d,i,M,promote(f,ring M))
 
 projectionHelper = method();
 projectionHelper(ZZdFactorization) := X -> (
@@ -1005,17 +961,20 @@ suspension(ZZdFactorization) := ZZdFactorization =>  F -> (
     )
 
 suspension(ZZ,ZZdFactorization) := ZZdFactorization => (i,F) -> (
+    if i < 0 then error "expected a nonnegative number of suspensions";
     P := F;
-    for i from 1 to i do P = suspension(P);
+    for j from 1 to i do P = suspension P;
     P
     )
 
+
 suspension(ZZdFactorizationMap) := phi -> (
-    F := source phi;
-    Fn := ker projectiveCover F;
-    G := target phi;
-    Gn := ker projectiveCover G;
-    inducedMap(Gn,Fn,coverHelper phi)
+    if not isFactorizationMorphism phi then error "expected a degree-zero morphism";
+    srcInj := injectiveCover source phi;
+    tarInj := injectiveCover target phi;
+    block := directSum for i to period phi-1 list phi_i;
+    onCovers := map(target tarInj,target srcInj,i -> block);
+    prune inducedMap(coker tarInj,coker srcInj,onCovers)
     )
 
 --TODO: this command is not outputting a well-defined map; need to fix
