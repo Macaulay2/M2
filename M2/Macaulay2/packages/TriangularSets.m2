@@ -649,7 +649,7 @@ binomial2matrix = (F,X,nonzero) -> (
     m := #F;
     c := new MutableList from 0..m-1;
     A := matrix for i in 0..m-1 list(
-        (mons,coeffs) := coefficients F#i;
+        (mons,coeffs) := coefficients(F#i, CoefficientRing => ring(F#i));
         coeffs = flatten entries coeffs;
         if #coeffs!=2 then error("not binomial");
         c#i = -coeffs_1//coeffs_0;

@@ -318,6 +318,30 @@ assert isHomogeneous h
 h = modulo(g,f)
 assert isHomogeneous h
 
+-- Transfer degree shifts along the nonzero entries of each column.
+(
+    B := matrix{{x^2,x}};
+    assert(B * id_(R^2) === B);
+    assert(B * id_(QQ^2) === B);
+    assert(B * matrix(QQ,{{0,1},{1,0}}) === matrix{{x,x^2}});
+
+    -- A column can use several rows of the same shift. Keep zero columns' degrees.
+    L := map(R^1,R^{-2,-1,-2},{{x^3,x^2,2*x^3}},Degree=>1);
+    N := map(R^3,R^{-1,-2,-7},{{x^2,0,0},{0,x^3,0},{x^2,0,0}},Degree=>1);
+    P := L*N;
+    assert(entries P == {{3*x^5,x^5,0_R}});
+    assert(degrees source P == {{3},{3},{7}} and degree P == {2} and isHomogeneous P);
+
+    -- Incompatible shifts in one column leave the source and reset the degree.
+    N = matrix(R,{{1},{1},{0}});
+    P = L*N;
+    assert(entries P == {{x^3+x^2}} and source P === source N and degree P == {0});
+
+    S := QQ[u,v,Degrees=>{{1,0},{0,1}}];
+    B = matrix{{u,v^2}};
+    assert(B * id_(QQ^2) === B);
+    );
+
 -- testMatrix()
 
 

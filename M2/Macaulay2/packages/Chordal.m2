@@ -1106,8 +1106,8 @@ relabelNet = N -> (
 
 -- simple polynomial reduction
 reduceEqs = F -> (
-    (M,C) := coefficients matrix {F};
-    C = lift(C, coefficientRing ring C);
+    A := matrix {F};
+    (M,C) := coefficients(A,CoefficientRing=>coefficientRing ring A);
     C = transpose rowReduce transpose C;
     return first entries (M*C);
 )

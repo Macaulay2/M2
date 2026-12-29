@@ -670,7 +670,7 @@ scan({ZZ,QQ}, S -> (
 	       else (ideal lift(generators I,S,opts)) + ideal (presentation ring I ** S))));
 
 content(RingElement) := Ideal => (f) -> ideal \\ last \ listForm f
-content(RingElement, RingElement) := Ideal => (f,x) -> ideal last coefficients(f, Variables => {x})
+content(RingElement, RingElement) := Ideal => (f,x) -> ideal last coefficients(f, Variables => {x}, CoefficientRing => ring f)
 
 cover(Matrix) := Matrix => (f) -> matrix f
 

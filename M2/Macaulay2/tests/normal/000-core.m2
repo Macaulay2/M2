@@ -1134,8 +1134,8 @@ clearAll
 --
 R = ZZ[a..d]
 m = matrix{{(a*b-1)*(c*d-d^3)}}
-coefficients m
-oo_0 * oo_1 == m
+(M,C) = coefficients(m,CoefficientRing=>R)
+assert(M*C == m)
 monomials(m,Variables=>{a,b})
 monomials(m,Variables=>c)
 monomials(m,Variables=>1)

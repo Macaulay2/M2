@@ -183,15 +183,20 @@ document {
      ".",
      PARA{},
      "The product is also defined when ", TT "P", " != ", TT "Q", ",
-     provided only that ", TT "P", " and ", TT "Q", " are free modules of the
-     same rank.  If the degrees of ", TT "P", " differ from the corresponding
-     degrees of ", TT "Q", " by the same degree ", TT "d", ", then the degree
-     of ", TT "f*g", " is adjusted by ", TT "d", " so it will have a good
-     chance to be homogeneous, and the target and source of ", TT "f*g", "
-     are as before.",
+     if ", TT "P", " and ", TT "Q", " are free modules of the same rank.
+     If their corresponding generator degrees differ by a common shift, the
+     source of the product is shifted by that amount. When the shifts differ
+     and the source of ", TT "g", " is free, each nonzero column can instead
+     transfer its own shift, provided all rows used by that column have the same
+     shift. Zero columns then keep their original degrees.",
+     PARA{},
+     "In either case the degree of the product remains the sum of the degrees of the
+     factors. If neither adjustment applies, the source of the product is left
+     unchanged and the product has degree zero. With mismatched modules, the
+     grading of a product of three matrices can depend on how it is parenthesized.",
      EXAMPLE {
 	  "target (f*g) == target f",
-	  "source (f*g) == source g",
+	  "degrees source (f*g)",
 	  "isHomogeneous (f*g)",
 	  "degree(f*g)",
 	  },

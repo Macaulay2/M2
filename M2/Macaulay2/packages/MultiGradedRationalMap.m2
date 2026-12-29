@@ -204,7 +204,7 @@ getMapInLocalCohom := (kkZ, F, G, A) -> (
 	  for i from 0 to (rank G)-1 do ( 
 	      a := A_(i,j);
 	      if a != 0 and lMonoCols_j != {} and lMonoRows_i != {} then (
-    	      	  (Ma, Ca) := coefficients a;
+		  (Ma, Ca) := coefficients(a,CoefficientRing=>ring a);
 		  for l from 0 to (length lMonoCols_j)-1 do (
 		      X := lMonoCols_j_l;		      
 		      newMa := prod(X, Ma);

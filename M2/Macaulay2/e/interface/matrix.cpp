@@ -37,6 +37,23 @@ M2_arrayint IM2_Matrix_get_degree(const Matrix *M)
   return to_degree_vector(M->get_ring()->degree_monoid(), M->degree_shift());
 }
 
+M2_arrayintOrNull IM2_Matrix_column_labels(const Matrix *M, M2_arrayint row_labels)
+{
+  if (row_labels->len != static_cast<size_t>(M->n_rows())) return nullptr;
+  auto labels = M2_makearrayint(M->n_cols());
+  Matrix::iterator entry(M);
+  for (int c = 0; c < M->n_cols(); ++c)
+    {
+      int label = -1;
+      entry.set(c);
+      if (entry.valid()) label = row_labels->array[entry.row()];
+      for (; entry.valid(); entry.next())
+        if (row_labels->array[entry.row()] != label) return nullptr;
+      labels->array[c] = label;
+    }
+  return labels;
+}
+
 M2_string IM2_Matrix_to_string(const Matrix *M)
 {
   buffer o;
@@ -647,9 +664,10 @@ const Matrix /* or null */ *IM2_Matrix_homogenize(const Matrix *M,
 
 const Matrix /* or null */ *rawCoefficients(M2_arrayint vars,
                                             const Matrix *monoms,
-                                            const Matrix *M)
+                                            const Matrix *M,
+                                            M2_bool checkMonomials)
 {
-  return M->coeffs(vars, monoms);
+  return M->coeffs(vars, monoms, checkMonomials);
 }
 
 const Matrix /* or null */ *rawBasis(

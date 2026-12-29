@@ -181,7 +181,9 @@ inducedBasisMap = (G, F, f) -> (
     -- matrices or a chain complex, when target f is the source of a matrix which
     -- we previously computed basis for.
     psi := f * F.cache.Monomials; -- equivalent to f * inducedMap(source f, , gens F)
-    phi := last coefficients(ambient psi, Monomials => generators G);
+    R := ring G;
+    -- Use the pivot monomials of the basis vectors, which need not be monomials themselves.
+    phi := map(R, rawCoefficients(toList(0 .. numgens R-1), raw generators G, raw ambient psi));
     map(G, F, phi, Degree => degree f))
     -- TODO: benchmark against inducedTruncationMap in Truncations.m2
     -- f' := f * inducedMap(source f, F)       * inducedMap(F, source generators F, generators F);
@@ -217,7 +219,7 @@ basis(Sequence, RingMap) := Matrix => opts -> (degs, f) -> (
     srcgens := basis(srcdeg, srcdeg, S);
     -- TODO: should matrix RingMap return this map instead?
     -- mon := map(module T, image matrix(S, { S.FlatMonoid_* }), f, matrix f)
-    mat := last coefficients(f cover srcgens, Monomials => targens);
+    mat := last coefficients(f cover srcgens, Monomials => targens, CoefficientRing => T);
     map(image targens, image srcgens, f, mat))
 
 -----------------------------------------------------------------------------
@@ -236,7 +238,7 @@ basis(Sequence, RingMap) := Matrix => opts -> (degs, f) -> (
     srcgens := basis(srcdeg, S);
     -- TODO: should matrix RingMap return this map instead?
     -- mon := map(module T, image matrix(S, { S.FlatMonoid_* }), f, matrix f)
-    mat := last coefficients(f cover srcgens, Monomials => targens);
+    mat := last coefficients(f cover srcgens, Monomials => targens, CoefficientRing => T);
     map(image targens, image srcgens, f, mat))
 
 -----------------------------------------------------------------------------

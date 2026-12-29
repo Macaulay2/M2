@@ -87,8 +87,9 @@ coeffVarFF(RingElement,RingElement) := (f,var) -> (
      if f == 0 then return {{0_R,0}}; -- If f is identically zero, then return {{0,0}}.
      f = sub(f,frac R);
      num = numerator f;
-     coeffList = flatten entries transpose last coefficients(num,Variables => {var});
-     degList = flatten (degrees (coefficients(num,Variables => {var}))#1)#0;
+     C := last coefficients(num,Variables => {lift(var,ring num)},CoefficientRing => ring num);
+     coeffList = flatten entries C;
+     degList = flatten (degrees C)#0;
      denom = denominator f;
      return apply(#coeffList, i -> {(coeffList#i)/denom,degList#i});
 )
@@ -121,7 +122,9 @@ degVar(RingElement,RingElement) := (f,var) -> (
      R = ring var;
      if f == 0 then return 0; -- Just return 0 if f is identically zero.
      f = sub(f,frac R); -- This is just to make the method work over fraction fields.
-     return (((degrees((coefficients(numerator f,Variables => {var}))#0))#1)#0)#0; -- If f is just a polynomial, then numerator(f) = f.
+     num := numerator f;
+     mons := first coefficients(num,Variables => {lift(var,ring num)});
+     return first first degrees source mons;
 )
 
 
@@ -308,7 +311,7 @@ laurentCoeffList(RingElement,RingElement) := (f,var) -> (
      denom = denominator f;
      denomDeg = degVar(denom,var);
      coeffDenom = denom*(var^(-denomDeg)); -- Get rid of the variable from the denominator.
-     coeff = coefficients(num,Variables => {var});
+     coeff = coefficients(num,Variables => {lift(var,ring num)});
      degreeList = apply(reverse flatten entries (coeff)#0, i -> degVar(i,var) - denomDeg);
      coeffList = apply(reverse flatten entries transpose (coeff)#1, i -> i*(coeffDenom)^-1);
      return apply(#degreeList, i -> {degreeList#i,coeffList#i});
@@ -2829,6 +2832,14 @@ TEST ///
      assert(image phi == P);
 ///     
      
+TEST ///
+debug QuillenSuslin
+R = QQ[x]
+F = frac R
+u = F_0
+assert(coeffVarFF((u^3+2*u+5)/3,u) == {{1/3,3},{2/3,1},{5/3,0}})
+///
+
 end
 
 -------------------------------------------------------------------------------------------
