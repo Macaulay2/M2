@@ -2411,3 +2411,82 @@ TEST ///
   C9 = constantStrand(C, 9)
   assert isWellDefined C9
 ///
+
+
+TEST ///
+-- Label operations on complexes are available before loading AInfinity.
+S = QQ[x,y];
+C = complex {vars S};
+A = labelHomologicalDegrees C;
+assert(summandLabels A_1 === {1} and A.dd_1 == C.dd_1)
+D = tensorWithLabels {C,C};
+assert(summandLabels D_1 === {{1,0},{0,1}} and D.dd^2 == 0)
+E = tensorWithLabels({C[2],C[-1]},0,1);
+assert(min E == 0 and max E == 1 and E.dd_1 == (tensorWithLabels {C[2],C[-1]}).dd_1)
+R = S/ideal(x*y);
+B = tensorWithLabels(R,A);
+assert(ring B === R and summandLabels B_1 === {1} and B.dd_1 == R ** A.dd_1)
+F = complex(directSum("a" => S^1),Base=>-1);
+G = complex(directSum("b" => S^2),Base=>1);
+H = directSumWithLabels {F,G};
+assert(min H == -1 and max H == 1)
+assert(H_0 == 0 and summandLabels H_(-1) === {"a"} and summandLabels H_1 === {"b"})
+///
+
+TEST ///
+-- Outer inclusions select entire complexes, even when one input
+-- contributes several labels and a different number of generators.
+S = QQ[x,y]
+A = directSum("a"=>S^1,"b"=>S^2); B = directSum("c"=>S^1)
+C = complex({id_A},Base=>-1); D = complex({id_B},Base=>-1)
+E = directSumWithLabels {C,D}
+assert(components E === {C,D} and indices E === {0,1})
+assert(summandLabels E_0 === {"a","b","c"})
+inc = E_[0]; pr = E^[0]
+assert(isComplexMorphism inc and isComplexMorphism pr and pr*inc == id_C)
+assert(E^[1]*inc == 0 and inc*pr + E_[1]*E^[1] == id_E)
+assert(inc_0 == (E_0)_["a","b"] and pr_0 == (E_0)^["a","b"])
+assert(E^[1,0]*E_[1,0] == id_(D++C))
+-- Intermediate zero terms, endpoints in different degrees, and repeated
+-- input complexes whose terms have positional labels.
+F = complex(A,Base=>-2); G = complex(B,Base=>2)
+W = directSumWithLabels {F,G}
+assert(W_0 == 0 and W^[1]*W_[1] == id_G and W_[0]*W^[0] + W_[1]*W^[1] == id_W)
+T = complex(S^1,Base=>-2); W = directSumWithLabels {T,T}
+assert(W^[0]*W_[1] == 0 and W^[1]*W_[1] == id_T)
+///
+
+TEST ///
+-- Compare each block with the native tensor differential. Their basis
+-- orders differ, so compare via the word labels, including negative ones.
+S = QQ[x,y]; C = (complex koszul vars S)[1]; D = complex {matrix{{y}}}
+T = tensorWithLabels {C,D}; K = C ** D
+assert(concentration T === concentration K and T.cache.tensor === (C,D))
+for j from min T+1 to max T do (
+    assert(set indices T_j === set indices K_j);
+    scan(indices T_j,w -> scan(indices T_(j-1),v ->
+        assert((T_(j-1))^[v]*T.dd_j*(T_j)_[w] == (K_(j-1))^[v]*K.dd_j*(K_j)_[w]))))
+R = S/ideal(x)
+B = tensorWithLabels(R,{C,D},min T,max T)
+assert(B == tensorWithLabels(R,T) and not B.cache.?tensor)
+assert(all(min T..max T,j -> indices B_j === indices T_j))
+F = complex(S^1,Base=>-3)
+U = tensorWithLabels {F,F}
+assert(concentration U === (-6,-6) and U.cache.tensor === (F,F))
+assert(indices U_(-6) === {{-3,-3}})
+W = tensorWithLabels({C,D},0,1)
+assert(not W.cache.?tensor and W.dd_1 == T.dd_1)
+X = tensorWithLabels({F,F},-9,-8)
+assert(concentration X === (-9,-8) and X == 0 and not X.cache.?tensor)
+-- There is only one word at the top of a long tensor power, regardless
+-- of how many unrestricted compositions have the same total.
+U = tensorWithLabels(toList(16:D),16,16)
+assert(indices U_16 === {toList(16:1)} and rank U_16 == 1)
+-- Base change with torsion in a term commutes with taking the labeled
+-- total complex, including its differential out of a negative degree.
+use S
+M = coker matrix{{x*y}}; A = complex({map(M,M,{{y}})},Base=>-2)
+L = tensorWithLabels(R,labelHomologicalDegrees A)
+assert(L == R ** A and summandLabels L_(-1) === {-1})
+assert(tensorWithLabels(R,{A,D},-2,0) == tensorWithLabels(R,tensorWithLabels {A,D}))
+///

@@ -11,6 +11,7 @@ doc ///
   Subnodes
     "Basic operations on DG Algebras"
     "The Koszul complex as a DG Algebra"
+    taylorComplexDGA
     "Basic operations on DG Algebra Maps"
     "Basic operations on DG Module Maps"
     "Base change and tensor with non-DG types"

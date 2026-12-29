@@ -1214,20 +1214,26 @@ coimage SimplicialModuleMap := SimplicialModule => f -> (
     result
     )
 
---this function takes the tensor product of a direct sum, but caches the components
---of the resulting tensor product based on the component indices of the original modules.
---useful for accessing induced maps on components of tensor products of direct sums
+importFrom_Core {"moduleWithSummandPositions","summandGeneratorPositions"}
+
+-- Keep the tensor basis: generator (i,j) has position i*numgens(N)+j.
+-- A summand M_a ** N_b can occupy nonconsecutive positions in this basis.
 tensorwithComponents = method();
 tensorwithComponents(Module,Module) := (M,N) -> (
-    T := if M.cache.?indexComponents then flatten table(keys (M.cache.indexComponents),toList(0..length components N-1),(u,v) -> {u,v})
-    else  flatten table(toList(0..length components M-1),toList(0..length components N-1),(u,v) -> {u,v});
-    result := M**N;
-    if M.cache.?indexComponents then result.cache.components = apply(T,i->(M.cache.components#(M.cache.indexComponents#(i_0)))**(N.cache.components#(i_1)))
-    else result.cache.components =  apply(T,i->((components M)#(i_0))**((components N)#(i_1)));
-    result.cache.indexComponents = hashTable for i to length(T)-1 list flatten (T_i) => i;
-    result.cache.indices = for i to length(T)-1 list flatten (T_i);
-    result
-    )
+    left := components M;
+    right := components N;
+    labels := if isDirectSum M then indices M else {0};
+    ks := flatten for k in labels list for j to #right-1 list flatten {k,j};
+    if #set ks != #ks then error "ambiguous tensor summand labels after flattening";
+    parts := flatten table(left,right,(P,Q) -> P ** Q);
+    positions := if M.cache#?summandGeneratorPositions or N.cache#?summandGeneratorPositions
+        or (#right > 1 and any(left,P -> numgens P > 1)) then (
+            rows := summandGeneratorPositions M;
+            cols := summandGeneratorPositions N;
+            n := numgens N;
+            flatten for u in rows list for v in cols list
+                flatten for i in u list for j in v list i*n+j);
+    moduleWithSummandPositions(M ** N,parts,ks,positions))
 
 tensorwithComponents(Matrix,Matrix) := (A,B) -> (
     srcA := source A;
