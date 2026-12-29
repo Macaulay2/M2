@@ -272,7 +272,27 @@ isIsomorphism Matrix := f -> cokernel f == 0 and kernel f == 0
 
 isHomogeneous Matrix := (cacheValue symbol isHomogeneous) ( m -> ( isHomogeneous target m and isHomogeneous source m and rawIsHomogeneous m.RawMatrix ) )
 
-isWellDefined Matrix := f -> matrix f * presentation source f % presentation target f == 0
+-- The raw matrix of a semilinear map already has source F over the target ring.
+-- Apply p to the relations before testing them against the target presentation.
+transportRelations := (p,F,P) -> (
+     if P.cache.?components and #(C := P.cache.components) > 1 and same C then (
+          -- Transport one copy of a repeated block. I ** b keeps the block order.
+          B := C#0;
+          b := rawRingMapEval(raw p, raw(p target B), raw B);
+          if source p === target p and b == raw B then raw P
+          else rawIdentity(rawFreeModule(raw target p,#C),0) ** b)
+     else rawRingMapEval(raw p,F,raw P))
+
+isWellDefined Matrix := f -> (
+     if f.?RingMap and not isWellDefined f.RingMap then return false;
+     m := raw f;
+     if isFreeModule source f or rawIsZero m then return true;
+     P := presentation source f;
+     r := if f.?RingMap then transportRelations(f.RingMap,rawSource m,P) else raw P;
+     q := m * r;
+     if rawIsZero q then return true;
+     M := target f;
+     not isFreeModule M and (q == raw presentation M or rawIsZero reduce(M,q)))
 
 -----------------------------------------------------------------------------
 -- directSum and friends
