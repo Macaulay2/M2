@@ -32,4 +32,7 @@ endif()
 target_compile_options(M2-supervisor PRIVATE -Wcast-qual -Wno-unused)
 
 # Export the target
-install(TARGETS M2-supervisor EXPORT Macaulay2 COMPONENT devel EXCLUDE_FROM_ALL)
+install(TARGETS M2-supervisor EXPORT Macaulay2
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}/Macaulay2/lib
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  COMPONENT devel EXCLUDE_FROM_ALL)
