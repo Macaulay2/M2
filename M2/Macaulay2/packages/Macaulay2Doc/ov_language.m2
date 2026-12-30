@@ -888,7 +888,7 @@ document { Key => {"for", "in", "from", "to", "when"},
 	       }},
 	  ),
      Caveat => {
-     	  "The variable ", TT "i", " is a new local variable whose scope includes only the expressions ", TT "p", ", ", TT "x", ",
+	  "The loop variables are new local variables whose scope includes only the expressions ", TT "p", ", ", TT "x", ",
 	  and ", TT "z", " in the body of the loop.  Moreover, new local variables defined inside the body of the loop will not
 	  be visible outside it."
 	  },
@@ -912,7 +912,7 @@ document { Key => {"for", "in", "from", "to", "when"},
      EXAMPLE "for i to 5 when i < 15 list i^2",
      PARA { "The ", TT "when p", " clause may be omitted." },
      EXAMPLE "for i to 5 list i^2",
-     PARA { "The ", TT "to n", " clause may be omitted." },
+     PARA { "In a scalar integer loop, the ", TT "to n", " clause may be omitted." },
      EXAMPLE "for i when i < 15 list i^2",
      PARA { "The ", TT "list x", " clause may be omitted." },
      EXAMPLE "for i when i^2 < 15 do print i",
@@ -934,7 +934,24 @@ document { Key => {"for", "in", "from", "to", "when"},
 	  TT "i", " are obtained by repeatedly calling ", TO next,
 	  " on the output of ", TT "iterator v", " until ", TO StopIteration,
 	 " is returned."},
-     EXAMPLE ///for i in "foo" do print i///
+     EXAMPLE ///for i in "foo" do print i///,
+     SUBSECTION "tuple loop variables",
+     PARA { "In a ", TT "for ... in", " loop, a parenthesized sequence of distinct variables binds the components of each item.
+	  Each item must be a list or sequence with as many entries as there are variables." },
+     EXAMPLE lines ///
+     for (i,j) in {(1,2),(3,4)} list i+j
+     for (i,j) in (0,0) ..< (2,3) list (i,j)
+     ///,
+     PARA { "A ", TT "for ... from ... to", " loop also accepts lists or sequences of small integers as bounds.
+	  The bounds must have the same length. When binding multiple variables, use one per coordinate.
+	  Both endpoints on each axis are included, and the rightmost coordinate
+	  varies fastest, as in a rectangular ", TO "..", " range. The loop generates the tuples as needed instead of
+	  constructing the whole range first." },
+     EXAMPLE "for (i,j) from (0,0) to (1,2) list (i,j)",
+     PARA { "The ", TT "to", " clause is required for tuple bounds. If ", TT "from", " is omitted, all coordinates start at zero.
+	  With a single loop variable, that variable receives the whole tuple as a sequence." },
+     EXAMPLE "for ij to (1,2) list ij",
+     SeeAlso => {"..", "..<"}
      }
 
 document {

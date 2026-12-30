@@ -35,7 +35,7 @@ document {
      p_(1,1) .. q_(2,2)
      ///,
      PARA { "Use ", TO "..<", " instead to get a sequence that stops short of the endpoint." },
-     SeeAlso => {"polynomial rings", "subscripted variables", "..<"}
+     SeeAlso => {"polynomial rings", "subscripted variables", "..<", "for"}
      }
 document { Key => symbol ..<, 
      Headline => "a binary operator, used for sequences of consecutive items, not including the endpoint",
@@ -62,40 +62,46 @@ document { Key => symbol ..<,
      ///,
      PARA{
 	  "The operator can be used with sequences or lists, whose elements are of various types, to produce rectangular
-	  intervals.",
+	  intervals. The upper endpoint is omitted from each component range.",
 	  },
      EXAMPLE lines ///
      (0,0)..<(2,3)
      p_(0,a) ..< r_(2,c)
      ///,
      PARA { "Use ", TO "..", " instead to get a sequence that does not stop short of the endpoint." },
-     SeeAlso => {"polynomial rings", "subscripted variables", ".."}
+     SeeAlso => {"polynomial rings", "subscripted variables", "..", "for"}
      }
 document { Key => {(symbol .., List, List), (symbol .., Sequence, Sequence)},
      Headline => "rectangular sequences of consecutive lists and sequences",
      Usage => "s .. t",
      Inputs => {"s","t"},
      Outputs => {
-	  {"the rectangular sequence of consecutive lists of the same length, from ", TT "s", " to ", TT "t", ", in lexicographic order, inclusive,
-	       obtained by applying the operator ", TO "..", " recursively"}
+	  {"a sequence containing the Cartesian product of the component ranges from ", TT "s", " to ", TT "t", ", including both endpoints on each axis"}
 	  },
+     PARA { TT "s", " and ", TT "t", " must be sequences of the same length, or lists of the same length and class.
+	  The rightmost coordinate varies fastest. If any component range is empty, the result is empty." },
      EXAMPLE lines ///
+     (0,0) .. (1,2)
      {a,1} .. {c,3}
      {1} .. {4}
-     ///
+     ///,
+     SeeAlso => {"for"}
      }
 document { Key => {(symbol ..<, List, List), (symbol ..<, Sequence, Sequence)},
      Headline => "rectangular sequences of consecutive lists and sequences",
      Usage => "s ..< t",
      Inputs => {"s","t"},
      Outputs => {
-	  {"the rectangular sequence of consecutive lists of the same length, from ", TT "s", " to ", TT "t", ", in lexicographic order, not
-	       including the endpoint, obtained by applying the operator ", TO "..<", " recursively"}
+	  {"a sequence containing the Cartesian product of the component ranges from ", TT "s", " to ", TT "t", ", excluding the upper endpoint on each axis"}
 	  },
+     PARA { TT "s", " and ", TT "t", " must be sequences of the same length, or lists of the same length and class.
+	  The rightmost coordinate varies fastest. If any component range is empty, the result is empty." },
      EXAMPLE lines ///
+     (0,0) ..< (2,3)
      {a,1} ..< {d,4}
      {1} ..< {5}
-     ///
+     ///,
+     SeeAlso => {"for"}
      }
 document { Key => (symbol .., IndexedVariable, IndexedVariable),
      Usage => "s .. t",
