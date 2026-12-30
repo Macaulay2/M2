@@ -811,9 +811,12 @@ new SVG from GraphicsObject := (S,g) -> (
 
 hypertext GraphicsObject := g -> SVG g
 html GraphicsObject := html @@ hypertext
+
+cssFile := currentFileDirectory | "VectorGraphics/VectorGraphics.css"
+standaloneSVG = g -> html append(hypertext g, STYLE get cssFile)
 show GraphicsObject := g -> (
     file := temporaryFileName() | ".svg";
-    file << html g << close;
+    file << standaloneSVG g << close;
     show URL("file://" | file))
 
 -- tex output
