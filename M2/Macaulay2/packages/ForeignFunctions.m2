@@ -16,8 +16,8 @@
 
 newPackage("ForeignFunctions",
     Headline => "foreign function interface",
-    Version => "0.9",
-    Date => "July 21, 2026",
+    Version => "0.10",
+    Date => "December 19, 2026",
     Authors => {{
 	    Name => "Doug Torrance",
 	    Email => "dtorrance9@gatech.edu",
@@ -43,6 +43,9 @@ newPackage("ForeignFunctions",
 ---------------
 
 -*
+
+0.10 (2026-12-19, M2 1.27.01)
+* change foreignSymbol example from errno -> opterr so it works in FreeBSD
 
 0.9 (2026-07-21, M2 1.26.11)
 * allow null as first argument to foreignFunction/foreignSymbol
@@ -1975,7 +1978,7 @@ doc ///
       If the shared library is already linked against Macaulay2, then it may
       be omitted.
     Example
-      foreignSymbol("errno", int)
+      foreignSymbol("opterr", int)
 ///
 
 doc ///
