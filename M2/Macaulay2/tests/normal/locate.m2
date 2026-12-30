@@ -35,6 +35,8 @@ assert( (getcols locate C_0) === {11,14,12} );
 assert( (getcols locate C_1) === {16,17,16} );
 assert( (getcols locate C_0_0) === {11,12,11} );
 assert( (getcols locate C_0_1) === {13,14,13} );
+f =	() -> 1
+assert( (getcols locate f) === {4,11,4} );
 end--
 -*
 -- to update this file simply run these lines:
@@ -95,5 +97,9 @@ getcols locate C_0
 getcols locate C_1
 getcols locate C_0_0
 getcols locate C_0_1
+
+-- a tab counts as one column
+f =	() -> 1
+getcols locate f
 
 -- TODO: add tests for other kinds of code as well
