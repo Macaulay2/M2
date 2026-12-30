@@ -1,5 +1,8 @@
 
+#ifndef _system_m2fileinterface_h_
+#define _system_m2fileinterface_h_
 
+struct stdio0_fileOutputSyncState_struct;
 
 #ifdef __cplusplus
 extern "C" {
@@ -7,6 +10,9 @@ extern "C" {
 
 
   struct M2File;
+
+  void M2File_SetNewDefaultFileOutputSyncState(
+    struct stdio0_fileOutputSyncState_struct *(*func)());
 
   int M2File_GetThreadMode(struct M2File* file);
 
@@ -24,4 +30,6 @@ extern "C" {
 
 #ifdef __cplusplus
 };
+#endif
+
 #endif

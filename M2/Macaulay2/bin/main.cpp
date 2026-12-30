@@ -9,6 +9,9 @@
 
 #include <engine.h> /* to get IM2_initialize() : */
 #include "supervisorinterface.h"
+#include "m2fileinterface.h"
+
+extern "C" struct stdio0_fileOutputSyncState_struct *stdio0_newDefaultFileOutputSyncState();
 
 #include <gdbm.h>
 #include <mpfr.h>
@@ -74,6 +77,8 @@ int main(/* const */ int argc, /* const */ char *argv[], /* const */ char *env[]
     // record total time of (full) gcs for GCstats()
 
   IM2_initialize();
+
+  M2File_SetNewDefaultFileOutputSyncState(stdio0_newDefaultFileOutputSyncState);
 
 #ifndef NDEBUG
   trap(); /* we call trap() once so variables (such as trapset) can be set */
