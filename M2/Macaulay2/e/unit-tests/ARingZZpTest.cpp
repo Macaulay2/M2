@@ -7,6 +7,7 @@
 
 #include <cctype>
 #include <cstddef>
+#include <cstdint>
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -294,7 +295,7 @@ struct ARingFactory<M2::ARingZZpFlint>
 
 struct ModulusCase
 {
-  unsigned long p;
+  uint64_t p;
   const char* why;
 };
 

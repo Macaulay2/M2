@@ -447,9 +447,12 @@ TEST(ARingRR, set_coercions)
     EXPECT_EQ(a.value(), 12345.0);
     R.set_from_long(a, -7L);
     EXPECT_EQ(a.value(), -7.0);
-    long big = (1L << 53);
-    R.set_from_long(a, big);
-    EXPECT_EQ(a.value(), 9007199254740992.0);
+    if (std::numeric_limits<long>::digits > 53)
+      {
+        long big = static_cast<long>(9007199254740992.0);
+        R.set_from_long(a, big);
+        EXPECT_EQ(a.value(), 9007199254740992.0);
+      }
   }
 
   {

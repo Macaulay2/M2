@@ -278,7 +278,8 @@ TEST_F(ARingZZ, power_mpz)
 
     R.power_mpz(result, a, &exponent.value());
 
-    EXPECT_TRUE(hasValue(result, 2147483648L));
+    if (std::numeric_limits<long>::digits > 31)
+      EXPECT_TRUE(hasValue(result, static_cast<long>(2147483648.0)));
   }
 
   // Negative and oversized exponents take distinct rejection paths.

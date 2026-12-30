@@ -1,5 +1,8 @@
 // Copyright 2012-2013 Michael E. Stillman
 
+// fflas-ffpack must come before any flint header to avoid #1674
+#include "basic-rings/aring-ZZp-ffpack.hpp"
+
 #include "basic-rings/aring-QQ-flint.hpp"
 
 #include <gtest/gtest.h>
