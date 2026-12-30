@@ -55,14 +55,6 @@ export match(s:string,i:int,t:string):bool := (
      j := 0;
      while i < m && j < n do if s.i != t.j then return false else (i=i+1; j=j+1);
      j == n);
-export index(s:string,offset:int,sep:string):int := (
-     i := offset;
-     while i < length(s) do if match(s,i,sep) then return i else i=i+1;
-     -1);
-export index(s:string,offset:int,c:char,d:char):int := (
-     i := offset;
-     while i+1 < length(s) do if c == s.i && d==s.(i+1) then return i else i=i+1;
-     -1);     
 
 export utf8charlength(c0:char):int := (
     c := int(uchar(c0));
