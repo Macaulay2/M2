@@ -69,6 +69,7 @@ extern "C" {
 
   THREADLOCALDECL(struct atomic_field, interrupts_interruptedFlag);
   THREADLOCALDECL(struct atomic_field, interrupts_exceptionFlag);
+  struct FUNCTION_CELL *thread_prepare_list = NULL;
   struct ThreadSupervisor* threadSupervisor = 0 ;
   void initializeThreadSupervisor()
   {

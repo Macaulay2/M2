@@ -6,7 +6,12 @@ using std::lock_guard;
 
 extern "C"
 {
-extern stdio0_fileOutputSyncState stdio0_newDefaultFileOutputSyncState();
+static stdio0_fileOutputSyncState (*newDefaultFileOutputSyncState)() = NULL;
+
+void M2File_SetNewDefaultFileOutputSyncState(stdio0_fileOutputSyncState (*func)())
+{
+  newDefaultFileOutputSyncState = func;
+}
 };
 
 M2File::M2File(stdio0_fileOutputSyncState fileUnsyncState):
@@ -163,7 +168,12 @@ extern "C"
 	  {
 	    //thread has not used this file yet.
 	    //create a new state.
-	    foss = stdio0_newDefaultFileOutputSyncState();
+	    if(newDefaultFileOutputSyncState == NULL)
+	      {
+		std::cerr << "M2File_GetState: no default file output sync state constructor registered" << std::endl;
+		abort();
+	      }
+	    foss = newDefaultFileOutputSyncState();
 	    struct M2FileThreadState* state = new (GC) M2FileThreadState();
 	    state->syncState = foss;
 	    file->threadStates[localId]=state;
