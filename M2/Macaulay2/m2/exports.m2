@@ -388,6 +388,7 @@ export {
 	"SourceRing",
 	"SparseMonomialVectorExpression",
 	"SparseVectorExpression",
+	"Stable",
 	"Standard",
 	"StopBeforeComputation",
 	"StopIteration",

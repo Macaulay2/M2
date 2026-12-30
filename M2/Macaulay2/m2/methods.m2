@@ -340,7 +340,8 @@ status = method (
 sort = method(
     Options => {
 	DegreeOrder   => null,     -- used to be Ascending
-	MonomialOrder => Ascending
+	MonomialOrder => Ascending,
+	Stable        => true      -- if true, sort lists stably (merge sort): equal or incomparable elements keep their order; if false, use a quicksort
 	})
 rsort       = method(Options => options sort)
 sortColumns = method(Options => options sort)
