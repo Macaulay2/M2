@@ -1842,9 +1842,16 @@ doc ///
       shared library object consists of a pointer to a handle for the library
       and a string that is used by @TO describe@, @TO expression@, @TO net@,
       @TO texMath@, @TO toExternalString@, and @TO toString@.
-    Example
-      mpfr = openSharedLibrary "mpfr"
-      peek mpfr
+    CannedExample
+      i1 : mpfr = openSharedLibrary "mpfr"
+
+      o1 = mpfr
+
+      o1 : SharedLibrary
+
+      i2 : peek mpfr
+
+      o2 = SharedLibrary{0x75d62313e020, mpfr}
   Subnodes
     openSharedLibrary
 ///
@@ -1872,8 +1879,12 @@ doc ///
       specific filename can be specified using the @TT "FileName"@ option.
       A corresponding @TO "SharedLibrary"@ object, which can be later used by
       @TO "foreignFunction"@, is returned.
-    Example
-      openSharedLibrary "mpfr"
+    CannedExample
+      i1 : openSharedLibrary "mpfr"
+
+      o1 = mpfr
+
+      o1 : SharedLibrary
 ///
 
 doc ///
