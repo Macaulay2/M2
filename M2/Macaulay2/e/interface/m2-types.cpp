@@ -52,8 +52,6 @@ int M2_numTBBThreads = 0;
 int M2_gbTrace = 0;
 int M2_numericalAlgebraicGeometryTrace = 0;
 
-struct FUNCTION_CELL *thread_prepare_list;
-
 /*
  Local Variables:
  indent-tabs-mode: nil
