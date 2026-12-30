@@ -11,7 +11,6 @@ set(M2_ARGS --script)
 ## Generating the grammar files is mainly done in make-M2-symbols.m2.
 ## To add to the M2-editors target, add grammar filenames here and in .gitignore.
 set(GRAMMAR_FILES
-  prism/macaulay2.js
   pygments/macaulay2.py
 #  rouge/macaulay2.rb
   vim/syntax/m2.vim
@@ -54,23 +53,3 @@ add_custom_command(OUTPUT ${EMACS_FILES}
   MAIN_DEPENDENCY emacs/make-M2-emacs-help.m2
   WORKING_DIRECTORY ${M2_INSTALL_EMACSDIR}
   DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/emacs/M2-symbols.el make-M2-symbols.m2)
-
-################################################################################
-## Generating prism.js/highlight.js for syntax highlighting in the html
-## documentation
-
-set(PRISM_DIR ${CMAKE_CURRENT_BINARY_DIR}/prism)
-file(MAKE_DIRECTORY PRISM_DIR)
-file(COPY prism/ DESTINATION ${PRISM_DIR}
-  FILES_MATCHING PATTERN "*.json" PATTERN "*.js" PATTERN "*.css")
-
-if(NOT NPM)
-  return()
-endif()
-
-add_custom_target(M2-prism ALL DEPENDS prism/prism.js)
-add_custom_command(OUTPUT prism/prism.js
-  COMMENT "Generating prism.js syntax file"
-  COMMAND ${NPM} install && ${NPM} run build
-  WORKING_DIRECTORY ${PRISM_DIR}
-  DEPENDS prism/macaulay2.js)
