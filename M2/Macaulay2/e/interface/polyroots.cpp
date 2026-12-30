@@ -6,6 +6,7 @@
 #define register
 #include <mps/mps.h>
 #undef register
+#undef isnan // mps may define this macro, which breaks std::isnan
 #include <stdlib.h>
 
 #include "basic-rings/aring-CCC.hpp"

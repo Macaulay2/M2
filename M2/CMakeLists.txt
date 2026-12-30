@@ -22,9 +22,6 @@ cmake_minimum_required(VERSION 3.24...3.30)
 cmake_policy(VERSION 3.24)
 cmake_policy(SET CMP0096 NEW) # preserve leading zeros in version number
 
-## Use the C++20 standard
-set(CMAKE_CXX_STANDARD 17)
-
 ###############################################################################
 ## Set the default build configuration
 if(NOT CMAKE_BUILD_TYPE)
@@ -61,6 +58,15 @@ project(Macaulay2
   DESCRIPTION	"A software system for algebraic geometry research"
   HOMEPAGE_URL	https://macaulay2.com # contact: macaulay2@googlegroups.com
   LANGUAGES	C CXX)
+
+## Use the compiler's default C++ standard, but at least C++17
+if(NOT DEFINED CMAKE_CXX_STANDARD)
+  if(CMAKE_CXX_STANDARD_COMPUTED_DEFAULT LESS 17)
+    set(CMAKE_CXX_STANDARD 17)
+  else()
+    set(CMAKE_CXX_STANDARD ${CMAKE_CXX_STANDARD_COMPUTED_DEFAULT})
+  endif()
+endif()
 
 ###############################################################################
 ## Set path for CMake modules

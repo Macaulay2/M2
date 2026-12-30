@@ -7,10 +7,6 @@
 #include "buffer.hpp"
 #include "rings/ringelem.hpp"
 
-#include <type_traits> // define bool_constant to fix issue #2347
-#include <utility>
-#include <ratio> //fix compilation errors on some macs
-
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wconversion"
 #pragma GCC diagnostic ignored "-Wunused-but-set-variable"
@@ -18,9 +14,7 @@
 #define __FFLASFFPACK_USE_OPENMP
 #endif
 #define MKL_Complex16 double /* issue #3372 */
-#define bool_constant givaro_bool_constant
 #include <fflas-ffpack/ffpack/ffpack.h>
-#undef bool_constant
 #pragma GCC diagnostic pop
 
 namespace M2 {

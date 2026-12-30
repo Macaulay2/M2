@@ -88,3 +88,88 @@ index fcaf3a19..bf473221 100644
 -- 
 2.55.0
 
+From 9cf3bd72486349ccfcc202dd42073b08b7133984 Mon Sep 17 00:00:00 2001
+From: Doug Torrance <dtorrance9@gatech.edu>
+Date: Tue, 15 Dec 2026 17:25:26 -0500
+Subject: [PATCH] Use invoke_result instead of result_of after C++17
+Forwarded: https://github.com/linbox-team/fflas-ffpack/pull/425
+
+Inspired by https://gitlab.com/libeigen/eigen/-/merge_requests/397
+---
+ .../fflas/fflas_sparse/sparse_matrix_traits.h | 22 ++++++++++++++-----
+ 1 file changed, 16 insertions(+), 6 deletions(-)
+
+diff --git a/fflas-ffpack/fflas/fflas_sparse/sparse_matrix_traits.h b/fflas-ffpack/fflas/fflas_sparse/sparse_matrix_traits.h
+index 800dee777..07f99b3b0 100644
+--- a/fflas-ffpack/fflas/fflas_sparse/sparse_matrix_traits.h
++++ fflas-ffpack-2.5.0/fflas-ffpack/fflas/fflas_sparse/sparse_matrix_traits.h
+@@ -172,13 +172,23 @@ namespace FFLAS {
+         }
+     };
+ 
++    namespace details {
++        template <typename F, typename... Args>
++        struct invoke_result
++#if __cplusplus >= 201703L
++            : std::invoke_result<F, Args...> {};
++#else
++            : std::result_of<F(Args...)> {};
++#endif
++    } // details
++
+     template<typename C>
+     struct has_plus_impl {
+     private:
+         // Test for non member operator
+         template<typename T>
+         static constexpr auto check(T*)
+-        -> typename std::is_same<typename std::result_of<tfn_plus(const T&, const T&)>::type, T>::type;
++        -> typename std::is_same<typename details::invoke_result<tfn_plus, const T&, const T&>::type, T>::type;
+ 
+         // Test for member operator
+         template<typename T>
+@@ -200,7 +210,7 @@ namespace FFLAS {
+         // Test for non member operator
+         template<typename T>
+         static constexpr auto check(T*)
+-        -> typename std::is_same<typename std::result_of<tfn_mul(const T&, const T&)>::type, T>::type;
++        -> typename std::is_same<typename details::invoke_result<tfn_mul, const T&, const T&>::type, T>::type;
+ 
+         // Test for member operator
+         template<typename T>
+@@ -222,7 +232,7 @@ namespace FFLAS {
+         // Test for non member operator
+         template<typename T>
+         static constexpr auto check(T*)
+-        -> typename std::is_same<typename std::result_of<tfn_mul_eq(const T&, const T&)>::type, T>::type;
++        -> typename std::is_same<typename details::invoke_result<tfn_mul_eq, const T&, const T&>::type, T>::type;
+ 
+         // Test for member operator
+         template<typename T>
+@@ -244,7 +254,7 @@ namespace FFLAS {
+         // Test for non member operator
+         template<typename T>
+         static constexpr auto check(T*)
+-        -> typename std::is_same<typename std::result_of<tfn_plus_eq(const T&, const T&)>::type, T>::type;
++        -> typename std::is_same<typename details::invoke_result<tfn_plus_eq, const T&, const T&>::type, T>::type;
+ 
+         // Test for member operator
+         template<typename T>
+@@ -266,7 +276,7 @@ namespace FFLAS {
+         // Test for non member operator
+         template<typename T>
+         static constexpr auto check(T*)
+-        -> typename std::is_same<typename std::result_of<tfn_minus_eq(const T&, const T&)>::type, T>::type;
++        -> typename std::is_same<typename details::invoke_result<tfn_minus_eq, const T&, const T&>::type, T>::type;
+ 
+         // Test for member operator
+         template<typename T>
+@@ -288,7 +298,7 @@ namespace FFLAS {
+         // Test for non member operator
+         template<typename T>
+         static constexpr auto check(T*)
+-        -> typename std::is_same<typename std::result_of<tfn_minus(const T&, const T&)>::type, T>::type;
++        -> typename std::is_same<typename details::invoke_result<tfn_minus, const T&, const T&>::type, T>::type;
+ 
+         // Test for member operator
+         template<typename T>

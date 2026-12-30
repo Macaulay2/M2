@@ -8,9 +8,7 @@
 #include <vector>
 
 #include "MemoryBlock.hpp" // for MemoryBlock
-
-class Word;
-class WordWithData;
+#include "NCAlgebras/Word.hpp" // for Word, WordWithData
 
 // TODO
 // have a vector std::vector<int> of indices of each word.

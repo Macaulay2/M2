@@ -21,22 +21,19 @@ class PolynomialList
   std::vector<Polynomial> mPolynomials;
 
  public:
-  PolynomialList(const VectorArithmetic& VA, MonomialHashTable& hashTable)
-      : mVectorArithmetic(VA), mHashTable(hashTable)
-  {
-  }
+  PolynomialList(const VectorArithmetic& VA, MonomialHashTable& hashTable);
   
   const MonomialHashTable& monomialHashTable() const { return mHashTable; }
   MonomialHashTable& monomialHashTable() { return mHashTable; }
 
   const VectorArithmetic& vectorArithmetic() const { return mVectorArithmetic; }
 
-  Polynomial& operator[](int index) { return mPolynomials[index]; }
-  const Polynomial& operator[](int index) const { return mPolynomials[index]; }
+  Polynomial& operator[](int index);
+  const Polynomial& operator[](int index) const;
 
-  size_t size() const { return mPolynomials.size(); }
+  size_t size() const;
 
-  void push_back(const Polynomial& F)  { mPolynomials.push_back(F); }
+  void push_back(const Polynomial& F);
 };
 
 class Polynomial
@@ -199,6 +196,19 @@ public:
   // iteration (for a const one) (similar to NC Poly)
   // access
 };
+
+inline PolynomialList::PolynomialList(const VectorArithmetic& VA,
+                                      MonomialHashTable& hashTable)
+    : mVectorArithmetic(VA), mHashTable(hashTable)
+{
+}
+
+inline Polynomial& PolynomialList::operator[](int index) { return mPolynomials[index]; }
+inline const Polynomial& PolynomialList::operator[](int index) const { return mPolynomials[index]; }
+
+inline size_t PolynomialList::size() const { return mPolynomials.size(); }
+
+inline void PolynomialList::push_back(const Polynomial& F) { mPolynomials.push_back(F); }
 
 /// implements the stream functions for creating a PolynomialList from a stream
 class PolynomialListStreamCollector
