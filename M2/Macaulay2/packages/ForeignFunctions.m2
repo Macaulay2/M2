@@ -16,8 +16,8 @@
 
 newPackage("ForeignFunctions",
     Headline => "foreign function interface",
-    Version => "0.9",
-    Date => "July 21, 2026",
+    Version => "0.10",
+    Date => "December 30, 2026",
     Authors => {{
 	    Name => "Doug Torrance",
 	    Email => "dtorrance9@gatech.edu",
@@ -43,6 +43,10 @@ newPackage("ForeignFunctions",
 ---------------
 
 -*
+
+0.10 (2026-12-30, M2 1.27.01)
+* don't require unversioned shared libraries (e.g., libmpfi.so) in tests and
+  examples, since they may not be available without development packages
 
 0.9 (2026-07-21, M2 1.26.11)
 * allow null as first argument to foreignFunction/foreignSymbol
@@ -1842,9 +1846,16 @@ doc ///
       shared library object consists of a pointer to a handle for the library
       and a string that is used by @TO describe@, @TO expression@, @TO net@,
       @TO texMath@, @TO toExternalString@, and @TO toString@.
-    Example
-      mpfr = openSharedLibrary "mpfr"
-      peek mpfr
+    CannedExample
+      i1 : mpfr = openSharedLibrary "mpfr"
+
+      o1 = mpfr
+
+      o1 : SharedLibrary
+
+      i2 : peek mpfr
+
+      o2 = SharedLibrary{0x75d62313e020, mpfr}
   Subnodes
     openSharedLibrary
 ///
@@ -1872,8 +1883,12 @@ doc ///
       specific filename can be specified using the @TT "FileName"@ option.
       A corresponding @TO "SharedLibrary"@ object, which can be later used by
       @TO "foreignFunction"@, is returned.
-    Example
-      openSharedLibrary "mpfr"
+    CannedExample
+      i1 : openSharedLibrary "mpfr"
+
+      o1 = mpfr
+
+      o1 : SharedLibrary
 ///
 
 doc ///
@@ -2658,9 +2673,13 @@ assert BinaryOperation(symbol ===, value value describe x,
 assert BinaryOperation(symbol ===, value value toExternalString x,
     hashTable{"a" => 5, "b" => numeric pi, "c" => "Hello, world!"})
 
-mpfi = openSharedLibrary "mpfi"
-assert instance(value describe mpfi, SharedLibrary)
-assert instance(value toExternalString mpfi, SharedLibrary)
+lib = SharedLibrary {nullPointer, "foo"}
+assert Equation(toExternalString lib, "openSharedLibrary \"foo\"")
+
+-- the unversioned library may not be available
+try ffi = openSharedLibrary "ffi" then (
+    assert instance(value describe ffi, SharedLibrary);
+    assert instance(value toExternalString ffi, SharedLibrary))
 ///
 
 TEST ///
