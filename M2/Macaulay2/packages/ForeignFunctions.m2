@@ -16,8 +16,8 @@
 
 newPackage("ForeignFunctions",
     Headline => "foreign function interface",
-    Version => "0.9",
-    Date => "July 21, 2026",
+    Version => "0.10",
+    Date => "December 30, 2026",
     Authors => {{
 	    Name => "Doug Torrance",
 	    Email => "dtorrance9@gatech.edu",
@@ -43,6 +43,10 @@ newPackage("ForeignFunctions",
 ---------------
 
 -*
+
+0.10 (2026-12-30, M2 1.27.01)
+* don't require unversioned shared libraries (e.g., libmpfi.so) in tests and
+  examples, since they may not be available without development packages
 
 0.9 (2026-07-21, M2 1.26.11)
 * allow null as first argument to foreignFunction/foreignSymbol
