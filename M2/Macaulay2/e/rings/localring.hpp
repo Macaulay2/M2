@@ -93,7 +93,7 @@ class LocalRing : public Ring
 
   ring_elem makeTerm(const Ring* coeffR,
                      const ring_elem a,
-                     const_varpower monom) const override;
+                     const_varpower monom) const;
 
   virtual ring_elem negate(const ring_elem f) const;
   virtual ring_elem add(const ring_elem f, const ring_elem g) const;

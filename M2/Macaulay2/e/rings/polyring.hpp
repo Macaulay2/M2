@@ -301,7 +301,7 @@ class PolynomialRing : public Ring
 
   ring_elem makeTerm(const Ring *coeffR,
                      const ring_elem a,
-                     const_varpower monom) const override;
+                     const_varpower monom) const;
   virtual ring_elem make_flat_term(const ring_elem a, const_monomial m) const = 0;
   virtual ring_elem make_logical_term(const Ring *coeffR,
                                       const ring_elem a,

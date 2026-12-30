@@ -165,7 +165,7 @@ public:
 
   ring_elem makeTerm(const Ring *coeffR,
                      const ring_elem a,
-                     const_varpower monom) const override;
+                     const_varpower monom) const;
   void makeTerm(Poly& result, const ring_elem a, const_varpower monom) const;
 };
 
