@@ -27,7 +27,7 @@ M2_string IM2_RingMap_to_string(const RingMap *F)
 }
 
 unsigned int rawRingMapHash(const RingMap *F) { return F->hash(); }
-M2_bool IM2_RingMap_is_equal(const RingMap *f, const RingMap *g)
+bool IM2_RingMap_is_equal(const RingMap *f, const RingMap *g)
 {
   return f->is_equal(g);
 }

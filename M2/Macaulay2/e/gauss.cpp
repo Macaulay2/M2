@@ -365,7 +365,7 @@ const Matrix /* or null */ *GaussElimComputation::matrix_remainder(
   return mat_remainder.to_matrix();
 }
 
-M2_bool GaussElimComputation::matrix_lift(
+bool GaussElimComputation::matrix_lift(
     const Matrix *m,
     const Matrix /* or null */ **result_remainder,
     const Matrix /* or null */ **result_quotient)

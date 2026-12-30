@@ -103,11 +103,11 @@ void GBinhom_comp::add_gens(int lo, int hi, const Matrix *m)
 }
 
 GBinhom_comp *GBinhom_comp::create(const Matrix *m,
-                                   M2_bool collect_syz,
+                                   bool collect_syz,
                                    int n_rows_to_keep,
                                    M2_arrayint gb_weights,
                                    int strategy,
-                                   M2_bool use_max_degree_limit,
+                                   bool use_max_degree_limit,
                                    int max_degree_limit)
 {
   (void) use_max_degree_limit;
@@ -859,9 +859,9 @@ const Matrix /* or null */ *GBinhom_comp::matrix_remainder(const Matrix *m)
   return minimal_gb->matrix_remainder(m);
 }
 
-M2_bool GBinhom_comp::matrix_lift(const Matrix *m,
-                                  const Matrix /* or null */ **result_remainder,
-                                  const Matrix /* or null */ **result_quotient)
+bool GBinhom_comp::matrix_lift(const Matrix *m,
+                               const Matrix /* or null */ **result_remainder,
+                               const Matrix /* or null */ **result_quotient)
 {
   minimalize_gb();
   return minimal_gb->matrix_lift(m, result_remainder, result_quotient);

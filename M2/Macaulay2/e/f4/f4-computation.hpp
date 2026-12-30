@@ -4,7 +4,7 @@
 #define M2_F4_F4COMPUTATION_H_
 
 #include "groebner-computations/comp-gb.hpp"              // for GBComputation
-#include "interface/m2-types.h"     // for M2_bool, M2_arrayint
+#include "interface/m2-types.h"     // for M2_arrayint
 #include "f4/f4.hpp"                // for F4GB
 #include "interface/computation.h"  // for ComputationStatusCode
 #include "rings/polyring.hpp"             // for PolynomialRing
@@ -32,11 +32,11 @@ class F4Computation : public GBComputation
  public:
   F4Computation(const VectorArithmetic* VA,
                 const Matrix *m,
-                M2_bool collect_syz,
+                bool collect_syz,
                 int n_rows_to_keep,
                 M2_arrayint gb_weights,
                 int strategy,
-                M2_bool use_max_degree,
+                bool use_max_degree,
                 int max_degree,
                 int numThreads);
 
@@ -66,7 +66,7 @@ class F4Computation : public GBComputation
 
   const Matrix /* or null */ *matrix_remainder(const Matrix *m) override;
 
-  M2_bool matrix_lift(const Matrix *m,
+  bool matrix_lift(const Matrix *m,
                               const Matrix /* or null */ **result_remainder,
                               const Matrix /* or null */ **result_quotient) override;
 
@@ -83,11 +83,11 @@ class F4Computation : public GBComputation
 };
 
 GBComputation *createF4GB(const Matrix *m,
-                          M2_bool collect_syz,
+                          bool collect_syz,
                           int n_rows_to_keep,
                           M2_arrayint gb_weights,
                           int strategy,
-                          M2_bool use_max_degree,
+                          bool use_max_degree,
                           int max_degree,
                           int numThreads);
 

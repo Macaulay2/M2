@@ -1,6 +1,6 @@
 #include "scc.h"
 #include "debugging.h"
-bool debug = FALSE;
+bool debug = false;
 int debugLevel = 0;
 
 void trap(void) {}			/* set a breakpoint here */

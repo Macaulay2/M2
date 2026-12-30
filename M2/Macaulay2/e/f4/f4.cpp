@@ -33,11 +33,11 @@ class RingElement;
 F4GB::F4GB(const VectorArithmetic* VA,
            const MonomialInfo *M0,
            const FreeModule *F0,
-           M2_bool collect_syz,
+           bool collect_syz,
            int n_rows_to_keep,
            M2_arrayint weights0,
            int strategy,
-           M2_bool use_max_degree,
+           bool use_max_degree,
            int max_degree,
            int numThreads)
     : mVectorArithmetic(VA),

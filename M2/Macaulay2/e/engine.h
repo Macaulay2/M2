@@ -81,21 +81,21 @@ extern "C" {
   /**************************************************/
 
   Matrix * rawLiftLocalMatrix(const Ring * R, const Matrix *m);
-  M2_bool  rawIsLocalUnit(const RingElement *f);
+  bool  rawIsLocalUnit(const RingElement *f);
 
   /**************************************************/
   /**** Groebner basis and resolution routines ******/
   /**************************************************/
 
   Computation /* or null */* IM2_Computation_set_stop(Computation *G,
-                                     M2_bool always_stop,       /* 1 */
+                                     bool always_stop,       /* 1 */
                                      M2_arrayint degree_limit,  /* 2*/
                                      int basis_element_limit,   /* 3 */
                                      int syzygy_limit,          /* 4 */
                                      int pair_limit,            /* 5 */
                                      int codim_limit,           /* 6 */
                                      int subring_limit,         /* 7 */
-                                     M2_bool just_min_gens,     /* 8 */
+                                     bool just_min_gens,     /* 8 */
                                      M2_arrayint length_limit   /* 9 */  /* not for GB */
                                      ); /* drg: connected rawGBSetStop */
 
@@ -124,13 +124,13 @@ extern "C" {
   /* Res: SortStrategy, 0, 1, 2, 3 ?? */
 
   Computation /* or null */ *IM2_res_make(const Matrix *m,
-                                  M2_bool resolve_cokernel,
+                                  bool resolve_cokernel,
                                   int max_level,
-                                  M2_bool use_max_slanted_degree,
+                                  bool use_max_slanted_degree,
                                   int max_slanted_degree,
                                   int algorithm,
                                   int strategy, /* drg: connected rawResolution */
-                                  M2_bool parallelizeByDegree
+                                  bool parallelizeByDegree
                                   );
 
   const Matrix /* or null */ *rawResolutionGetMatrix(Computation *G,int level);
@@ -183,7 +183,7 @@ extern "C" {
 
   enum ComputationStatusCode IM2_Resolution_status_level(Computation *G,
                                                          int level,
-                                                         M2_bool minimize,
+                                                         bool minimize,
                                                          int * complete_up_through_this_degree);
   /* WARNING: 'minimize' is completely ignored, and should be removed from the interface */
   /* drg: connected rawResolutionStatusLevel */

@@ -24,7 +24,7 @@
 
 MutableMatrix *IM2_MutableMatrix_identity(const Ring *R,
                                           int n,
-                                          M2_bool is_dense)
+                                          bool is_dense)
 {
   if (n < 0)
     {
@@ -38,7 +38,7 @@ MutableMatrix *IM2_MutableMatrix_identity(const Ring *R,
 MutableMatrix /* or null */ *IM2_MutableMatrix_make(const Ring *R,
                                                     int nrows,
                                                     int ncols,
-                                                    M2_bool is_dense)
+                                                    bool is_dense)
 {
   if (nrows < 0 || ncols < 0) {
     ERROR("expected nonnegative integers");
@@ -51,7 +51,7 @@ MutableMatrix /* or null */ *IM2_MutableMatrix_make(const Ring *R,
   return internMutableMatrix(MutableMatrix::zero_matrix(R, nr, nc, is_dense));
 }
 
-MutableMatrix *IM2_MutableMatrix_from_matrix(const Matrix *M, M2_bool is_dense)
+MutableMatrix *IM2_MutableMatrix_from_matrix(const Matrix *M, bool is_dense)
 {
   return internMutableMatrix(MutableMatrix::from_matrix(M, is_dense));
 }
@@ -244,10 +244,10 @@ IM2_MutableMatrix_get_entries(const MutableMatrix *M)
 }
 
 
-M2_bool IM2_MutableMatrix_set_entry(MutableMatrix *M,
-                                    int r,
-                                    int c,
-                                    const RingElement *a)
+bool IM2_MutableMatrix_set_entry(MutableMatrix *M,
+                                 int r,
+                                 int c,
+                                 const RingElement *a)
 {
   const Ring *R = M->get_ring();
   if (R != a->get_ring())
@@ -270,7 +270,7 @@ M2_bool IM2_MutableMatrix_set_entry(MutableMatrix *M,
   return 1;
 }
 
-M2_bool IM2_MutableMatrix_row_swap(MutableMatrix *M, int i, int j)
+bool IM2_MutableMatrix_row_swap(MutableMatrix *M, int i, int j)
 /* swap rows: row(i) <--> row(j) */
 {
   if (i < 0 || j < 0 || i >= M->n_rows() || j >= M->n_rows())
@@ -283,7 +283,7 @@ M2_bool IM2_MutableMatrix_row_swap(MutableMatrix *M, int i, int j)
   return 1;
 }
 
-M2_bool IM2_MutableMatrix_column_swap(MutableMatrix *M, int i, int j)
+bool IM2_MutableMatrix_column_swap(MutableMatrix *M, int i, int j)
 /* swap columns: column(i) <--> column(j) */
 {
   if (i < 0 || j < 0 || i >= M->n_cols() || j >= M->n_cols())
@@ -296,11 +296,11 @@ M2_bool IM2_MutableMatrix_column_swap(MutableMatrix *M, int i, int j)
   return 1;
 }
 
-M2_bool IM2_MutableMatrix_row_operation(MutableMatrix *M,
-                                        int i,
-                                        const RingElement *r,
-                                        int j,
-                                        M2_bool opposite_mult)
+bool IM2_MutableMatrix_row_operation(MutableMatrix *M,
+                                     int i,
+                                     const RingElement *r,
+                                     int j,
+                                     bool opposite_mult)
 /* row(i) <- row(i) + r * row(j) */
 {
   (void) opposite_mult;
@@ -320,11 +320,11 @@ M2_bool IM2_MutableMatrix_row_operation(MutableMatrix *M,
   return 1;
 }
 
-M2_bool IM2_MutableMatrix_column_operation(MutableMatrix *M,
-                                           int i,
-                                           const RingElement *r,
-                                           int j,
-                                           M2_bool opposite_mult)
+bool IM2_MutableMatrix_column_operation(MutableMatrix *M,
+                                        int i,
+                                        const RingElement *r,
+                                        int j,
+                                        bool opposite_mult)
 /* column(i) <- column(i) + r * column(j) */
 {
   (void) opposite_mult;
@@ -344,10 +344,10 @@ M2_bool IM2_MutableMatrix_column_operation(MutableMatrix *M,
   return 1;
 }
 
-M2_bool IM2_MutableMatrix_row_scale(MutableMatrix *M,
-                                    const RingElement *r,
-                                    int i,
-                                    M2_bool opposite_mult)
+bool IM2_MutableMatrix_row_scale(MutableMatrix *M,
+                                 const RingElement *r,
+                                 int i,
+                                 bool opposite_mult)
 /* row(i) <- r * row(i) */
 {
   (void) opposite_mult;
@@ -366,10 +366,10 @@ M2_bool IM2_MutableMatrix_row_scale(MutableMatrix *M,
   return 1;
 }
 
-M2_bool IM2_MutableMatrix_column_scale(MutableMatrix *M,
-                                       const RingElement *r,
-                                       int i,
-                                       M2_bool opposite_mult)
+bool IM2_MutableMatrix_column_scale(MutableMatrix *M,
+                                    const RingElement *r,
+                                    int i,
+                                    bool opposite_mult)
 /* column(i) <- r * column(i) */
 {
   (void) opposite_mult;
@@ -388,30 +388,30 @@ M2_bool IM2_MutableMatrix_column_scale(MutableMatrix *M,
   return 1;
 }
 
-M2_bool IM2_MutableMatrix_insert_columns(MutableMatrix *M, int i, int n_to_add)
+bool IM2_MutableMatrix_insert_columns(MutableMatrix *M, int i, int n_to_add)
 /* Insert n_to_add columns directly BEFORE column i. */
 {
   return M->insert_columns(i, n_to_add);
 }
 
-M2_bool IM2_MutableMatrix_insert_rows(MutableMatrix *M, int i, int n_to_add)
+bool IM2_MutableMatrix_insert_rows(MutableMatrix *M, int i, int n_to_add)
 /* Insert n_to_add rows directly BEFORE row i. */
 {
   return M->insert_rows(i, n_to_add);
 }
 
-M2_bool IM2_MutableMatrix_delete_columns(MutableMatrix *M, int i, int j)
+bool IM2_MutableMatrix_delete_columns(MutableMatrix *M, int i, int j)
 /* Delete columns i .. j from M */ { return M->delete_columns(i, j); }
-M2_bool IM2_MutableMatrix_delete_rows(MutableMatrix *M, int i, int j)
+bool IM2_MutableMatrix_delete_rows(MutableMatrix *M, int i, int j)
 /* Delete rows i .. j from M */ { return M->delete_rows(i, j); }
-M2_bool IM2_MutableMatrix_column_2by2(MutableMatrix *M,
-                                      int c1,
-                                      int c2,
-                                      const RingElement *a1,
-                                      const RingElement *a2,
-                                      const RingElement *b1,
-                                      const RingElement *b2,
-                                      M2_bool opposite_mult)
+bool IM2_MutableMatrix_column_2by2(MutableMatrix *M,
+                                   int c1,
+                                   int c2,
+                                   const RingElement *a1,
+                                   const RingElement *a2,
+                                   const RingElement *b1,
+                                   const RingElement *b2,
+                                   bool opposite_mult)
 /* column(c1) <- a1 * column(c1) + a2 * column(c2)
    column(c2) <- b1 * column(c1) + b2 * column(c2)
 */
@@ -432,14 +432,14 @@ M2_bool IM2_MutableMatrix_column_2by2(MutableMatrix *M,
                        b2->get_value());
 }
 
-M2_bool IM2_MutableMatrix_row_2by2(MutableMatrix *M,
-                                   int r1,
-                                   int r2,
-                                   const RingElement *a1,
-                                   const RingElement *a2,
-                                   const RingElement *b1,
-                                   const RingElement *b2,
-                                   M2_bool opposite_mult)
+bool IM2_MutableMatrix_row_2by2(MutableMatrix *M,
+                                int r1,
+                                int r2,
+                                const RingElement *a1,
+                                const RingElement *a2,
+                                const RingElement *b1,
+                                const RingElement *b2,
+                                bool opposite_mult)
 /* row(r1) <- a1 * row(r1) + a2 * row(r2)
    row(r2) <- b1 * row(r1) + b2 * row(r2)
 */
@@ -460,7 +460,7 @@ M2_bool IM2_MutableMatrix_row_2by2(MutableMatrix *M,
                     b2->get_value());
 }
 
-M2_bool IM2_MutableMatrix_sort_columns(MutableMatrix *M, int lo, int hi)
+bool IM2_MutableMatrix_sort_columns(MutableMatrix *M, int lo, int hi)
 /* Returns false if M is not mutable, or lo, or hi are out of range */
 {
   (void) M;
@@ -470,9 +470,9 @@ M2_bool IM2_MutableMatrix_sort_columns(MutableMatrix *M, int lo, int hi)
   return false;
 }
 
-M2_bool IM2_MutableMatrix_row_permute(MutableMatrix *M,
-                                      int start,
-                                      M2_arrayint perm)
+bool IM2_MutableMatrix_row_permute(MutableMatrix *M,
+                                   int start,
+                                   M2_arrayint perm)
 /* if perm = [p0 .. pr], then row(start + i) --> row(start + pi), and
    all other rows are unchanged.  p0 .. pr should be a permutation of 0..r */
 {
@@ -494,9 +494,9 @@ M2_bool IM2_MutableMatrix_row_permute(MutableMatrix *M,
   return M->row_permute(start, perm);
 }
 
-M2_bool IM2_MutableMatrix_column_permute(MutableMatrix *M,
-                                         int start,
-                                         M2_arrayint perm)
+bool IM2_MutableMatrix_column_permute(MutableMatrix *M,
+                                      int start,
+                                      M2_arrayint perm)
 /* if perm = [p0 .. pr], then column(start + i) --> column(start + pi), and
    all other rows are unchanged.  p0 .. pr should be a permutation of 0..r */
 {
@@ -527,13 +527,13 @@ const RingElement *IM2_Matrix_dot_product(const MutableMatrix *M,
   return RingElement::make_raw(M->get_ring(), a);
 }
 
-M2_bool IM2_MutableMatrix_is_zero(const MutableMatrix *M)
+bool IM2_MutableMatrix_is_zero(const MutableMatrix *M)
 {
   return M->is_zero();
 }
 
-M2_bool IM2_MutableMatrix_is_equal(const MutableMatrix *M,
-                                   const MutableMatrix *N)
+bool IM2_MutableMatrix_is_equal(const MutableMatrix *M,
+                                const MutableMatrix *N)
 /* This checks that the entries of M,N are the same */
 {
   return M->is_equal(N);
@@ -551,25 +551,25 @@ MutableMatrix /* or null */ *rawMutableMatrixTranspose(MutableMatrix *M)
   }
 }
 
-M2_bool rawMutableMatrixIsDense(const MutableMatrix *M)
+bool rawMutableMatrixIsDense(const MutableMatrix *M)
 {
   return M->is_dense();
 }
 
-MutableMatrix *IM2_MutableMatrix_copy(MutableMatrix *M, M2_bool prefer_dense)
+MutableMatrix *IM2_MutableMatrix_copy(MutableMatrix *M, bool prefer_dense)
 {
   return internMutableMatrix(M->copy(prefer_dense));
 }
 
-M2_bool IM2_MutableMatrix_set_values(MutableMatrix *M,
-                                     M2_arrayint rows,
-                                     M2_arrayint cols,
-                                     engine_RawRingElementArray values)
+bool IM2_MutableMatrix_set_values(MutableMatrix *M,
+                                  M2_arrayint rows,
+                                  M2_arrayint cols,
+                                  engine_RawRingElementArray values)
 {
   return M->set_values(rows, cols, values);
 }
 
-M2_bool IM2_MutableMatrix_reduce_by_pivots(MutableMatrix *M)
+bool IM2_MutableMatrix_reduce_by_pivots(MutableMatrix *M)
 /* Using row and column operations, use unit pivots to reduce the matrix */
 {
   M->reduce_by_pivots();
@@ -602,10 +602,10 @@ M2_arrayintOrNull IM2_FF_LU(MutableMatrix *M)
 #include <fplll-interface.hpp>
 #include "computations/ntl-interface.hpp"
 
-M2_bool rawLLL(MutableMatrix *M,
-               MutableMatrix /* or null */ *U,
-               gmp_QQ threshold,
-               int strategy)
+bool rawLLL(MutableMatrix *M,
+            MutableMatrix /* or null */ *U,
+            gmp_QQ threshold,
+            int strategy)
 {
   if (strategy == 0)
     {
@@ -622,7 +622,7 @@ M2_bool rawLLL(MutableMatrix *M,
   return ntl_LLL(M, U, a, b, strategy);
 }
 
-M2_bool IM2_SmithNormalForm(MutableMatrix *M)
+bool IM2_SmithNormalForm(MutableMatrix *M)
 {
   (void) M;
 #ifdef DEVELOPMENT
@@ -632,7 +632,7 @@ M2_bool IM2_SmithNormalForm(MutableMatrix *M)
   return 0;
 }
 
-M2_bool IM2_HermiteNormalForm(MutableMatrix *M)
+bool IM2_HermiteNormalForm(MutableMatrix *M)
 {
   (void) M;
 #ifdef DEVELOPMENT
@@ -698,9 +698,9 @@ void rawTriangularSolve(MutableMatrix *Lv, /* modified in routine */
 ////////////////////////////////////////////////
 
 #if 0
-M2_bool rawSolve(MutableMatrix *A,
-                 MutableMatrix *b,
-                 MutableMatrix *x)
+bool rawSolve(MutableMatrix *A,
+              MutableMatrix *b,
+              MutableMatrix *x)
 {
   /* Check: A, b, x all have the same ring, either RR or CC */
   /* Check: if all of these are dense mutable matrices, then
@@ -729,9 +729,9 @@ M2_bool rawSolve(MutableMatrix *A,
 }
 #endif
 
-M2_bool rawEigenvalues(MutableMatrix *A,
-                       MutableMatrix *eigenvalues,
-                       M2_bool is_symm_or_hermitian)
+bool rawEigenvalues(MutableMatrix *A,
+                    MutableMatrix *eigenvalues,
+                    bool is_symm_or_hermitian)
 {
   try
     {
@@ -743,10 +743,10 @@ M2_bool rawEigenvalues(MutableMatrix *A,
   }
 }
 
-M2_bool rawEigenvectors(MutableMatrix *A,
-                        MutableMatrix *eigenvalues,
-                        MutableMatrix *eigenvectors,
-                        M2_bool is_symm_or_hermitian)
+bool rawEigenvectors(MutableMatrix *A,
+                     MutableMatrix *eigenvalues,
+                     MutableMatrix *eigenvectors,
+                     bool is_symm_or_hermitian)
 {
   try
     {
@@ -758,11 +758,11 @@ M2_bool rawEigenvectors(MutableMatrix *A,
   }
 }
 
-M2_bool rawSVD(MutableMatrix *A,
-               MutableMatrix *Sigma,
-               MutableMatrix *U,
-               MutableMatrix *VT,
-               M2_bool use_divide_and_conquer)
+bool rawSVD(MutableMatrix *A,
+            MutableMatrix *Sigma,
+            MutableMatrix *U,
+            MutableMatrix *VT,
+            bool use_divide_and_conquer)
 {
   try
     {
@@ -774,10 +774,10 @@ M2_bool rawSVD(MutableMatrix *A,
   }
 }
 
-M2_bool rawLeastSquares(MutableMatrix *A,
-                        MutableMatrix *b,
-                        MutableMatrix *x, /* return value: argument modified */
-                        M2_bool assume_full_rank)
+bool rawLeastSquares(MutableMatrix *A,
+                     MutableMatrix *b,
+                     MutableMatrix *x, /* return value: argument modified */
+                     bool assume_full_rank)
 /* Case 1: A is a dense matrix over RR.  Then so are b,x.
    Case 2: A is a dense matrix over CC.  Then so are b,x. */
 {
@@ -802,10 +802,10 @@ M2_bool rawLeastSquares(MutableMatrix *A,
   }
 }
 
-M2_bool rawQR(const MutableMatrix *A,
-              MutableMatrix *Q,
-              MutableMatrix *R,
-              M2_bool return_QR)
+bool rawQR(const MutableMatrix *A,
+           MutableMatrix *Q,
+           MutableMatrix *R,
+           bool return_QR)
 {
   try
     {
@@ -871,7 +871,7 @@ MutableMatrix *rawLinAlgRREF(MutableMatrix *A)
   }
 }
 
-M2_arrayintOrNull rawLinAlgRankProfile(MutableMatrix *A, M2_bool row_profile)
+M2_arrayintOrNull rawLinAlgRankProfile(MutableMatrix *A, bool row_profile)
 {
   try
     {
@@ -943,9 +943,9 @@ MutableMatrix *rawLinAlgSolveInvertible(const MutableMatrix *A,
   }
 }
 
-M2_bool rawLinAlgAddMult(MutableMatrix *C,
-                         const MutableMatrix *A,
-                         const MutableMatrix *B)
+bool rawLinAlgAddMult(MutableMatrix *C,
+                      const MutableMatrix *A,
+                      const MutableMatrix *B)
 {
   try
     {
@@ -958,9 +958,9 @@ M2_bool rawLinAlgAddMult(MutableMatrix *C,
   }
 }
 
-M2_bool rawLinAlgSubMult(MutableMatrix *C,
-                         const MutableMatrix *A,
-                         const MutableMatrix *B)
+bool rawLinAlgSubMult(MutableMatrix *C,
+                      const MutableMatrix *A,
+                      const MutableMatrix *B)
 {
   try
     {
@@ -1417,7 +1417,7 @@ gmp_RRorNull rawMutableMatrixNorm(gmp_RR p, const MutableMatrix *M)
 ////    }
 ////  }
 ////
-////  MutableMatrix /* or null */ * rawFFPackNullSpace(MutableMatrix *M, M2_bool
+////  MutableMatrix /* or null */ * rawFFPackNullSpace(MutableMatrix *M, bool
 /// right_side)
 ////  {
 ////    const Ring *R = M->get_ring();
@@ -1463,7 +1463,7 @@ gmp_RRorNull rawMutableMatrixNorm(gmp_RR p, const MutableMatrix *M)
 ////  }
 ////
 ////  MutableMatrix /* or null */ * rawFFPackSolve(MutableMatrix *A,
-/// MutableMatrix *B, M2_bool right_side)
+/// MutableMatrix *B, bool right_side)
 ////  {
 ////    const Ring *R = A->get_ring();
 ////    const Z_mod *kk = R->cast_to_Z_mod();
@@ -1560,8 +1560,8 @@ gmp_RRorNull rawMutableMatrixNorm(gmp_RR p, const MutableMatrix *M)
 ///*A,
 ////                                                      const MutableMatrix
 ///*B,
-////                                                      M2_bool transposeA,
-////                                                      M2_bool transposeB,
+////                                                      bool transposeA,
+////                                                      bool transposeB,
 ////                                                      const RingElement *a,
 ////                                                      const RingElement *b)
 ////    /* A,B,C should be mutable matrices over a finite prime field, and a,b
@@ -1691,14 +1691,14 @@ gmp_RRorNull rawMutableMatrixNorm(gmp_RR p, const MutableMatrix *M)
 ////    ERROR("FFPack not present");
 ////    return 0;
 ////  }
-////  MutableMatrix /* or null */ * rawFFPackNullSpace(MutableMatrix *M, M2_bool
+////  MutableMatrix /* or null */ * rawFFPackNullSpace(MutableMatrix *M, bool
 /// right_side)
 ////  {
 ////    ERROR("FFPack not present");
 ////    return 0;
 ////  }
 ////  MutableMatrix /* or null */ * rawFFPackSolve(MutableMatrix *A,
-/// MutableMatrix *B, M2_bool right_side)
+/// MutableMatrix *B, bool right_side)
 ////  {
 ////    ERROR("FFPack not present");
 ////    return 0;
@@ -1713,8 +1713,8 @@ gmp_RRorNull rawMutableMatrixNorm(gmp_RR p, const MutableMatrix *M)
 ///*A,
 ////                                                      const MutableMatrix
 ///*B,
-////                                                      M2_bool transposeA,
-////                                                      M2_bool transposeB,
+////                                                      bool transposeA,
+////                                                      bool transposeB,
 ////                                                      const RingElement *a,
 ////                                                      const RingElement *b)
 ////  {

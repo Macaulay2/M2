@@ -133,7 +133,7 @@ bool MutableMatrix::set_values(M2_arrayint rows,
 }
 
 #if 0
-engine_RawArrayIntPairOrNull rawLQUPFactorizationInPlace(MutableMatrix *A, M2_bool transpose)
+engine_RawArrayIntPairOrNull rawLQUPFactorizationInPlace(MutableMatrix *A, bool transpose)
 {
   // Suppose A is m x n
   // then we get A = LQUP = LSP, see e.g. http://www.ens-lyon.fr/LIP/Pub/Rapports/RR/RR2006/RR2006-28.pdf

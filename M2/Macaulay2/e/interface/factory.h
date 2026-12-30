@@ -25,14 +25,14 @@ extern "C" {
 const RingElement *rawGCDRingElement(const RingElement *f,
                                      const RingElement *g,
                                      const RingElement *mipo,
-                                     M2_bool inExtension);
+                                     bool inExtension);
 
 const RingElement *rawExtendedGCDRingElement(const RingElement *f,
                                              const RingElement *g,
                                              const RingElement **A,
                                              const RingElement **B);
 
-M2_bool factoryGoodRing(const PolynomialRing *P);
+bool factoryGoodRing(const PolynomialRing *P);
 
 const RingElement *rawPseudoRemainder(const RingElement *f,
                                       const RingElement *g);

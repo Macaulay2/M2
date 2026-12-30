@@ -481,7 +481,7 @@ void displayCF(const PolynomialRing *R, const CanonicalForm &h)  // for debuggin
 }
 
 // Check coefficient support without setting the engine error state.
-M2_bool factoryGoodRing(const PolynomialRing *P)
+bool factoryGoodRing(const PolynomialRing *P)
 {
   return coeffMode(P, false) != modeError;
 }
@@ -489,7 +489,7 @@ M2_bool factoryGoodRing(const PolynomialRing *P)
 const RingElement /* or null */ *rawGCDRingElement(const RingElement *f,
                                                    const RingElement *g,
                                                    const RingElement *mipo,
-                                                   const M2_bool inExtension)
+                                                   const bool inExtension)
 {
   const RingElement *ret = nullptr;
   const PolynomialRing *P = f->get_ring()->cast_to_PolynomialRing();

@@ -102,7 +102,7 @@ const Matrix /* or null */ *IM2_Matrix_make_sparse2(
     const engine_RawRingElementArray entries,
     int preference); /* drg: connected rawSparseMatrix2, OK */
 
-M2_bool IM2_Matrix_is_implemented_as_dense(
+bool IM2_Matrix_is_implemented_as_dense(
     const Matrix *M); /* connected to rawIsDense */
 /* Is the matrix M implemented in the engine as a dense matrix? */
 
@@ -141,7 +141,7 @@ const Matrix* /* or null */ rawMatrixReadMsolveFile(const Ring* R, M2_string fil
 
 /**********************************************************************************/
 
-M2_bool IM2_Matrix_is_zero(const Matrix *M); /* drg: connected rawIsZero*/
+bool IM2_Matrix_is_zero(const Matrix *M); /* drg: connected rawIsZero*/
 
 int IM2_Matrix_is_equal(
     const Matrix *M,
@@ -152,7 +152,7 @@ int IM2_Matrix_is_equal(
    Therefore, it can happen that M-N == 0, but M != N.
 */
 
-M2_bool IM2_Matrix_is_graded(
+bool IM2_Matrix_is_graded(
     const Matrix *M); /* drg: connected rawIsHomogeneous*/
 
 const Matrix /* or null */ *IM2_Matrix_concat(
@@ -262,7 +262,7 @@ const Matrix /* or null */ *IM2_Matrix_uniquify(const Matrix *M); /* TODO */
 const Matrix *rawRemoveScalarMultiples(const Matrix *m); /* connected */
 
 const Matrix *rawRemoveMonomialFactors(const Matrix *m,
-                                       M2_bool make_squarefree_only);
+                                       bool make_squarefree_only);
 /* connected to rawRemoveMonomialFactors */
 
 ////  Content ////////////////////////////////////////
@@ -398,7 +398,7 @@ const Matrix /* or null */ *rawBasis(
     M2_arrayint hi_degree,
     M2_arrayint wt,
     M2_arrayint vars,
-    M2_bool do_truncation,
+    bool do_truncation,
     int limit); /* connected to rawBasis */
 /* Yields a monomial basis of part of the graded R-module cokernel(M).
  * Returns a matrix of monomials which maps to the target of M, such that

@@ -249,9 +249,9 @@ const Matrix /* or null */ *GBWalker::matrix_remainder(const Matrix *m)
   return nullptr;
 }
 
-M2_bool GBWalker::matrix_lift(const Matrix *m,
-                              const Matrix /* or null */ **result_remainder,
-                              const Matrix /* or null */ **result_quotient)
+bool GBWalker::matrix_lift(const Matrix *m,
+                           const Matrix /* or null */ **result_remainder,
+                           const Matrix /* or null */ **result_quotient)
 {
   (void) m;
   // MES: TO WRITE, should this be written?

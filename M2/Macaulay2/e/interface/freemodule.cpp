@@ -100,7 +100,7 @@ const Matrix *IM2_FreeModule_get_schreyer(const FreeModule *F)
   return F->get_induced_order();
 }
 
-M2_bool IM2_FreeModule_is_equal(const FreeModule *F, const FreeModule *G)
+bool IM2_FreeModule_is_equal(const FreeModule *F, const FreeModule *G)
 /* Determines if F and G are the same graded module.  If one has a
    Schreyer order and one does not, but their ranks and degrees are the
    same, then they are considered equal by this routine. */

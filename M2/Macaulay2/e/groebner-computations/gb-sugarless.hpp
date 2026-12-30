@@ -140,11 +140,11 @@ class GBinhom_comp : public GBComputation
   //////////////////////////
   virtual bool stop_conditions_ok() { return true; }
   static GBinhom_comp *create(const Matrix *m,
-                              M2_bool collect_syz,
+                              bool collect_syz,
                               int n_rows_to_keep,
                               M2_arrayint gb_weights,
                               int strategy,
-                              M2_bool use_max_degree,
+                              bool use_max_degree,
                               int max_degree);
 
   virtual int kind() { return 232; }  // FIX THIS!!
@@ -165,9 +165,9 @@ class GBinhom_comp : public GBComputation
 
   virtual const Matrix /* or null */ *matrix_remainder(const Matrix *m);
 
-  virtual M2_bool matrix_lift(const Matrix *m,
-                              const Matrix /* or null */ **result_remainder,
-                              const Matrix /* or null */ **result_quotient);
+  virtual bool matrix_lift(const Matrix *m,
+                           const Matrix /* or null */ **result_remainder,
+                           const Matrix /* or null */ **result_quotient);
 
   virtual int contains(const Matrix *m);
 

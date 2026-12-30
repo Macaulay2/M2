@@ -37,14 +37,14 @@ class ResolutionComputation : public Computation
   virtual ~ResolutionComputation();
 
   static ResolutionComputation *choose_res(const Matrix *m,
-                                           M2_bool resolve_cokernel,
+                                           bool resolve_cokernel,
                                            int max_level,
-                                           M2_bool use_max_slanted_degree,
+                                           bool use_max_slanted_degree,
                                            int max_slanted_degree,
                                            int algorithm,
                                            int strategy,
                                            int numThreads,
-                                           M2_bool parallelizeByDegree);
+                                           bool parallelizeByDegree);
   // Values for algorithm and strategy are documented in engine.h
 
   virtual void start_computation() = 0;

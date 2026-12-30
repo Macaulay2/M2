@@ -1569,7 +1569,7 @@ PathTracker /* or null */* PathTracker::make(StraightLineProgram* slp_pred,
 }
 
 void rawSetParametersPT(PathTracker* PT,
-                        M2_bool is_projective,
+                        bool is_projective,
                         gmp_RR init_dt,
                         gmp_RR min_dt,
                         gmp_RR dt_increase_factor,

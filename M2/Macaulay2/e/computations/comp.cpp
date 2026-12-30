@@ -9,14 +9,14 @@
 #include "finalize.hpp"
 
 Computation /* or null */ *Computation::set_stop_conditions(
-    M2_bool always_stop,
+    bool always_stop,
     M2_arrayint degree_limit,
     int basis_element_limit,
     int syzygy_limit,
     int pair_limit,
     int codim_limit,
     int subring_limit,
-    M2_bool just_min_gens,
+    bool just_min_gens,
     M2_arrayint length_limit)
 {
   stop_.always_stop = always_stop;

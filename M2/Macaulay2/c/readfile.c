@@ -44,18 +44,18 @@ static bool istoken(int c) {
      }
 
 bool validtoken(char *s) {
-     if (!istokenfirst(*s++)) return FALSE;
-     while (*s != 0) if (!istoken(*s++)) return FALSE;
-     return TRUE;
+     if (!istokenfirst(*s++)) return false;
+     while (*s != 0) if (!istoken(*s++)) return false;
+     return true;
      }
 
 static bool alldigits(char *s, unsigned int n){
      while (n > 0) {
-	  if (!isdigit((int)*s)) return FALSE;
+	  if (!isdigit((int)*s)) return false;
 	  s++;
 	  n--;
 	  }
-     return TRUE;
+     return true;
      }
 
 static bool allhexdigits(char *s, unsigned int n){
@@ -67,41 +67,41 @@ static bool allhexdigits(char *s, unsigned int n){
 	       s++;
 	       n--;
 	       }
-	  else return FALSE;
+	  else return false;
 	  }
-     return TRUE;
+     return true;
      }
 
 static bool integerq(char *p, unsigned int n) {
-     if (n==0) return FALSE;
+     if (n==0) return false;
      if (p[0] == '0' && p[1] == 'x') {
 	  p+=2, n-=2;
-	  if (n==0) return FALSE;
+	  if (n==0) return false;
 	  return allhexdigits(p,n);
 	  }
      else {
 	  if (*p == '-') p++, n--;
-	  if (n==0) return FALSE;
+	  if (n==0) return false;
 	  return alldigits(p,n);
 	  }
      }
 
 static bool doubleq(char *p, unsigned int n) {
-     if (n == 0) return FALSE;
+     if (n == 0) return false;
      if (*p == '-') p++, n--;
-     /* if (!isdigit(*p)) return FALSE; */
-     while (TRUE) {
-	  if (n == 0) return FALSE;
+     /* if (!isdigit(*p)) return false; */
+     while (true) {
+	  if (n == 0) return false;
 	  if (*p == '.') {
 	       p++, n--;
 	       break;
 	       }
-	  if (!isdigit((int)*p)) return FALSE;
+	  if (!isdigit((int)*p)) return false;
 	  p++, n--;
 	  }
-     while (TRUE) {
-	  if (n==0) return TRUE;
-	  if (!isdigit((int)*p)) return FALSE;
+     while (true) {
+	  if (n==0) return true;
+	  if (!isdigit((int)*p)) return false;
 	  p++, n--;
 	  }
      }
@@ -153,7 +153,7 @@ node gettoken(){
 	  node token;
 	  advance();
 	  s = cur.text;
-	  while (TRUE) {
+	  while (true) {
 	       if (cur.text == cur.eot) fatal("file ends before string");
 	       if (cur.text[0]=='"') break;
 	       if (*cur.text == '\\') {
@@ -171,9 +171,9 @@ node gettoken(){
 	  advance();
 	  }
      else {
-	  bool digitssofar = TRUE;
-	  while (TRUE) {
-	       if (!isdigit((int)*cur.text)) digitssofar = FALSE;
+	  bool digitssofar = true;
+	  while (true) {
+	       if (!isdigit((int)*cur.text)) digitssofar = false;
      	       advance();
 	       if (cur.text == cur.eot) break;
 	       if (*cur.text == '.' && digitssofar) continue;
@@ -248,7 +248,7 @@ static char *readfile2(int fd, int *plen) {
      int bufsize = 1024 * 16;
      int len = 0;
      char *txt = getmem(bufsize);
-     while (TRUE) {
+     while (true) {
 	  int n = read(fd,txt+len,bufsize-len);
 	  if (ERROR == n) fatal("error reading file %s", cur.filename);
 	  if (0 == n) {
@@ -278,7 +278,7 @@ node readfile(char *filename) {
      if (ERROR == fd) fatal("can't open file %s",cur.filename);
      cur.text = readfile2(fd,&size);
      cur.eot = cur.text+size, cur.lineno=1, cur.column=0;
-     cur.wrapit = TRUE;
+     cur.wrapit = true;
      r = yyparse();
      if (r == 1) fatal("terminating due to syntax errors");
      cur = save;
@@ -333,10 +333,10 @@ bool sigreadfile(char *name, char **pathopened) {
      strcpy(buf,name);
      strcat(buf,".sig");
      fd = pathopen(sigpath,buf,pathopened);
-     if (fd == ERROR) return FALSE;
+     if (fd == ERROR) return false;
      cur.text = readfile2(fd,&size);
      cur.eot = cur.text+size, cur.lineno=1, cur.column=0;
-     cur.wrapit = FALSE;
+     cur.wrapit = false;
      r = yyparse();
      if (r == 1) fatal("terminating due to syntax errors");
      cur = save;
@@ -344,7 +344,7 @@ bool sigreadfile(char *name, char **pathopened) {
      e = chklist(parservalue,global_scope);
      global_scope->signature = sig;
      assertpos(e == NULL,e);
-     return TRUE;
+     return true;
      }     
 
 /*

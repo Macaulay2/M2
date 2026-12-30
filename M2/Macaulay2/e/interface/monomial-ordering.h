@@ -74,7 +74,7 @@ MonomialOrdering *rawNClexMonomialOrdering(int nvars);
 /* drg: connected rawMonomialOrdering*/
 /* NCLex => n */
 
-MonomialOrdering *rawPositionMonomialOrdering(M2_bool up_or_down);
+MonomialOrdering *rawPositionMonomialOrdering(bool up_or_down);
 /* drg: connected rawMonomialOrdering */
 /* argument of true:  Position => Up, (should be the default)
  * argument of false: Position => Down

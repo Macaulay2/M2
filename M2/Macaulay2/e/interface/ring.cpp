@@ -589,7 +589,7 @@ const Ring /* or null */ *rawTowerRing3(const Ring *R1,
   }
 }
 
-M2_bool IM2_Ring_is_field(const Ring *K)
+bool IM2_Ring_is_field(const Ring *K)
 /* Returns true if K is a field, or has been declared to be one.
    In the latter case, if an operation shows that K cannot be a field,
    then this function will thereafter return false, and
@@ -599,7 +599,7 @@ M2_bool IM2_Ring_is_field(const Ring *K)
   return K->is_field();
 }
 
-M2_bool IM2_Ring_declare_field(const Ring *K)
+bool IM2_Ring_declare_field(const Ring *K)
 /* Declare that K is a field.  The ring K can then be used as the coefficient
    ring for computing Groebner bases,etc.  */
 {
@@ -685,7 +685,7 @@ bool findConwayPolynomial(long charac,
 
 M2_arrayint rawConwayPolynomial(long charac,
                                 long deg,
-                                M2_bool find_random_if_no_conway_poly_available)
+                                bool find_random_if_no_conway_poly_available)
 {
   std::vector<long> poly;
   findConwayPolynomial(

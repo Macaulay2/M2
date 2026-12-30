@@ -38,7 +38,7 @@ char *tostring(node e){
 	  case symbol_tag: return tostring(e->body.symbol.name);
      	  case char_const_tag: return strperm(intToString(e->body.char_const.contents));
 	  case string_const_tag: return e->body.string_const.characters;
-	  default: assert(FALSE); return "<<unrecognized node type>>";
+	  default: assert(false); return "<<unrecognized node type>>";
 	  }
      }
 static void printsymbolbasic(node p){
@@ -175,7 +175,7 @@ void pprint(node p){
 	       }
 	  case type_tag: {
 	       printf("{");
-	       while (TRUE) {
+	       while (true) {
 		   if (p->body.type.name != NULL) {
 			printf("TYPE[%d]:name => ",p->body.type.seqno);
 			pprint(p->body.type.name);
@@ -247,7 +247,7 @@ void pprintl(node n){
 
 void cprintlist(node e){
      put("(");
-     if (e != NULL) while (TRUE) {
+     if (e != NULL) while (true) {
 	  cprint(CAR(e));
 	  e = CDR(e);
 	  if (e == NULL) break;
@@ -287,7 +287,7 @@ static void cprintarraydef(node t){
      node m = typedeftail(t);
      node typ = CAR(m);
      node len;
-     cprintstructtag(t,FALSE);
+     cprintstructtag(t,false);
      if (length(m)==2) len = CADR(m); else len = NULL;
      put(" {");			/* the extra space prevents further indentation! */
      if (tagged) {
@@ -302,18 +302,18 @@ static void cprintarraydef(node t){
 
 static void cprintobjectdef(node t){
      node m;
-     bool had_a_member = FALSE;
-     cprintstructtag(t,TRUE);
+     bool had_a_member = false;
+     cprintstructtag(t,true);
      printf(" {");
      if (istaggedobjecttype(t)) {
        put(type_decl);
-       had_a_member = TRUE;
+       had_a_member = true;
      }
      for (m=typedeftail(t); m != NULL; m = CDR(m)) {
 	  if (CADAR(m) == void_T) continue;
 	  cprinttypevar(CADAR(m),CAAR(m));
 	  put(";");
-	  had_a_member = TRUE;
+	  had_a_member = true;
 	  }
      if (!had_a_member) {
 	  put("char _;");
@@ -326,7 +326,7 @@ static void cprinttype(node t, bool withstar, bool usename){
      if (t == bad_or_undefined_T) {
        if (debug) warning("undefined type");
        printf("<<undefined type>> ");
-       assert(FALSE);
+       assert(false);
      }
      t = typeforward(t);
      if (t->body.type.Cname != NULL) {
@@ -343,20 +343,20 @@ static void cprinttype(node t, bool withstar, bool usename){
 	 node tt = typedeftail(t);
 	 while (tt != NULL) {
 	   if (car(tt) != null_T) {
-	     cprinttype(car(tt),TRUE,TRUE);
+	     cprinttype(car(tt),true,true);
 	   }
 	   tt = cdr(tt);
 	 }
        }
      }
      else if (isarraytype(t) || istaggedarraytype(t) || isobjecttype(t) || istaggedobjecttype(t)) {
-          cprintstructtag(t,FALSE);
+          cprintstructtag(t,false);
 	  if (withstar) put(" *");
 	  }
      else if (t->body.type.definition != NULL) {
 	  cprint(t->body.type.definition);
 	  }
-     else assert(FALSE);
+     else assert(false);
      return;
      }
 
@@ -365,10 +365,10 @@ static void cprintsomesizeof(node t, node arraylen){
      put("sizeof(");
      if (israwpointertype(t)) {
        put("*((");
-       cprinttype(t,TRUE,FALSE);
+       cprinttype(t,true,false);
        put(")0)");
      }
-     else cprinttype(t,FALSE,FALSE);
+     else cprinttype(t,false,false);
      put(")");
      if (isarraytype(t)||istaggedarraytype(t)) {
 	  node m = typedeftail(t);
@@ -418,7 +418,7 @@ static void cprinttypedef(node t) {
 	       cprintlist(functionargtypes(t));
 	       }
 	  else {
-	       cprinttype(t,TRUE,FALSE);
+	       cprinttype(t,true,false);
 	       put(" ");
 	       cprint(t->body.type.name);
 	       }
@@ -539,7 +539,7 @@ static void cprintdefun(node g) {
      put(" ");
      cprint(fun);
      put("(");
-     if (args != NULL) while (TRUE) {
+     if (args != NULL) while (true) {
 	  node w = CAR(args);
 	  cprinttypevar(type(w),w);
 	  args = CDR(args);
@@ -688,7 +688,7 @@ static void cprintfuncall(node fun, node args){
      node g = args;
      cprint(fun);
      printf("(");
-     if (g!=NULL) while (TRUE) {
+     if (g!=NULL) while (true) {
 	  cprint(CAR(g));
 	  g = CDR(g);
 	  if (g == NULL) break;
@@ -736,7 +736,7 @@ static void cprintcons(node f, node g) {
      else if (f == cast__S) cprintcast(CAR(g),CADR(g));
      else if (f == declare__S) {
        node s = CAR(g);
-       cprintdefine(s,TRUE);
+       cprintdefine(s,true);
      }
      else if (f == define__S) cprintdefun(g);
      else if (f == equalequal__S) cprintinfix(f,CAR(g),CADR(g));
@@ -760,7 +760,7 @@ static void cprintcons(node f, node g) {
 	  put(")");
 	  }
      else {
-	  assert(FALSE);
+	  assert(false);
 	  }
      }
 
@@ -768,7 +768,7 @@ void cprint(node e){
      assert(e != NULL);
      switch(e->tag){
 	  case type_tag: { 
-	       cprinttype(e,TRUE,TRUE); 
+	       cprinttype(e,true,true); 
 	       return; 
 	       }
 	  case double_const_tag: {
@@ -855,7 +855,7 @@ void cprinttypes(){
 	       && t != type__T
 	       && t != void_T)
 	      ) {
-	    cprintdefine(s,FALSE);
+	    cprintdefine(s,false);
 	    printf(";\n");
 	    }
           }
@@ -879,7 +879,7 @@ void dprinttype(node e){
      }
 
 void dprintlist(node e){
-     if (e != NULL) while (TRUE) {
+     if (e != NULL) while (true) {
 	  dprint(CAR(e));
 	  e = CDR(e);
 	  if (e == NULL) break;
@@ -970,7 +970,7 @@ void dprint(node e){
 	  case symbol_tag: dprint(e->body.symbol.name); return;
 	  case position_tag: cprint(e->body.position.contents); return;
 	  case cons_tag: dprintcons(CAR(e),CDR(e)); return;
-          default: assert(FALSE);
+          default: assert(false);
 	  }
      }
 

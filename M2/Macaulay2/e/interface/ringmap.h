@@ -37,7 +37,7 @@ M2_string IM2_RingMap_to_string(const RingMap *F); /* drg: connected */
 
 unsigned int rawRingMapHash(const RingMap *F); /* TODO */
 
-M2_bool IM2_RingMap_is_equal(const RingMap *, const RingMap *);
+bool IM2_RingMap_is_equal(const RingMap *, const RingMap *);
 /* drg: connected === */
 
 const RingMap *IM2_RingMap_make(const Matrix *M, const Ring *base); /* TODO */

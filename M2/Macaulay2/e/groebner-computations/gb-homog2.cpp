@@ -110,11 +110,11 @@ void GB_comp::initialize(const Matrix *m,
 }
 
 GB_comp *GB_comp::create(const Matrix *m,
-                         M2_bool collect_syz,
+                         bool collect_syz,
                          int n_rows_to_keep,
                          M2_arrayint gb_weights,
                          int strategy,
-                         M2_bool use_max_degree_limit,
+                         bool use_max_degree_limit,
                          int max_degree_limit)
 {
   (void) use_max_degree_limit;
@@ -1096,9 +1096,9 @@ const Matrix /* or null */ *GB_comp::matrix_remainder(const Matrix *m)
   return red.to_matrix();
 }
 
-M2_bool GB_comp::matrix_lift(const Matrix *m,
-                             const Matrix /* or null */ **result_remainder,
-                             const Matrix /* or null */ **result_quotient)
+bool GB_comp::matrix_lift(const Matrix *m,
+                          const Matrix /* or null */ **result_remainder,
+                          const Matrix /* or null */ **result_quotient)
 {
   if (m->get_ring() != originalR)
     {

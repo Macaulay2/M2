@@ -23,11 +23,11 @@ class Computation;
 class RingElement;
 
 GBComputation *createF4GB(const Matrix *m,
-                          M2_bool collect_syz,
+                          bool collect_syz,
                           int n_rows_to_keep,
                           M2_arrayint gb_weights,
                           int strategy,
-                          M2_bool use_max_degree,
+                          bool use_max_degree,
                           int max_degree,
                           int numThreads)
 {
@@ -75,11 +75,11 @@ GBComputation *createF4GB(const Matrix *m,
 
 F4Computation::F4Computation(const VectorArithmetic* VA,
                              const Matrix *m,
-                             M2_bool collect_syz,
+                             bool collect_syz,
                              int n_rows_to_keep,
                              M2_arrayint gb_weights,
                              int strategy,
-                             M2_bool use_max_degree,
+                             bool use_max_degree,
                              int max_degree,
                              int numThreads)
   : mFreeModule(m->rows()),
@@ -195,7 +195,7 @@ const Matrix /* or null */ *F4Computation::matrix_remainder(const Matrix *m)
   return nullptr;
 }
 
-M2_bool F4Computation::matrix_lift(
+bool F4Computation::matrix_lift(
     const Matrix *m,
     const Matrix /* or null */ **result_remainder,
     const Matrix /* or null */ **result_quotient)

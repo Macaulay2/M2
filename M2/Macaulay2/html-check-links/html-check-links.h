@@ -1,8 +1,7 @@
 #ifndef C2_H
 #define C2_H
 #include <stdio.h>
-#define TRUE 1
-#define FALSE 0
+#include <stdbool.h>
 #define put(s) fputs(s,stdout)
 #define EQUAL 0
 #define numberof(x) (sizeof(x)/sizeof(x[0]))
@@ -17,4 +16,4 @@ extern char *filename, *Dirname, *rootname;
 extern int lineno, column;
 extern char *demangle (char *);
 extern int ERRLIMIT;
-extern int abs_links;
+extern bool abs_links;

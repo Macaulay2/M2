@@ -991,11 +991,11 @@ binomialGB_comp::binomialGB_comp(const PolynomialRing *RR,
 }
 
 binomialGB_comp *binomialGB_comp::create(const Matrix *m,
-                                         M2_bool collect_syz,
+                                         bool collect_syz,
                                          int n_rows_to_keep,
                                          M2_arrayint gb_weights,
                                          int strategy,
-                                         M2_bool use_max_degree_limit,
+                                         bool use_max_degree_limit,
                                          int max_degree_limit)
 {
   (void) gb_weights;
@@ -1257,7 +1257,7 @@ const Matrix /* or null */ *binomialGB_comp::matrix_remainder(const Matrix *m)
   (void) m;
   return nullptr;
 }
-M2_bool binomialGB_comp::matrix_lift(
+bool binomialGB_comp::matrix_lift(
     const Matrix *m,
     const Matrix /* or null */ **result_remainder,
     const Matrix /* or null */ **result_quotient)

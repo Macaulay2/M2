@@ -6,15 +6,15 @@ scope global_scope;
 FILE *dependfile;
 char *targetname;
 char *outfilename;
-static bool stop_after_dep = FALSE;
-bool do_cxx = FALSE;
-bool do_this_cxx = FALSE;
-bool noline = FALSE;
-bool nomacros = FALSE;
-bool arraychks = TRUE;
-bool casechks = TRUE;
-bool compilerThreadLocal = FALSE;
-bool pthreadThreadLocal = TRUE;
+static bool stop_after_dep = false;
+bool do_cxx = false;
+bool do_this_cxx = false;
+bool noline = false;
+bool nomacros = false;
+bool arraychks = true;
+bool casechks = true;
+bool compilerThreadLocal = false;
+bool pthreadThreadLocal = true;
 
 
 static char Copyright[] = "Copyright 1993, 2010, by Daniel R. Grayson";
@@ -68,18 +68,18 @@ int substr(char *s, char *t){
      assert(s != NULL);
      assert(t != NULL);
      while (*s) {
-	  if (*t != *s) return FALSE;
+	  if (*t != *s) return false;
 	  s++;
 	  t++;
 	  }
-     return TRUE;
+     return true;
      }
 
 int strequaln(char *s, char *t, unsigned int tlen){ /* s is null-terminated, but tlen is the length of t */
      assert(s != NULL);
      assert(t != NULL);
      while (*s && tlen>0) {
-	  if (*t != *s) return FALSE;
+	  if (*t != *s) return false;
 	  s++;
 	  t++, tlen--;
 	  }
@@ -129,6 +129,7 @@ static char declarations_header[] = "\
   #include \"newdelete.hpp\"\n\
 #else\n\
   #define BASECLASS\n\
+  #include <stdbool.h>\n\
 #endif\n\
 \n\
 #if defined(__cplusplus)\n\
@@ -140,7 +141,6 @@ static char declarations_header[] = "\
 #endif\n\
 #ifndef SAFEC_basic_typedefs_defined\n\
 #define SAFEC_basic_typedefs_defined\n\
-typedef char M2_bool;\n\
 struct tagged_union { unsigned short type_; };\n\
 #undef M2_basic_typedefs_defined\n\
 #endif\n\
@@ -198,20 +198,20 @@ int main(int argc, char **argv){
 	       exit(0);
 	       }
      	  if (EQUAL == strcmp(argv[i],"-dep")) {
-	       stop_after_dep = TRUE;
+	       stop_after_dep = true;
 	       continue;
 	       }
      	  if (EQUAL == strcmp(argv[i],"-cxx")) {
-	       do_cxx = TRUE;
+	       do_cxx = true;
 	       continue;
 	       }
      	  if (EQUAL == strcmp(argv[i],"-noline")) {
-	       noline = TRUE;
+	       noline = true;
 	       continue;
 	       }
 	  if (EQUAL == strcmp(argv[i],"-pthreadlocal")) {
-	       pthreadThreadLocal=TRUE;
-               compilerThreadLocal=FALSE;
+	       pthreadThreadLocal=true;
+               compilerThreadLocal=false;
                continue;
 	       }
      	  if (EQUAL == strcmp(argv[i],"-typecodes")) {
@@ -219,20 +219,20 @@ int main(int argc, char **argv){
 	       return 0;
 	       }
      	  if (EQUAL == strcmp(argv[i],"-noarraychks")) {
-	       arraychks = FALSE;
+	       arraychks = false;
 	       continue;
 	       }
      	  if (EQUAL == strcmp(argv[i],"-nocasechks")) {
-	       casechks = FALSE;
+	       casechks = false;
 	       continue;
 	       }
 	  if (EQUAL == strcmp(argv[i],"-nomacros")) {
-	       nomacros = TRUE;
+	       nomacros = true;
 	       continue;
 	       }
      	  if (EQUAL == strcmp(argv[i],"-O")) {
-	       arraychks = FALSE;
-	       casechks = FALSE;
+	       arraychks = false;
+	       casechks = false;
 	       continue;
 	       }
 	  if (EQUAL == strcmp(argv[i],"-tabwidth")) {
@@ -245,7 +245,7 @@ int main(int argc, char **argv){
 	       continue;
 	       }
 	  if (EQUAL == strcmp(argv[i],"-debug")) {
-	       debug = TRUE;
+	       debug = true;
 	       continue;
 	       }
 	  if (EQUAL == strcmp(argv[i],"-v")) {
@@ -328,7 +328,7 @@ int main(int argc, char **argv){
 	       if (n_errors > 0) {
 		    quit();
 		    }
-	       if (TRUE) {
+	       if (true) {
 		    char *n = newsuffixbase(argv[i],"-exports.h.tmp");
 		    if (NULL == freopen(n,"w", stdout)) {
 			 fatal("can't open file %s",n);
@@ -349,7 +349,7 @@ int main(int argc, char **argv){
 		    put(declarations_trailer);
 		    put("#endif\n");
 		    }
-	       if (TRUE) {
+	       if (true) {
 		    if (NULL == freopen(outfilename,"w", stdout)) {
 			 fatal("can't open file %s",outfilename);
 			 }

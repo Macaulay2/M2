@@ -332,12 +332,12 @@ const RingElement /* or null */ *IM2_RingElement_make_var(const Ring *R, int v)
   }
 }
 
-M2_bool IM2_RingElement_is_zero(const RingElement *a)
+bool IM2_RingElement_is_zero(const RingElement *a)
 {
   return a->get_ring()->is_zero(a->get_value());
 }
 
-M2_bool IM2_RingElement_is_equal(const RingElement *a, const RingElement *b)
+bool IM2_RingElement_is_equal(const RingElement *a, const RingElement *b)
 {
   const Ring *R = a->get_ring();
   if (R != b->get_ring()) return 0;
@@ -431,7 +431,7 @@ const RingElement /* or null */ *IM2_RingElement_lift(int *success_return,
   }
 }
 
-M2_bool IM2_RingElement_is_graded(const RingElement *a)
+bool IM2_RingElement_is_graded(const RingElement *a)
 {
   return a->is_homogeneous();
 }
@@ -784,8 +784,8 @@ engine_RawRingElementArrayOrNull rawConvolve(engine_RawRingElementArray H,
 
 const RingElement /* or null */ *rawGetPart(const M2_arrayint wts,
                                             const RingElement *f,
-                                            M2_bool lobound_given,
-                                            M2_bool hibound_given,
+                                            bool lobound_given,
+                                            bool hibound_given,
                                             long lobound,
                                             long hibound)
 /* Return the sum of all of the terms t of f, which satisfy: lobound <= wt.t <=

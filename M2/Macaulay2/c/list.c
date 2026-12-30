@@ -192,8 +192,8 @@ bool equal(node x, node y){
      if (ispos(x)) x = x->body.position.contents;
      if (ispos(y)) y = y->body.position.contents;
      if (x == NULL) return y == NULL;
-     else if (y == NULL) return FALSE;
-     if (x->tag != y->tag) return FALSE;
+     else if (y == NULL) return false;
+     if (x->tag != y->tag) return false;
      switch(x->tag){
 	  case cons_tag: 
 	       return equal(CAR(x),CAR(y)) && equal(CDR(x),CDR(y));
@@ -214,9 +214,9 @@ bool equal(node x, node y){
 	  case string_const_tag:
 	       return EQUAL == strcmp(x->body.string_const.characters, y->body.string_const.characters);
 	  default: case position_tag:
-	       assert(FALSE);
+	       assert(false);
 	  }
-     return FALSE;
+     return false;
      }
 
 bool occursin(node a, node x) {
@@ -224,18 +224,18 @@ bool occursin(node a, node x) {
      if (ispos(x)) x = x->body.position.contents;
      if (!iscons(x)) return x==a;
      while (x != NULL) {
-	  if (occursin(a,CAR(x))) return TRUE;
+	  if (occursin(a,CAR(x))) return true;
 	  x = CDR(x);
 	  }
-     return FALSE;
+     return false;
      }
 
 bool member(node e, node l){
      while (l != NULL) {
-	  if (equal(e,CAR(l))) return TRUE;
+	  if (equal(e,CAR(l))) return true;
 	  l = CDR(l);
 	  }
-     return FALSE;
+     return false;
      }
 
 int memberindex(node e, node l){

@@ -106,7 +106,7 @@ const MonomialIdeal /* or null */ *IM2_MonomialIdeal_borel(
    where p_ij(m) = x_j * (m/x_i), for j <= i, s.t. x_i | m. (Here the
    variables in the ring are x1, ..., xn */
 
-M2_bool IM2_MonomialIdeal_is_borel(const MonomialIdeal *I);
+bool IM2_MonomialIdeal_is_borel(const MonomialIdeal *I);
 /* drg: connected rawIsStronglyStable*/
 /* This should really be named: ..._is_strongly_stable.
    Determine if I is strongly stable (see IM2_MonomialIdeal_borel for the

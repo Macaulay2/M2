@@ -208,7 +208,7 @@ const MonomialIdeal /* or null */ *IM2_MonomialIdeal_borel(
   }
 }
 
-M2_bool IM2_MonomialIdeal_is_borel(const MonomialIdeal *I)
+bool IM2_MonomialIdeal_is_borel(const MonomialIdeal *I)
 {
   return I->is_borel();
 }

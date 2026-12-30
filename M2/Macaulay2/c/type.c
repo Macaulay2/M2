@@ -93,16 +93,16 @@ bool forwardtype(node old,node newn){
      old->body.type.flags &= ~deferred_F;
      if ((old->body.type.flags & should_be_pointer_F) && !ispointertype(newn)) {
        errorpos(newn,"expected a pointer type");
-       return FALSE;
+       return false;
      }
      old->body.type.flags &= ~should_be_pointer_F;
      if ((old->body.type.flags & should_be_tagged_F) && !istaggedtype(newn)) {
        errorpos(newn,"expected a tagged pointer type");
-       return FALSE;
+       return false;
      }
      old->body.type.flags &= ~should_be_tagged_F;
      old->body.type.forward = typeforward(newn);
-     return TRUE;
+     return true;
      }
 
 node typedefinition(node t){
@@ -173,10 +173,10 @@ node type(node e){		/* assume e is checked previously */
      	  case int_const_tag: return int_T;
      	  case double_const_tag: return double_T;
      	  case string_tag:
-	       assert(FALSE);
+	       assert(false);
 	       return NULL;
      	  case unique_string_tag:
-	       assert(FALSE);
+	       assert(false);
 	       return NULL; /* was return bad_or_undefined_T; */
 	  case cons_tag: {
 	       node h, ht;
@@ -200,7 +200,7 @@ node type(node e){		/* assume e is checked previously */
 		    if (h == return_S) return returns_T;
 		    if (h == exits_S) return exits_T;
 		    if (h == Ccode_S) return cadr(e);
-		    assert(FALSE);
+		    assert(false);
 		    }
 	       ht = type(h);
 	       if (ht == type__T) return totype(h);
@@ -216,24 +216,24 @@ node type(node e){		/* assume e is checked previously */
 			 }
 		    if (w == label__S) return void_T;
 		    if (w == goto__S) return void_T;
-		    assert(FALSE); /* there must be some other keywords! */
+		    assert(false); /* there must be some other keywords! */
 		    }
 	       ht = ht->body.type.definition;
 	       if (iscons(ht)) {
 		    if (equal(CAR(ht),function_S)) {
-			 assert(FALSE);
+			 assert(false);
 		    	 return caddr(ht);
 			 }
 		    else {
-			 assert(FALSE);
+			 assert(false);
 			 return NULL;
 			 }
 		    }
-	       assert(FALSE); return NULL;
+	       assert(false); return NULL;
 	       }
 	  case type_tag: return type__T;
 	  }
-     assert(FALSE);
+     assert(false);
      return NULL;
      }
 
@@ -270,7 +270,7 @@ struct DISTIN {
      bool distinguishable; 
      }
     **ttable,		/* numnewtypes by (numtypes+numnewtypes) */
-    distinguished = {NULL,TRUE};
+    distinguished = {NULL,true};
 
 void printtypelist(void){
      int i;
@@ -311,7 +311,7 @@ static struct DISTIN *table(int i, int j) {
 static bool distinguishable(int i, int j){
      assert(i >= 0);
      assert(j >= 0);
-     if (i == j) return FALSE;
+     if (i == j) return false;
      return table(i,j)->distinguishable;
      }
 
@@ -320,7 +320,7 @@ static void mark(int i, int j){
      struct PAIR *l = d->listp;
      assert(!d->distinguishable || d->listp==NULL);
      d->listp = NULL;
-     d->distinguishable = TRUE;
+     d->distinguishable = true;
      while (l != NULL) {
 	  struct PAIR p;
 	  p = *l;
@@ -405,7 +405,7 @@ node ExpandType(node t, node *f) {
 		    return t->body.symbol.value;
 		    }
 	       if (t == bad__K) return bad_or_undefined_T;
-	       assert(FALSE); return NULL;
+	       assert(false); return NULL;
 	       }
 	  case cons_tag: {
 	       node fun = CAR(t);
@@ -424,7 +424,7 @@ node ExpandType(node t, node *f) {
 			 t = CDR(t);
 			 }
 		    apply(reverse,mems);
-		    newN = newtype(cons(fun,mems),NULL,FALSE);
+		    newN = newtype(cons(fun,mems),NULL,false);
 		    push(*f,newN);
 		    return newN;
 		    }
@@ -437,14 +437,14 @@ node ExpandType(node t, node *f) {
 			 t = CDR(t);
 			 }
 		    apply(reverse,newN);
-		    newN = newtype(cons(fun,newN),NULL,FALSE);
+		    newN = newtype(cons(fun,newN),NULL,false);
 		    push(*f,newN);
 		    return newN;
 		    }
 	       else if (fun == array_K || fun == tarray_K) {
 		    node newN;
 		    newN = cons(fun,cons(ExpandType(car(t),f),cdr(t)));
-		    newN = newtype(newN,NULL,FALSE);
+		    newN = newtype(newN,NULL,false);
 		    *f = cons(newN,*f);
 		    return newN;
 		    }
@@ -461,16 +461,16 @@ node ExpandType(node t, node *f) {
 		    newargtypes = reverse(newargtypes);
 		    rettype = ExpandType(rettype,f);
 		    newN = list(3,fun,newargtypes,rettype);
-		    newN = newtype(newN,NULL,FALSE);
+		    newN = newtype(newN,NULL,false);
 		    *f = cons(newN,*f);
 		    return newN;
 		    }
 	       else {
-		    assert(FALSE);
+		    assert(false);
 		    return NULL;
 		    }
 	       }
-	  default: assert(FALSE); return NULL;
+	  default: assert(false); return NULL;
 	  }
      }
 
@@ -511,7 +511,7 @@ void totypesRec(node e) {
 	  ttable[i] = newarray(struct DISTIN,numtypes+numnewtypes);
 	  for (j=0; j<numtypes+numnewtypes; j++) {
 	       ttable[i][j].listp = NULL;
-	       ttable[i][j].distinguishable = FALSE;
+	       ttable[i][j].distinguishable = false;
 	       }
 	  }
      for (i=numtypes; i<numnewtypes+numtypes; i++) {
@@ -606,7 +606,7 @@ void totypesRec(node e) {
 		    if (targs != NULL || uargs != NULL) goto differ;
 		    }
 	       else {
-		    assert(FALSE); return;
+		    assert(false); return;
 		    }
 	       }
 	  }
@@ -662,12 +662,12 @@ bool istaggedobjecttype(node e){
 
 bool israwpointertype(node e) {
   assert(istype(e));
-  return !!(e->body.type.flags & (raw_pointer_type_F | raw_atomic_pointer_type_F));
+  return e->body.type.flags & (raw_pointer_type_F | raw_atomic_pointer_type_F);
 }
 
 bool israwtype(node e) {
   assert(istype(e));
-  return !!(e->body.type.flags & (raw_type_F | raw_atomic_type_F));
+  return e->body.type.flags & (raw_type_F | raw_atomic_type_F);
 }
 
 bool ispointertype(node e) {
@@ -686,64 +686,64 @@ bool ispointertypeexpr(node e) {
 bool israwpointertypeexpr(node e) {
      while (ispos(e)) e = e->body.position.contents;
      while (issym(e)) {
-	  if (e->body.symbol.type != type__T) return FALSE;
+	  if (e->body.symbol.type != type__T) return false;
 	  e = e->body.symbol.value;
 	  }
-     if (!istype(e)) return FALSE;
+     if (!istype(e)) return false;
      return ispointertype(e);
 }
 
 bool israwtypeexpr(node e) {
      while (ispos(e)) e = e->body.position.contents;
      while (issym(e)) {
-	  if (e->body.symbol.type != type__T) return FALSE;
+	  if (e->body.symbol.type != type__T) return false;
 	  e = e->body.symbol.value;
 	  }
-     if (!istype(e)) return FALSE;
+     if (!istype(e)) return false;
      return israwtype(e);
 }
 
 bool isobjecttypeexpr(node e){
      while (ispos(e)) e = e->body.position.contents;
      while (issym(e)) {
-	  if (e->body.symbol.type != type__T) return FALSE;
+	  if (e->body.symbol.type != type__T) return false;
 	  e = e->body.symbol.value;
 	  }
      if (istype(e)) return isobjecttype(e);
-     if (!iscons(e)) return FALSE;
+     if (!iscons(e)) return false;
      return equal(car(e),object__K);
      }
 
 bool istaggedobjecttypeexpr(node e){
      while (ispos(e)) e = e->body.position.contents;
      while (issym(e)) {
-	  if (e->body.symbol.type != type__T) return FALSE;
+	  if (e->body.symbol.type != type__T) return false;
 	  e = e->body.symbol.value;
 	  }
      if (istype(e)) return istaggedobjecttype(e);
-     if (!iscons(e)) return FALSE;
+     if (!iscons(e)) return false;
      return equal(car(e),tagged_object_K);
      }
 
 bool isarraytypeexpr(node e){
      while (ispos(e)) e = e->body.position.contents;
      while (issym(e)) {
-	  if (e->body.symbol.type != type__T) return FALSE;
+	  if (e->body.symbol.type != type__T) return false;
 	  e = e->body.symbol.value;
 	  }
      if (istype(e)) return isarraytype(e);
-     if (!iscons(e)) return FALSE;
+     if (!iscons(e)) return false;
      return equal(car(e),array_K);
      }
 
 bool istaggedarraytypeexpr(node e){
      while (ispos(e)) e = e->body.position.contents;
      while (issym(e)) {
-	  if (e->body.symbol.type != type__T) return FALSE;
+	  if (e->body.symbol.type != type__T) return false;
 	  e = e->body.symbol.value;
 	  }
      if (istype(e)) return istaggedarraytype(e);
-     if (!iscons(e)) return FALSE;
+     if (!iscons(e)) return false;
      return equal(car(e),tarray_K);
      }
 
@@ -814,7 +814,7 @@ node chktype2(node e,scope v){
      	  sym = unpos(f);
 	  assert(issym(sym));
 	  if (sym->body.symbol.value == NULL) {
-	       node t = newtype(f,NULL,FALSE);
+	       node t = newtype(f,NULL,false);
 	       t->body.type.flags = deferred_F;
 	       assert(issym(sym));
 	       sym->body.symbol.value = t;
@@ -840,8 +840,8 @@ bool subtype(node s, node t){
      assert(istype(s) && istype(t));
      s = typeforward(s);
      t = typeforward(t);
-     if (s == t) return TRUE;
-     if (s == bad_or_undefined_T || t == bad_or_undefined_T) return TRUE;
+     if (s == t) return true;
+     if (s == bad_or_undefined_T || t == bad_or_undefined_T) return true;
      if (isortype(s) && isortype(t)) {
 	  int i, j, slen, tlen;
 	  s = typedeftail(s); slen = length(s);
@@ -850,30 +850,30 @@ bool subtype(node s, node t){
 	       for (j=1; j<=tlen; j++) {
 		    if (subtype(nth(s,i),nth(t,j))) goto okay;
 		    }
-	       return FALSE;
+	       return false;
 	       okay:;
 	       }
-	  return TRUE;
+	  return true;
 	  }
-     if (isortype(s)) return FALSE;
+     if (isortype(s)) return false;
      if (isortype(t)) {
 	  int j, tlen;
 	  t = typedeftail(t); tlen = length(t);
 	  for (j=1; j<=tlen; j++) {
-	       if (subtype(s,nth(t,j))) return TRUE;
+	       if (subtype(s,nth(t,j))) return true;
 	       }
-	  return FALSE;
+	  return false;
 	  }
-     return FALSE; /* for other types, we assume that totypesRec has worked and made equivalent types identical */
+     return false; /* for other types, we assume that totypesRec has worked and made equivalent types identical */
      }
 
 bool checkargtypes(node argtypes, node funargtypes){
-     if (length(argtypes) != length(funargtypes)) return FALSE;
+     if (length(argtypes) != length(funargtypes)) return false;
      while (argtypes != NULL) {
-	  if (!subtype(car(argtypes),car(funargtypes))) return FALSE;
+	  if (!subtype(car(argtypes),car(funargtypes))) return false;
 	  argtypes = cdr(argtypes), funargtypes = cdr(funargtypes);
 	  }
-     return TRUE;
+     return true;
      }
 
 node returntype(node fun){
@@ -922,7 +922,7 @@ node basictype(node n){
      node t;
      assert(n->tag == symbol_tag);
      n->body.symbol.type = type__T;
-     t = newtype(NULL,n,TRUE);
+     t = newtype(NULL,n,true);
      interntype(t);
      n->body.symbol.value = t;
      assert(n->body.symbol.name->tag == unique_string_tag);
@@ -939,16 +939,16 @@ node ormemberindex(node u, node t){
 
 bool is_atomic_memory(node t){
      assert(istype(t));
-     if (isobjecttype(t) || istaggedobjecttype(t)) return FALSE;
-     if (isortype(t)) return FALSE;
-     if (isarraytype(t)||istaggedarraytype(t)) return FALSE;
-     if (t->body.type.flags & raw_pointer_type_F) return FALSE;
-     if (t->body.type.flags & raw_atomic_pointer_type_F) return FALSE;
-     if (t->body.type.flags & raw_type_F) return FALSE;
-     if (t->body.type.flags & raw_atomic_type_F) return TRUE;
-     if (isbasictype(t)) return TRUE;
-     assert(FALSE);
-     return FALSE;
+     if (isobjecttype(t) || istaggedobjecttype(t)) return false;
+     if (isortype(t)) return false;
+     if (isarraytype(t)||istaggedarraytype(t)) return false;
+     if (t->body.type.flags & raw_pointer_type_F) return false;
+     if (t->body.type.flags & raw_atomic_pointer_type_F) return false;
+     if (t->body.type.flags & raw_type_F) return false;
+     if (t->body.type.flags & raw_atomic_type_F) return true;
+     if (isbasictype(t)) return true;
+     assert(false);
+     return false;
      }
 
 bool pointer_to_atomic_memory(node t){
@@ -961,14 +961,14 @@ bool pointer_to_atomic_memory(node t){
 	       assert(istype(k));
 	       if (k == void_T) continue;
 	       if (k->body.type.flags & raw_atomic_type_F) continue;
-	       if (k->body.type.flags & (raw_pointer_type_F|raw_atomic_pointer_type_F)) return FALSE;
+	       if (k->body.type.flags & (raw_pointer_type_F|raw_atomic_pointer_type_F)) return false;
 	       if (isbasictype(CADAR(m))) continue;
-	       return FALSE;
+	       return false;
 	       }
-	  return TRUE;
+	  return true;
 	  }
      if (isortype(t)) {
-	  return FALSE;
+	  return false;
 	  }
      if (isarraytype(t)||istaggedarraytype(t)) {
 	  node m = typedeftail(t);
@@ -976,17 +976,17 @@ bool pointer_to_atomic_memory(node t){
 	  node typ = CAR(m);
 	  assert(istype(typ));
 	  if (typ->body.type.flags & (raw_pointer_type_F|raw_atomic_pointer_type_F)) {
-	       return FALSE; /* can we redefine isbasictype? */
+	       return false; /* can we redefine isbasictype? */
 	       }
 	  return isbasictype(typ);
 	  }
-     if (t->body.type.flags & raw_pointer_type_F) return FALSE;
-     if (t->body.type.flags & raw_atomic_pointer_type_F) return TRUE;
+     if (t->body.type.flags & raw_pointer_type_F) return false;
+     if (t->body.type.flags & raw_atomic_pointer_type_F) return true;
      assert(!((t->body.type.flags & raw_type_F)));
      assert(!((t->body.type.flags & raw_atomic_type_F)));
-     if (isbasictype(t)) return TRUE;
-     assert(FALSE);
-     return FALSE;
+     if (isbasictype(t)) return true;
+     assert(false);
+     return false;
      }
 
 /*

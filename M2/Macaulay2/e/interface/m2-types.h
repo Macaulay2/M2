@@ -30,8 +30,6 @@
   #include <M2/math-include.h>
 
 #if !defined(SAFEC_EXPORTS)
-typedef char M2_bool;
-
 typedef struct M2_string_struct * M2_string;
 struct M2_string_struct {int len;signed char array[];};
 

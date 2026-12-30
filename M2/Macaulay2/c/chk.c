@@ -14,7 +14,7 @@ static bool iskeyword(node e){
 
 static bool has_no_effect(node ee){
      node e = ee;
-     if (e==NULL) return TRUE;
+     if (e==NULL) return true;
      if (ispos(e)) e = e->body.position.contents;
      if (issym(e)) {
 	  /* these checks should really be somewhere else */
@@ -23,11 +23,11 @@ static bool has_no_effect(node ee){
 	  else if (iskeyword(e)) errorpos(ee,"keyword misplaced");
 	  else if (!(e->body.symbol.flags & intern_F)) {
 	       errorpos(ee,"type expression misplaced");
-	       return TRUE;
+	       return true;
 	       }
-	  return TRUE;
+	  return true;
 	  }
-     return FALSE;
+     return false;
      }
 
 static node cons_maybe(node n, node l){
@@ -400,7 +400,7 @@ static node chkstring(node e){
      }
 
 static node entmp(node e, scope v){
-     node tmp = newtmp(type(e),v,TRUE);
+     node tmp = newtmp(type(e),v,true);
      perform(list(3,assign__S,tmp,e),v);
      return tmp;
      }
@@ -471,7 +471,7 @@ static node chkfor(node e, scope v) {
 	  step = NULL;
 	  }
      if (indx == NULL) {
-     	  indx = newtmp(int_T,v,TRUE);
+     	  indx = newtmp(int_T,v,true);
 	  }
      else {
 	  indx = chkstring(indx);
@@ -524,7 +524,7 @@ static node chkfor(node e, scope v) {
 	       	    list(2,goto__S,breaklabel)),v);
 	  }
      enternewscope(&v);
-     v->loop = TRUE;
+     v->loop = true;
      v->break_loop_label = breaklabel;
      v->continue_loop_label = looplabel;
      chklistn(body,v);
@@ -539,7 +539,7 @@ static node chkfor(node e, scope v) {
 static node chkforeach(node e, scope v) {
      node argblock, var, arr, arr2, tarr, tmem, code, arrtmp, indx, loop, veryend;
      node step, endlabel=newlabel();
-     bool increasing=FALSE, decreasing=FALSE, breaklabelused;
+     bool increasing=false, decreasing=false, breaklabelused;
      if (length(e) == 1) {
 	  errorpos(e,"need at least one arguments");
 	  return bad__K;
@@ -599,7 +599,7 @@ static node chkforeach(node e, scope v) {
 	  return bad__K;
 	  }
      enternewscope(&v);
-     arrtmp = newtmp(tarr,v,TRUE);
+     arrtmp = newtmp(tarr,v,true);
      assign(arrtmp,arr,v);
      veryend = newlabel();
      perform(list(3,if_S,
@@ -609,7 +609,7 @@ static node chkforeach(node e, scope v) {
      tmem = arrayElementType(tarr);
      var = newsymbol(var,tmem,v,intern_F|defined_F);
      if (indx == NULL) {
-     	  indx = newtmp(int_T,v,TRUE);
+     	  indx = newtmp(int_T,v,true);
 	  }
      else {
 	  indx = chkstring(indx);
@@ -634,7 +634,7 @@ static node chkforeach(node e, scope v) {
 	  }
      loop = newlabel();
      perform(list(2,label__S,loop),v);
-     v->loop = TRUE;
+     v->loop = true;
      v->break_loop_label = endlabel;
      chklistn(code,v);
      breaklabelused = v->break_loop_label_used;
@@ -674,7 +674,7 @@ static node chkforeach(node e, scope v) {
      }
 
 static node chkwhile(node e, scope v) {
-     bool breaklabelused, afterlabelused = FALSE;
+     bool breaklabelused, afterlabelused = false;
      node b,bafter,l = newlabel(), afterlabel=newlabel(), endlabel=newlabel();
      bool until = equal(car(e),until_S);
      assert( equal(car(e),until_S) || equal(car(e),while_S) );
@@ -690,21 +690,21 @@ static node chkwhile(node e, scope v) {
      if (equal(b,true_K)) {
 	  if (until) {
 	       perform(list(2,goto__S,afterlabel),v);
-	       afterlabelused = TRUE;
+	       afterlabelused = true;
 	       }
 	  }
      else if (equal(b,false_K)) {
 	  if (!until) {
 	       perform(list(2,goto__S,afterlabel),v);
-	       afterlabelused = TRUE;
+	       afterlabelused = true;
 	       }
 	  }
      else {
      	  perform(list(3,if_S, until ? b : list(3,prefix__S,not_S,b), list(2,goto__S,afterlabel)),v);
-	  afterlabelused = TRUE;
+	  afterlabelused = true;
 	  }
      performlist(bafter,v);
-     v->loop = TRUE;
+     v->loop = true;
      v->break_loop_label = endlabel;
      v->continue_loop_label = l;
      chk(cons(block__K,cddr(e)),v);
@@ -720,7 +720,7 @@ static node chkwhile(node e, scope v) {
 
 static node chkwhen(node e, scope v){
      int i, nulls = 0, nullindex = 0, ntypes;
-     bool hadelse = FALSE, doswitch;
+     bool hadelse = false, doswitch;
      node sym1, sym, typ, types, labels = NULL, firstcasecodetype = NULL,
 	  cases, vtmp=NULL, casetypes = NULL, after = NULL, endlabel = NULL, nullcaselabel = NULL;
      sym1 = cadr(e);
@@ -779,7 +779,7 @@ static node chkwhen(node e, scope v){
 	       casecode = CAAR(cases);
 	       casetype = NULL;
 	       casesym = NULL;
-	       hadelse = TRUE;
+	       hadelse = true;
 	       if (casechks || !doswitch) {
 		    for(i=1; i<=length(types); i++) { /* this is a slow way to traverse a linked list! */
 			 node nt = nth(types,i);
@@ -848,7 +848,7 @@ static node chkwhen(node e, scope v){
 	       if (casecodetype != returns_T && casecodetype != exits_T) {
 		    firstcasecodetype = casecodetype;
 		    if (firstcasecodetype != void_T) {
-			 vtmp = newtmp(firstcasecodetype,v,TRUE);
+			 vtmp = newtmp(firstcasecodetype,v,true);
 			 }
 		    }
 	       }
@@ -903,7 +903,7 @@ static bool reachable(scope v) {
      }
 
 static node chkandand(node e, scope v) {
-     node b, bafter, l = newlabel(), c, vtmp = newtmp(bool_T,v,TRUE);
+     node b, bafter, l = newlabel(), c, vtmp = newtmp(bool_T,v,true);
      enternewscope(&v);
      b = chk(cadr(e),v);
      if (b != bad__K && type(b) != bool_T) {
@@ -927,7 +927,7 @@ static node chkandand(node e, scope v) {
      }
 
 static node chkoror(node e, scope v) {
-     node b, bafter, l = newlabel(), c, vtmp = newtmp(bool_T,v,TRUE);
+     node b, bafter, l = newlabel(), c, vtmp = newtmp(bool_T,v,true);
      enternewscope(&v);
      b = chk(cadr(e),v);
      if (b != bad__K && type(b) != bool_T) {
@@ -964,7 +964,7 @@ static node chkif(node e, scope v) {
 	  if (length(e)==4) elseclause = chk(enblock(cadddr(e)),v);
 	  elsetype = type(elseclause);
 	  if (elsetype != void_T && elsetype != returns_T && elsetype != exits_T) {
-	       vtmp = newtmp(elsetype,v,TRUE);
+	       vtmp = newtmp(elsetype,v,true);
 	       assign(vtmp,elseclause,v);
 	       }
 	  else if (elseclause != NULL) perform(elseclause,v);
@@ -991,7 +991,7 @@ static node chkif(node e, scope v) {
 	       return bad__K;
 	       }
 	  if (thentype != void_T && thentype != returns_T && thentype != exits_T) {
-	       if (vtmp == NULL) vtmp = newtmp(thentype,v,TRUE);
+	       if (vtmp == NULL) vtmp = newtmp(thentype,v,true);
 	       assign(vtmp,thenclause,v);
 	       }
 	  else perform(thenclause,v);
@@ -1005,7 +1005,7 @@ static node chkif(node e, scope v) {
      }
 
 static node chkCcode(node e, scope v){
-     bool bad = FALSE;
+     bool bad = false;
      node r = NULL, t, ee;
      if (length(e) < 2) {
 	  errorpos(e,"Ccode takes at least one argument");
@@ -1018,7 +1018,7 @@ static node chkCcode(node e, scope v){
 	  if (u->tag != string_const_tag) {
 	       u = chk(b,v);
 	       }
-	  if (u == bad__K) bad=TRUE;
+	  if (u == bad__K) bad=true;
 	  r = cons(u,r);
 	  }
      if (bad) return bad__K;
@@ -1034,7 +1034,7 @@ static node chkCcode(node e, scope v){
 
 static void returngather(scope v){
      scope w = v;
-     while (TRUE) {
+     while (true) {
 	  assert( v != NULL );
 	  performlist(v->after,w);
 	  performlist(v->finals,w);
@@ -1045,7 +1045,7 @@ static void returngather(scope v){
 
 static void breakgather(scope v){
      scope w = v;
-     while (TRUE) {
+     while (true) {
 	  assert( v != NULL );
 	  performlist(v->after,w);
 	  performlist(v->finals,w);
@@ -1063,17 +1063,17 @@ static node defunrettype(scope v){
 bool inside_defun(scope v){
      scope w = v;
      for (w=v; w != NULL ; w = w->previous) {
-	  if (w->defun) return TRUE;
+	  if (w->defun) return true;
 	  }
-     return FALSE;
+     return false;
      }
 
 static bool returns_disabled(scope v){
      scope w = v;
      for (w=v; w!=NULL && !w->defun; w = w->previous) {
-	  if (w->disable_breaks) return TRUE;
+	  if (w->disable_breaks) return true;
 	  }
-     return FALSE;
+     return false;
      }
 
 static node chkreturn(node e,scope v){
@@ -1106,7 +1106,7 @@ static node chkreturn(node e,scope v){
 	  if (!subtype(rtype,rettype)) return typemismatch(cadr(e));
           {				/* compare with chkfunctiontype */
 	       node tmp;
-	       tmp = newtmp(rettype,v,TRUE);
+	       tmp = newtmp(rettype,v,true);
 	       perform(list(3,assign__S,tmp,cast(rettype,r,v)),v);
      	       
 	       tmp = enpos(tmp,pos(r));
@@ -1121,29 +1121,29 @@ static node chkreturn(node e,scope v){
 static bool inside_loop(scope v){
      scope w = v;
      for (w=v; w != NULL; w = w->previous) {
-	  if (w->loop) return TRUE;
-	  if (w->defun) return FALSE;
+	  if (w->loop) return true;
+	  if (w->defun) return false;
 	  }
-     return FALSE;
+     return false;
      }
 
 static bool breaks_disabled(scope v){
      scope w = v;
      for (w=v; w!=NULL && !w->loop; w = w->previous) {
-	  if (w->disable_breaks) return TRUE;
+	  if (w->disable_breaks) return true;
 	  }
-     return FALSE;
+     return false;
      }
 
 static node getbreaklabel(scope v){
      scope w = v;
      for (w=v; !w->loop; w = w->previous) ;
-     w->break_loop_label_used = TRUE;
+     w->break_loop_label_used = true;
      return w->break_loop_label;
      }
 
 static scope package_scope(scope v){
-     while (TRUE) {
+     while (true) {
 	  if (v == NULL) return NULL;
 	  if (v->current_package != NULL) return v;
 	  v = v->previous;
@@ -1236,11 +1236,11 @@ static node chkpackage1(node e, scope v, bool sig){
      }
 
 static node chkpackage(node e, scope v){
-     return chkpackage1(e,v,FALSE);
+     return chkpackage1(e,v,false);
      }
 
 static node chksignature(node e, scope v){
-     return chkpackage1(e,v,TRUE);
+     return chkpackage1(e,v,true);
      }
 
 static node chkbreak(node e, scope v){
@@ -1265,7 +1265,7 @@ static node chkmalloc(node e, scope v) {
   if (t == bad__K) return bad__K;
   T = totype(t);
   assert(istype(T));
-  tmp = newtmp(T,v,TRUE);
+  tmp = newtmp(T,v,true);
   perform(list(2,getmem__S,tmp),v);
   return tmp;
 }
@@ -1305,14 +1305,14 @@ static node chknewarray(node e, scope v){
      enternewscope(&v);
      v->new_array_element_type = elemtype;
      if (new_array_index_tmpvar == NULL) {
-     	  v->new_array_index_tmpvar = newtmp(int_T,v,TRUE);
+     	  v->new_array_index_tmpvar = newtmp(int_T,v,true);
 	  }
      else {
      	  v->new_array_index_tmpvar = newsymbol(new_array_index_tmpvar,int_T,v,intern_F|readonly_F|defined_F);
      	  push(v->decls, list(2,declare__S,v->new_array_index_tmpvar));
 	  }
      assign(v->new_array_index_tmpvar,zero__K,v);
-     node arr = v->new_array_tmpvar = newtmp(arrtype,v,TRUE);
+     node arr = v->new_array_tmpvar = newtmp(arrtype,v,true);
      node continuelabel = newlabel();
      v->new_array_break_label = newlabel();     
      node olen = len;
@@ -1327,7 +1327,7 @@ static node chknewarray(node e, scope v){
 	       list(4,infix__S,equalequal__S,len,zero__K), 
 	       list(2,goto__S,v->new_array_break_label)),v);
      perform(list(2,label__S,continuelabel),v);
-     v->disable_breaks = TRUE;
+     v->disable_breaks = true;
      chk(cons(block__K,body),v);
      push(v->before,list(2,goto__S,continuelabel));
      perform(list(2,label__S,v->new_array_break_label),v);
@@ -1350,7 +1350,7 @@ static node chkprovide(node e, scope v){
 	       return bad__K;
 	       }
 	  }
-     w->new_array_value_provided = TRUE;
+     w->new_array_value_provided = true;
      enternewscope(&v);
      arg = chk(cadr(e),v);
      argtyp = type(arg);
@@ -1367,7 +1367,7 @@ static node chkprovide(node e, scope v){
 		    list(3,prefix__S,plusplus_S,w->new_array_index_tmpvar),
 		    w->new_array_len), 
 	       list(2,goto__S,around)),v);
-     for (vv = v; TRUE; vv = vv->previous) {
+     for (vv = v; true; vv = vv->previous) {
      	  performlist(vv->after,v);
      	  performlist(vv->finals,v);
 	  if (vv->new_array_tmpvar != NULL) break;
@@ -1415,7 +1415,7 @@ static node chklhs(node e, scope v){
 	  }
      if (equal(CAR(e),export_S)) {
      	  node s;
-	  if (length(e) != 2) assert(FALSE);
+	  if (length(e) != 2) assert(false);
 	  s = chklhs(CADR(e),v);
 	  if (s == bad__K) return bad__K;
 	  assert(issym(s));
@@ -1432,7 +1432,7 @@ static node chklhs(node e, scope v){
 	  }
      if (equal(CAR(e),import_S)) {
      	  node s;
-	  if (length(e) != 2) assert(FALSE);
+	  if (length(e) != 2) assert(false);
 	  s = chklhs(CADR(e),v);
 	  if (s == bad__K) return bad__K;
 	  assert(issym(s));
@@ -1486,7 +1486,7 @@ static node chkimport(node e, scope v){
 
 static node chkdefinition(node e, scope v){
      node lhs, rhs, ltype;
-     bool lhs_thread_local = FALSE;
+     bool lhs_thread_local = false;
      if (length(e) != 3) return badnumargs(e,2);
      lhs = chklhs(cadr(e),v);
      if (lhs == bad__K) return bad__K;
@@ -1546,7 +1546,7 @@ static node chkdefinition(node e, scope v){
 	       parmsyms = cons(parm,parmsyms);
 	       }
 	  parmsyms = reverse(parmsyms);
-     	  v->defun = TRUE;
+     	  v->defun = true;
      	  v->rettype = rettype;
      	  if (rettype==void_T) {
 	       chk(list(2,block__K,rhs),v);
@@ -1572,7 +1572,7 @@ static node chkdefinition(node e, scope v){
 			 return typemismatch(last(e));
 			 }
 		    else if (W != rettype) {
-		      node tmp = newtmp(rettype,v,TRUE);
+		      node tmp = newtmp(rettype,v,true);
 		      perform(list(3,assign__S,tmp,cast(rettype,w,v)),v);
 		      w = enpos(tmp,pos(w));
 		      }
@@ -1605,7 +1605,7 @@ static node chkdefinition(node e, scope v){
      	       internsymbol(lhs,v);
 	       }
 	  if (lhs->body.symbol.flags & threadLocal_F) {
-	       lhs_thread_local = TRUE;
+	       lhs_thread_local = true;
 	       enternewscope(&v);
 	       }
 	  rhsvalue = chk(rhs,v);
@@ -1729,7 +1729,7 @@ static node chknewinstance(node e, scope v, node typ){
      node args, newargs=NULL;
      node objtype, argtypes = NULL;
      node membertypes, tmpsymb;
-     bool badarg = FALSE;
+     bool badarg = false;
      int  i, j, nargs, nmembers;
      objtype = totype(typ);
      if (objtype == bad_or_undefined_T) return bad__K;
@@ -1776,7 +1776,7 @@ static node chknewinstance(node e, scope v, node typ){
 	       argtypes = cons(type(newarg),argtypes);
 	       }
 	  newargs = reverse(newargs);
-     	  tmpsymb = newtmp(objtype,v,TRUE);
+     	  tmpsymb = newtmp(objtype,v,true);
 	  perform(list(3,getmem__S,tmpsymb,integer(nargs)),v);
 	  setup(tmpsymb,v);
      	  if (len == NULL) {
@@ -1812,7 +1812,7 @@ static node chknewinstance(node e, scope v, node typ){
 	  membertypes = typedeftail(objtype);
 	  args = cdr(e);
 	  nargs = length(args);
-	  tmpsymb = newtmp(objtype,v,TRUE);
+	  tmpsymb = newtmp(objtype,v,true);
 	  for (i=1; i<=nargs; i++) {
 	       node newarg = chk(nth(args,i),v);
 	       if (equal(newarg,self_K)) newarg = tmpsymb;
@@ -1830,7 +1830,7 @@ static node chknewinstance(node e, scope v, node typ){
 		    }
 	       if (!subtype(nth(argtypes,i), 
 			 cadr(nth(membertypes,j)))) {
-		    badarg = TRUE;
+		    badarg = true;
 		    if (nth(argtypes,i) == deferred__T) {
 			 errorpos(nth(args,i),"not declared yet");
 			 }
@@ -2079,7 +2079,7 @@ static node chkor(node e,scope v){
      node types;
      node t, f;
      int numnonnull=0;
-     bool hadbad = FALSE;
+     bool hadbad = false;
      e=cdr(e);
      types = chktypelist(e,v);
      for (f=e, t=types; t!=NULL; t=cdr(t),f=cdr(f)) {
@@ -2089,7 +2089,7 @@ static node chkor(node e,scope v){
 	  if (ispointertypeexpr(tt)) { numnonnull ++; continue; }
 	  if (isdeferredtype(tt)) { numnonnull ++; tt->body.type.flags |= should_be_pointer_F; continue; }
 	  errorpos(car(f),"expected a pointer type");
-	  hadbad = TRUE;
+	  hadbad = true;
 	  }
      for (f=e, t=types; t!=NULL; t=cdr(t),f=cdr(f)) {
 	  node tt = car(t);
@@ -2098,7 +2098,7 @@ static node chkor(node e,scope v){
 	      node utt = unpos(tt);
 	      errorpos(car(f),"untagged type not usable with other non-null types in a union type");
 	      if (issym(utt)) errorpos(utt,"... here is the declaration");
-	      hadbad = TRUE;
+	      hadbad = true;
 	    }
 	  }
 	  if (isdeferredtype(tt) && numnonnull > 1) { tt->body.type.flags |= should_be_tagged_F; continue; }
@@ -2188,13 +2188,13 @@ static node chklhscolon(node e, scope v){
      if (t == NULL) return NULL;
      if (isstrpos(x)) {
 	  node sym = newsymbol(x,t,v,none_F);
-	  node typ = newtype(NULL,sym,FALSE);
+	  node typ = newtype(NULL,sym,false);
 	  sym->body.symbol.value = typ;
 	  typ->body.type.name = sym;
 	  return sym;
 	  }
      else {
-	  bool bad = FALSE;
+	  bool bad = false;
 	  node funtype, s;
 	  node f = car(x), args = cdr(x), newargs = NULL, argtypes = NULL;
 	  if (!isstrpos(f)) {
@@ -2204,11 +2204,11 @@ static node chklhscolon(node e, scope v){
 	  for (;args != NULL; args=cdr(args)) {
 	       node arg = chklhs(car(args),v);
 	       if (arg == bad__K) {
-		    bad = TRUE;
+		    bad = true;
 		    continue;
 		    }
 	       if (arg->body.symbol.type == bad_or_undefined_T) {
-		    bad = TRUE;
+		    bad = true;
 		    continue;
 		    }
 	       assert(issym(arg));
@@ -2216,7 +2216,7 @@ static node chklhscolon(node e, scope v){
 	       assert(isstr(arg->body.symbol.name));
 	       if (arg->body.symbol.name->body.unique_string.flags & str_keyword_F) {
 		 errorpos(car(args),"C++ or C keyword used as parameter");
-		 bad = TRUE;
+		 bad = true;
 	       }
 	       newargs = cons(arg,newargs);
 	       argtypes = cons(type(arg),argtypes);
@@ -2271,12 +2271,12 @@ static node chkcolon(node e, scope v){
 static node chkcoloncolonequal(node e, scope v){
      /* macros! */
      node f, fsym;
-     bool export = FALSE;
+     bool export = false;
      int macro_flag;
      if (length(e) != 3) return badnumargs(e,2);
      f = cadr(e);
      if (iscons(f) && (equal(car(f),export_S) || equal(car(f),import_S))) {
-       export = TRUE;
+       export = true;
        f = cadr(f);
      }
      if (isstrpos(f)) {
@@ -2342,7 +2342,7 @@ static node chkdot(node e, scope v){
 		    }
 	       }
 	  if (arraychks) {
-	       node tmp = newtmp(int_T,v,TRUE);
+	       node tmp = newtmp(int_T,v,true);
 	       tmp = enpos(tmp,pos(indx));
 	       assign(tmp,indx,v);
 	       perform(list(3,array_check_S,tmp,arraylength(thing)),v);
@@ -2423,7 +2423,7 @@ node chk(node e, scope v){
 	  case double_const_tag: return e;
 	  case char_const_tag: return e;
 	  case int_const_tag: return e;
-	  case position_tag: assert(FALSE);return NULL;
+	  case position_tag: assert(false);return NULL;
 	  case cons_tag: {
 	       node fun = chk(car(e),v);
 	       node funtype;
@@ -2439,7 +2439,7 @@ node chk(node e, scope v){
 	       errorpos(car(e),"not a function or type");
 	       return bad__K;
 	       }
-	  default: assert(FALSE); return NULL;
+	  default: assert(false); return NULL;
 	  }
      }
 
@@ -2497,7 +2497,7 @@ static node chkdeclarations(node e, scope v) {
 static node chkrawtype(node e, scope v) {
      (void) v;
      node name = unpos(cadr(e));
-     node t = newtype(NULL,NULL,FALSE);
+     node t = newtype(NULL,NULL,false);
      assert(isstrconst(name));
      t->body.type.Cname = name->body.string_const.characters;
      t->body.type.flags |= raw_type_F;
@@ -2509,7 +2509,7 @@ static node chkrawtype(node e, scope v) {
 static node chkatomicrawtype(node e, scope v) {
      (void) v;
      node name = unpos(cadr(e));
-     node t = newtype(NULL,NULL,TRUE);
+     node t = newtype(NULL,NULL,true);
      assert(isstrconst(name));
      t->body.type.Cname = name->body.string_const.characters;
      t->body.type.flags |= raw_atomic_type_F;
@@ -2521,7 +2521,7 @@ static node chkatomicrawtype(node e, scope v) {
 static node chkarithmetictype(node e, scope v) {
      (void) v;
      node name = unpos(cadr(e));
-     node t = newtype(NULL,NULL,TRUE);
+     node t = newtype(NULL,NULL,true);
      assert(isstrconst(name));
      t->body.type.Cname = name->body.string_const.characters;
      t->body.type.flags |= arithmetic_type_F;
@@ -2533,7 +2533,7 @@ static node chkarithmetictype(node e, scope v) {
 static node chkintegertype(node e, scope v) {
      (void) v;
      node name = unpos(cadr(e));
-     node t = newtype(NULL,NULL,TRUE);
+     node t = newtype(NULL,NULL,true);
      assert(isstrconst(name));
      t->body.type.Cname = name->body.string_const.characters;
      t->body.type.flags |= integer_type_F | arithmetic_type_F;
@@ -2545,7 +2545,7 @@ static node chkintegertype(node e, scope v) {
 static node chkpointer(node e, scope v) {
      (void) v;
      node name = unpos(cadr(e));
-     node t = newtype(NULL,NULL,FALSE);
+     node t = newtype(NULL,NULL,false);
      assert(isstrconst(name));
      t->body.type.Cname = name->body.string_const.characters;
      t->body.type.flags |= raw_pointer_type_F;
@@ -2557,7 +2557,7 @@ static node chkpointer(node e, scope v) {
 static node chkatomicpointer(node e, scope v) {
      (void) v;
      node name = unpos(cadr(e));
-     node t = newtype(NULL,NULL,FALSE);
+     node t = newtype(NULL,NULL,false);
      assert(isstrconst(name));
      t->body.type.Cname = name->body.string_const.characters;
      t->body.type.flags |= raw_atomic_pointer_type_F;

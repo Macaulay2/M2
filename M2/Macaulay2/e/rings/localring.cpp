@@ -798,7 +798,7 @@ Matrix *rawLiftLocalMatrix(const Ring *R, const Matrix *f)
   return result;
 }
 
-M2_bool rawIsLocalUnit(const RingElement *f)
+bool rawIsLocalUnit(const RingElement *f)
 {
   const LocalRing *L = f->get_ring()->cast_to_LocalRing();
   if (L == nullptr)

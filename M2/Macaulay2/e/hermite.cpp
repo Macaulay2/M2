@@ -482,7 +482,7 @@ const Matrix /* or null */ *HermiteComputation::matrix_remainder(
   return mat_remainder.to_matrix();
 }
 
-M2_bool HermiteComputation::matrix_lift(
+bool HermiteComputation::matrix_lift(
     const Matrix *m,
     const Matrix /* or null */ **result_remainder,
     const Matrix /* or null */ **result_quotient)

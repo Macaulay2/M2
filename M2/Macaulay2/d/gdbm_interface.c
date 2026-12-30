@@ -22,7 +22,7 @@ void close_all_dbms(void) {
 
 #include "M2-exports.h"
 
-int system_dbmopen(M2_string filename, M2_bool mutable) {
+int system_dbmopen(M2_string filename, bool mutable) {
      int gdbm_handle;
      int flags = mutable ? GDBM_WRCREAT : GDBM_READER;
      int mode = 0666;

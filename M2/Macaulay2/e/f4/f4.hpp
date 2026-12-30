@@ -68,7 +68,7 @@
 //      Hilbert function use
 //
 
-#include "interface/m2-types.h"     // for M2_arrayint, M2_bool
+#include "interface/m2-types.h"     // for M2_arrayint
 #include "f4/f4-types.hpp"             // for gb_array, MonomialLookupTable
 #include "f4/moninfo.hpp"           // for packed_monomial, MonomialInfo
 #include "f4/f4-spairs.hpp"         // For F4SPairSet
@@ -233,11 +233,11 @@ private:
   F4GB(const VectorArithmetic* VA,
        const MonomialInfo *MI,
        const FreeModule *F,  // used for debugging only...
-       M2_bool collect_syz,
+       bool collect_syz,
        int n_rows_to_keep,
        M2_arrayint gb_weights,
        int strategy,
-       M2_bool use_max_degree,
+       bool use_max_degree,
        int max_degree,
        int numThreads);
 
