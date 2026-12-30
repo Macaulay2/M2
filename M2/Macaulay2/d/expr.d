@@ -405,6 +405,7 @@ export CCiClass := newbignumbertype();
 
 
 --Error Handling 
+export dummyError := Error(dummyPosition,"dummy error message",nullE,false,dummyFrame);
 export buildErrorPacket(message:string):Expr := Expr(Error(dummyPosition,message,nullE,false,dummyFrame));
 export buildErrorPacketErrno(msg:string,errnum:int):Expr := buildErrorPacket( msg + ": " + strerror(errnum) );
 

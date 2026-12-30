@@ -11,6 +11,12 @@ dummydebugger(f:Frame,c:Code):Expr := (
     nullE);
 export debuggerpointer := dummydebugger;
 
+-- likewise, the parser is not available until interp.dd
+dummypseudocodeSource(e:Expr):Expr := (
+    Ccode(void, "(void)", e);
+    nullE);
+export pseudocodeSourcePointer := dummypseudocodeSource;
+
 
 
 export tostring(c:Code):string := (
@@ -168,6 +174,16 @@ export toList(c:Code):Expr := (
     --
     else toExpr(tostring(c)));
 
+-- the disassembled statements of a string or an input file
+disassembleSource(e:Expr):Expr := (
+    r := pseudocodeSourcePointer(e);
+    when r
+    is l:List do list(new Sequence len length(l.v) do (
+	    foreach x in l.v do
+	    when x is c:PseudocodeClosure do provide toExpr(tostring(c.code))
+	    else provide x))
+    else r);
+
 disassemble(e:Expr):Expr := (
     when e
     -- # typical value: disassemble, PseudocodeClosure, String
@@ -181,7 +197,11 @@ disassemble(e:Expr):Expr := (
     -- e.g. if X = new Type of FunctionClosure is defined,
     -- this makes disassemble(new X from (a -> 2*a)) work
     is s:SpecialExpr       do disassemble(s.e)
-    else WrongArg("a pseudocode or function closure derived from Macaulay2 code"));
+    -- # typical value: disassemble, String, List
+    is s:stringCell        do disassembleSource(e)
+    -- # typical value: disassemble, File, List
+    is f:file              do disassembleSource(e)
+    else WrongArg("a string, an input file, or a pseudocode or function closure derived from Macaulay2 code"));
 setupfun("disassemble", disassemble);
 
 pseudocode(e:Expr):Expr := (
@@ -193,7 +213,11 @@ pseudocode(e:Expr):Expr := (
     -- e.g. if X = new Type of FunctionClosure is defined,
     -- this makes pseudocode(new X from (a -> 2*a)) work
     is s:SpecialExpr     do pseudocode(s.e)
-    else WrongArg("a function derived from Macaulay2 code"));
+    -- # typical value: pseudocode, String, List
+    is s:stringCell      do pseudocodeSourcePointer(e)
+    -- # typical value: pseudocode, File, List
+    is f:file            do pseudocodeSourcePointer(e)
+    else WrongArg("a string, an input file, or a function derived from Macaulay2 code"));
 setupfun("pseudocode", pseudocode);
 
 export filePositionClass := newHashTableWithHash(typeClass, basicListClass);
@@ -313,104 +337,130 @@ installMethod(NewFromS, errorClass, thingClass, newError);
 -- parse --
 -----------
 
-toExpr(t:Token):Expr := list(toExpr("Token"), toExpr(t.word.name));
+toExpr(t:Token):Expr := list(
+    toExpr("Token"),
+    toExpr(t.word.name),
+    locate(t.position));
 export toExpr(e:ParseTree):Expr := (
     when e
     is t:Token do toExpr(t)
-    is p:Parentheses do list(
+    is p:Parentheses do list(Sequence(
 	toExpr("Parentheses"),
 	toExpr(p.left),
 	toExpr(p.contents),
-	toExpr(p.right))
+	toExpr(p.right),
+	locate(treePosition(e))))
     is p:EmptyParentheses do list(
 	toExpr("EmptyParentheses"),
 	toExpr(p.left),
-	toExpr(p.right))
+	toExpr(p.right),
+	locate(treePosition(e)))
     is a:Adjacent do list(
 	toExpr("Adjacent"),
 	toExpr(a.lhs),
-	toExpr(a.rhs))
+	toExpr(a.rhs),
+	locate(treePosition(e)))
     is a:Arrow do list(
 	toExpr("Arrow"),
 	toExpr(a.lhs),
-	toExpr(a.rhs))
+	toExpr(a.rhs),
+	locate(treePosition(e)))
     is q:Quote do list(
 	toExpr("Quote"),
-	toExpr(q.rhs))
+	toExpr(q.rhs),
+	locate(treePosition(e)))
     is q:GlobalQuote do list(
 	toExpr("GlobalQuote"),
-	toExpr(q.rhs))
+	toExpr(q.rhs),
+	locate(treePosition(e)))
     is q:ThreadQuote do list(
 	toExpr("ThreadQuote"),
-	toExpr(q.rhs))
+	toExpr(q.rhs),
+	locate(treePosition(e)))
     is q:LocalQuote do list(
 	toExpr("LocalQuote"),
-	toExpr(q.rhs))
+	toExpr(q.rhs),
+	locate(treePosition(e)))
     is u:Unary do list(
 	toExpr("Unary"),
 	toExpr(u.Operator),
-	toExpr(u.rhs))
-    is b:Binary do list(
+	toExpr(u.rhs),
+	locate(treePosition(e)))
+    is b:Binary do list(Sequence(
 	toExpr("Binary"),
 	toExpr(b.lhs),
 	toExpr(b.Operator),
-	toExpr(b.rhs))
+	toExpr(b.rhs),
+	locate(treePosition(e))))
     is p:Postfix do list(
 	toExpr("Postfix"),
 	toExpr(p.lhs),
-	toExpr(p.Operator))
+	toExpr(p.Operator),
+	locate(treePosition(e)))
     is i:IfThen do list(
 	toExpr("IfThen"),
 	toExpr(i.predicate),
-	toExpr(i.thenClause))
-    is i:IfThenElse do list(
+	toExpr(i.thenClause),
+	locate(treePosition(e)))
+    is i:IfThenElse do list(Sequence(
 	toExpr("IfThenElse"),
 	toExpr(i.predicate),
 	toExpr(i.thenClause),
-	toExpr(i.elseClause))
+	toExpr(i.elseClause),
+	locate(treePosition(e))))
     is t:Try do list(
 	toExpr("Try"),
-	toExpr(t.primary))
+	toExpr(t.primary),
+	locate(treePosition(e)))
     is t:TryThen do list(
 	toExpr("TryThen"),
 	toExpr(t.primary),
-	toExpr(t.sequel))
-    is t:TryThenElse do list(
+	toExpr(t.sequel),
+	locate(treePosition(e)))
+    is t:TryThenElse do list(Sequence(
 	toExpr("TryThenElse"),
 	toExpr(t.primary),
 	toExpr(t.sequel),
-	toExpr(t.alternate))
+	toExpr(t.alternate),
+	locate(treePosition(e))))
     is t:TryElse do list(
 	toExpr("TryElse"),
 	toExpr(t.primary),
-	toExpr(t.alternate))
+	toExpr(t.alternate),
+	locate(treePosition(e)))
     is t:TryThenDo do list(Sequence(
 	    toExpr("TryThenDo"),
 	    toExpr(t.primary),
 	    toExpr(t.sequel),
 	    toExpr(t.variable),
-	    toExpr(t.doClause)))
-    is t:TryDo do list(
+	    toExpr(t.doClause),
+	    locate(treePosition(e))))
+    is t:TryDo do list(Sequence(
 	toExpr("TryDo"),
 	toExpr(t.primary),
 	toExpr(t.variable),
-	toExpr(t.doClause))
+	toExpr(t.doClause),
+	locate(treePosition(e))))
     is c:Catch do list(
 	toExpr("Catch"),
-	toExpr(c.primary))
+	toExpr(c.primary),
+	locate(treePosition(e)))
     is w:WhileDo do list(
 	toExpr("WhileDo"),
 	toExpr(w.predicate),
-	toExpr(w.doClause))
-    is w:WhileListDo do list(
+	toExpr(w.doClause),
+	locate(treePosition(e)))
+    is w:WhileListDo do list(Sequence(
 	toExpr("WhileListDo"),
 	toExpr(w.predicate),
 	toExpr(w.listClause),
-	toExpr(w.doClause))
+	toExpr(w.doClause),
+	locate(treePosition(e))))
     is w:WhileList do list(
 	toExpr("WhileList"),
 	toExpr(w.predicate),
-	toExpr(w.listClause))
+	toExpr(w.listClause),
+	locate(treePosition(e)))
     is f:For do list(Sequence(
 	    toExpr("For"),
 	    toExpr(f.variable),
@@ -419,10 +469,12 @@ export toExpr(e:ParseTree):Expr := (
 	    toExpr(f.toClause),
 	    toExpr(f.whenClause),
 	    toExpr(f.listClause),
-	    toExpr(f.doClause)))
-    is n:New do list(
+	    toExpr(f.doClause),
+	    locate(treePosition(e))))
+    is n:New do list(Sequence(
 	toExpr("New"),
 	toExpr(n.newClass),
 	toExpr(n.newParent),
-	toExpr(n.newInitializer))
-    is dummy do list(toExpr("dummy")));
+	toExpr(n.newInitializer),
+	locate(treePosition(e))))
+    is dummy do list(toExpr("dummy"), locate(treePosition(e))));

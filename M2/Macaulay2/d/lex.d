@@ -83,8 +83,21 @@ export install(name:string,word:Word):Word := (
      foreach ch in name do node = install(node,int(ch));     
      node.word = word;
      word);
+threadLocal syntaxError := dummyError;
+export clearSyntaxError():void := syntaxError = dummyError;
+export reportSyntaxError(position:Position, message:string):void := (
+     printErrorMessage(position, message);
+     if syntaxError == dummyError then syntaxError = Error(
+	  position, message, nullE, !SuppressErrors, dummyFrame));
+export takeSyntaxError():Expr := (
+     e := (
+	  if syntaxError == dummyError
+	  then buildErrorPacket("syntax error")
+	  else Expr(syntaxError));
+     clearSyntaxError();
+     e);
 makeLexError(position:Position, message:string):void := (
-    printErrorMessage(position, message);
+    reportSyntaxError(position, message);
     empty(tokenbuf));
 
 newPosition(file:PosFile, line:ushort, column:ushort):Position := Position(
