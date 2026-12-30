@@ -18,12 +18,38 @@ input and output using the Language Server Protocol.  It is normally launched
 by an editor or IDE rather than run interactively.
 
 Options:
-  -h, --help     print this help message and exit
-  -v, --version  print version information and exit
+  -h, --help           print this help message and exit
+  -v, --version        print version information and exit
+      --log-level N    how much to log: 0 for errors only (the default), 1
+                       for one line per message, or 2 for the full text of
+                       each message
+      --log-file FILE  append the log to FILE instead of standard error
 
 Report bugs at <https://github.com/Macaulay2/M2/issues>.
 EOF
 }
+
+missing_arg() {
+    echo "$progname: option '$1' requires an argument" >&2
+    usage >&2
+    exit 1
+}
+
+set_loglevel() {
+    case $1 in
+	0|1|2)
+	    loglevel=$1
+	    ;;
+	*)
+	    echo "$progname: invalid log level '$1'" >&2
+	    usage >&2
+	    exit 1
+	    ;;
+    esac
+}
+
+loglevel=0
+unset logfile
 
 while [ $# -gt 0 ]; do
     case $1 in
@@ -37,6 +63,22 @@ while [ $# -gt 0 ]; do
 	               -e "<< \"$progname \""                           \
 	               -e '<< (options LanguageServer).Version << endl' \
 	               -e 'exit 0'
+	    ;;
+	--log-level)
+	    [ $# -ge 2 ] || missing_arg "$1"
+	    set_loglevel "$2"
+	    shift
+	    ;;
+	--log-level=*)
+	    set_loglevel "${1#*=}"
+	    ;;
+	--log-file)
+	    [ $# -ge 2 ] || missing_arg "$1"
+	    logfile=$2
+	    shift
+	    ;;
+	--log-file=*)
+	    logfile=${1#*=}
 	    ;;
 	--)
 	    shift
@@ -54,9 +96,14 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-exec "$M2" --silent --stop            \
-   -e 'clearEcho stdio'               \
-   -e 'needsPackage "LanguageServer"' \
-   -e 'server = new LSPServer'        \
-   -e 'setLogger(server, printerr)'   \
+if [ "${logfile+set}" ]; then
+    exec 2>>"$logfile"
+fi
+
+exec "$M2" --silent --stop                                  \
+   -e 'clearEcho stdio'                                     \
+   -e 'needsPackage "LanguageServer"'                       \
+   -e 'useWebLinks()'                                       \
+   -e 'server = new LSPServer'                              \
+   -e "setLogger(server, printerr, Verbosity => $loglevel)" \
    -e 'start server'

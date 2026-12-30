@@ -145,6 +145,9 @@ String      ? DocumentTag := (x, y) -> x        ? y.Format
 
 -- helper for parsing " pkg :: key -- headline" to ("pkg", "key")
 parseDocumentTag := key -> (
+    -- most keys have no package, headline, or extra whitespace to remove
+    if key =!= "" and not match("::| -- |[[:space:]]{2}|^[[:space:]]|[[:space:]]$|[^ [:^space:]]", key)
+    then return (null, key);
     key = first separate(" -- ", key); -- the spaces are there so "--" can be a valid key
     segments := separate("^[[:space:]]*|[[:space:]]*::[[:space:]]*|[[:space:]]*$", key);
     segments  = select(segments, segment -> segment =!= "");
@@ -166,7 +169,7 @@ makeDocumentTag' := opts -> key -> (
     -- Try to detect the package
     pkg = if pkg =!= null                    then pkg
     else  if opts#Package =!= null           then opts#Package
-    else  if isMember(fkey, allPackages())   then fkey
+    else  if isPackageName fkey              then fkey
     -- for these three types, the method package actually calls
     -- makeDocumentTag, so we can't use it, and need workarounds:
     else  if instance(nkey, Array)           then youngest toSequence(package' \ splice nkey)
@@ -369,16 +372,25 @@ storeRawDocumentation := (tag, rawdoc) -> (
 getpkgdocs = pkgname -> getpkgNoLoad pkgname ?? openPackageDatabase pkgname
 
 fetchRawDocumentation = method(Options => { LoadDocumentation => true })
-fetchRawDocumentation DocumentTag      := opts ->  tag        -> fetchRawDocumentation(tag.Package, tag.Format, opts)
-fetchRawDocumentation(String,  String) := opts -> (pkg, fkey) -> fetchRawDocumentation(getpkgdocs pkg, fkey) ?? (
-    if opts.LoadDocumentation then fetchRawDocumentation(getpkg pkg,   fkey))
-fetchRawDocumentation(Package, String) := opts -> (pkg, fkey) -> fetchRawDocumentation(pkg#rawKey, fkey) ?? (
-    if pkg#?rawKeyDB          then fetchRawDocumentation(pkg#rawKeyDB, fkey))
+fetchRawDocumentation DocumentTag     := opts ->  tag        -> fetchRawDocumentation'(tag.Package, tag.Format, opts.LoadDocumentation)
+fetchRawDocumentation(String, String) := opts -> (pkg, fkey) -> fetchRawDocumentation'(pkg,         fkey,       opts.LoadDocumentation)
 
-fetchRawDocumentation(Nothing,   Thing)  := opts -> (null,   fkey) -> null
-fetchRawDocumentation(HashTable, String) := opts -> (rawdoc, fkey) -> if rawdoc#?fkey then rawdoc#fkey
-fetchRawDocumentation(Database,  String) := opts -> (rawdb,  fkey) -> if isOpen rawdb and rawdb#?fkey then (
-    evaluateWithPackage(getpkg "Text", rawdb#fkey, value))
+-- no options here: processing them costs more than fetching cached docs
+fetchRawDocumentation' = method()
+fetchRawDocumentation'(String, String, Boolean) := (pkg, fkey, load) -> fetchRawDocumentation'(getpkgdocs pkg, fkey) ?? (
+    if load then fetchRawDocumentation'(getpkg pkg, fkey))
+fetchRawDocumentation'(Package, String) := (pkg, fkey) -> fetchRawDocumentation'(pkg#rawKey, fkey) ?? (
+    if pkg#?rawKeyDB then fetchRawDocumentation'(pkg#rawKeyDB, fkey))
+
+fetchRawDocumentation'(Nothing,   Thing)  := (null,   fkey) -> null
+fetchRawDocumentation'(HashTable, String) := (rawdoc, fkey) -> if rawdoc#?fkey then rawdoc#fkey
+-- reading raw documentation from a database means evaluating it, and the
+-- same keys are fetched many times while rendering, so keep what we've read
+fetchedRawDocumentation = new MutableHashTable
+fetchRawDocumentation'(Database,  String) := (rawdb,  fkey) -> if isOpen rawdb then (
+    fetched := fetchedRawDocumentation#rawdb ??= new MutableHashTable;
+    fetched#fkey ??= if rawdb#?fkey then (
+	evaluateWithPackage(getpkg "Text", rawdb#fkey, value)))
 
 -----------------------------------------------------------------------------
 -- getPrimaryTag, fetchAnyRawDocumentation
@@ -394,10 +406,13 @@ fetchAnyRawDocumentation = method()
 fetchAnyRawDocumentation DocumentTag := tag  -> (
     rawdoc := fetchRawDocumentation getPrimaryTag tag;
     if rawdoc =!= null then rawdoc else fetchAnyRawDocumentation format tag)
--- TODO: if Package$Core was the same as Macaulay2Doc, this would not be necessary
-fetchAnyRawDocumentation String      := fkey -> scan(prepend("Macaulay2Doc", loadedPackages), pkg -> (
-	rawdoc := fetchRawDocumentation getPrimaryTag makeDocumentTag(fkey, Package => pkg);
-	if rawdoc =!= null then break rawdoc))
+fetchAnyRawDocumentation String      := fkey -> (
+    fkey = format makeDocumentTag(fkey, Package => "Macaulay2Doc");
+    scan(prepend("Macaulay2Doc", loadedPackages), pkg -> (
+	    rawdoc := fetchRawDocumentation(toString pkg, fkey);
+	    if rawdoc =!= null and rawdoc#?PrimaryTag
+	    then rawdoc = fetchRawDocumentation rawdoc#PrimaryTag;
+	    if rawdoc =!= null then break rawdoc)))
 
 -----------------------------------------------------------------------------
 -- store and fetch Processed Documentation

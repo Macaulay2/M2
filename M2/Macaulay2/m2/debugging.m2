@@ -241,8 +241,15 @@ locate Function    :=
 locate Pseudocode  :=
 locate Sequence    :=
 locate Error       :=
-locate Symbol      := FilePosition => locate'
-locate Command     := FilePosition => C -> locate'(C#0)
+locate Symbol      := FilePosition => x -> (
+    if (pos := locate' x) =!= null then (
+        fn := pos#0;
+        if match("startup\\.m2\\.in$", fn) and not fileExists fn
+        then replace(0,
+            prefixDirectory | currentLayout#"packages" | "Core/startup.m2",
+            pos)
+        else pos))
+locate Command     := FilePosition => C -> locate(C#0)
 locate List        := List     => x -> apply(x, locate)
 protect symbol locate
 

@@ -156,13 +156,13 @@ thingMethods := (T, F) -> nonnull apply(pairs T, (key, func) -> if instance(func
     if isUnaryAssignmentOperator key and isMember(F,        key) then (key, T) else -- unary assignment method, e.g symbol=
     if instance(key, Sequence)       and isMember(F, splice key) then  key)
 
-sequenceMethods := (T, F, tallyF) -> nonnull apply(pairs T, (key, func) -> if instance(func, Function) then
-    if isBinaryAssignmentOperator key and tallyF <= tally splice  key     then  key     else -- e.g T#((symbol SPACE, symbol=), T, T)
-    if  isUnaryAssignmentOperator key and tallyF <= tally splice (key, T) then (key, T) else -- e.g T#(symbol+, symbol=)
-    if instance(key, Keyword)         and tallyF <= tally splice (key, T) then (key, T) else -- e.g T#(symbol #)
-    if instance(key, Function)        and tallyF <= tally splice (key, T) then (key, T) else -- e.g T#resolution
-    if instance(key, Sequence)        and tallyF <= tally         key     then  key     else
-    if key === NewMethod              and tallyF <= tally splice (key, T) then (key, T))
+sequenceMethods := (T, F, matches) -> nonnull apply(pairs T, (key, func) -> if instance(func, Function) then
+    if isBinaryAssignmentOperator key and matches splice  key     then  key     else -- e.g T#((symbol SPACE, symbol=), T, T)
+    if  isUnaryAssignmentOperator key and matches splice (key, T) then (key, T) else -- e.g T#(symbol+, symbol=)
+    if instance(key, Keyword)         and matches splice (key, T) then (key, T) else -- e.g T#(symbol #)
+    if instance(key, Function)        and matches splice (key, T) then (key, T) else -- e.g T#resolution
+    if instance(key, Sequence)        and matches         key     then  key     else
+    if key === NewMethod              and matches splice (key, T) then (key, T))
 
 -- Note: even though HypertextContainer is not an exported type,
 -- but (net, HypertextContainer) is callable through `net help()`
@@ -178,11 +178,14 @@ methods Command  := c -> methods c#0
 methods Type     := F -> methods sequence F
 methods Sequence := F -> (
     found := new MutableHashTable;
-    tallyF := tally splice F;
-    searchAllDictionaries(Type, T -> scan(sequenceMethods(T, F, tallyF), key -> found#key = true));
+    F' := splice F;
+    matches := (
+        if #F' === 1 then key -> isMember(F'#0, key)
+        else (tallyF := tally F'; key -> tallyF <= tally key));
+    searchAllDictionaries(Type, T -> scan(sequenceMethods(T, F, matches), key -> found#key = true));
     -- this line makes so `methods parent class help()` shows (net, HypertextContainer)
     -- despite the fact that HypertextContainer is not exported by default.
-    scan(select(F, e -> instance(e, Type)), T -> scan(sequenceMethods(T, F, tallyF), key -> found#key = true));
+    scan(select(F, e -> instance(e, Type)), T -> scan(sequenceMethods(T, F, matches), key -> found#key = true));
     previousMethodsFound = new NumberedVerticalList from sortByLocation select(keys found, isCallable))
 
 methods ScriptedFunctor := -- TODO: OO and other scripted functors aren't supported
