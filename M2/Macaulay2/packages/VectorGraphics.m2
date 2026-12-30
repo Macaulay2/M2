@@ -1,8 +1,8 @@
 -- -*- coding: utf-8 -*-
 newPackage(
         "VectorGraphics",
-        Version => "1.1.1",
-        Date => "July 4, 2024", -- "May 18, 2018",
+        Version => "1.1.2",
+        Date => "December 3, 2026", -- "May 18, 2018",
         Authors => {{Name => "Paul Zinn-Justin",
                   Email => "pzinn@unimelb.edu.au",
                   HomePage => "https://blogs.unimelb.edu.au/paul-zinn-justin/"}},
@@ -742,18 +742,18 @@ new SVG from GraphicsObject := (S,g) -> (
 	    Polygon { PointList => { vector {xmin,ymin,0,1}, vector {xmax,ymin,0,1}, vector {xmax,ymax,0,1}, vector {xmin,ymax,0,1} } },
 	    apply(ceiling(xmin*10^xscale)..floor(xmax*10^xscale), i -> ( x := promote(i / 10^xscale,RR); (
 			Line { vector {x, ymax}, vector {x, 0.995*ymax+0.05*ymin} },
-			if i%10 == 0 then GraphicsText { vector {x, 1.008*ymax-0.008*ymin}, toString x, FontSize => fs, "text-anchor" => "middle", "dominant-baseline" => "text-top", "fill"=>"black", "fill-width" => "0.2%", "stroke" => "none"},
+			if i%10 == 0 then GraphicsText { vector {x, 1.008*ymax-0.008*ymin}, toString x, FontSize => fs, "text-anchor" => "middle", "dominant-baseline" => "text-top", "fill"=>"currentColor", "fill-width" => "0.2%", "stroke" => "none"},
 			Line { vector {x, ymin}, vector {x, 0.995*ymin+0.05*ymax} },
-			if i%10 == 0 then GraphicsText { vector {x, 1.008*ymin-0.008*ymax}, toString x, FontSize => fs, "text-anchor" => "middle", "dominant-baseline" => "hanging", "fill"=>"black", "fill-width" => "0.2%", "stroke" => "none"}
+			if i%10 == 0 then GraphicsText { vector {x, 1.008*ymin-0.008*ymax}, toString x, FontSize => fs, "text-anchor" => "middle", "dominant-baseline" => "hanging", "fill"=>"currentColor", "fill-width" => "0.2%", "stroke" => "none"}
 			))),
 	    apply(ceiling(ymin*10^yscale)..floor(ymax*10^yscale), i -> ( y := promote(i / 10^yscale,RR); (
 			Line { vector {xmax, y}, vector {0.995*xmax+0.05*xmin,y} },
-			if i%10 == 0 then GraphicsText { vector {1.008*xmax-0.008*xmin,y}, toString y, FontSize => fs, "text-anchor" => "start", "dominant-baseline" => "middle", "fill"=>"black", "fill-width" => "0.2%", "stroke" => "none"},
+			if i%10 == 0 then GraphicsText { vector {1.008*xmax-0.008*xmin,y}, toString y, FontSize => fs, "text-anchor" => "start", "dominant-baseline" => "middle", "fill"=>"currentColor", "fill-width" => "0.2%", "stroke" => "none"},
 			Line { vector {xmin, y}, vector {0.995*xmin+0.05*xmax,y} },
-			if i%10 == 0 then GraphicsText { vector {1.008*xmin-0.008*xmax,y}, toString y, FontSize => fs, "text-anchor" => "end", "dominant-baseline" => "middle", "fill"=>"black", "fill-width" => "0.2%", "stroke" => "none"}
+			if i%10 == 0 then GraphicsText { vector {1.008*xmin-0.008*xmax,y}, toString y, FontSize => fs, "text-anchor" => "end", "dominant-baseline" => "middle", "fill"=>"currentColor", "fill-width" => "0.2%", "stroke" => "none"}
 			))),
 	    Perspective => p,
-	    "stroke" => "black", "stroke-width"=>"0.5%"
+	    "stroke" => "currentColor", "stroke-width"=>"0.5%"
 	    ) else (
 	    Line { Point1 => vector {xmin,0,0,1}, Point2 => vector {xmax,0,0,1}, "marker-end" => arr },
 	    Line { Point1 => vector {0,ymin,0,1}, Point2 => vector {0,ymax,0,1}, "marker-end" => arr },
@@ -763,7 +763,7 @@ new SVG from GraphicsObject := (S,g) -> (
 	    GraphicsHtml { symbol RefPoint => vector {0,ymax*1.06,0,1}, symbol TextContent => if instance(g.Axes,List) and #g.Axes>1 then g.Axes#1 else local y, FontSize => fs},
 	    if is3d g then GraphicsHtml { symbol RefPoint => vector {0,0,zmax*1.06,1}, symbol TextContent => if instance(g.Axes,List) and #g.Axes>2 then g.Axes#2 else local z, FontSize => fs},
 	    Perspective => p,
-	    "stroke"=>"black", "stroke-width"=>"0.5%"
+	    "stroke"=>"currentColor", "stroke-width"=>"0.5%"
 	    );
 	axes=svg axes0;
 	defsList = axes0.cache.Filter;
@@ -830,17 +830,23 @@ svglen = s -> try value s else if last s == "%" then 0.01*value substring(s,0,#s
 tikzconv1 := x -> y -> (
     if substring(y,0,3)=="hsl" then (
 	c := value replace("%","/100.",substring(y,3));
-	i := floor(6*c#0); f := 6*c#0-i;
-	F := if i==0 then {0,1-f,1} else if i==1 then {f,0,1} else if i==2 then {1,0,1-f} else if i==3 then {1,f,0} else if i==4 then {1-f,1,0} else if i==5 then {0,1,f} else {0,1,1};
-	rgb := c#2*({1,1,1}-c#1*F);
+	h := c#0/360; h = 6*(h-floor h); -- CSS hues are in degrees
+	i := floor h; f := h-i;
+	F := if i==0 then {0,1-f,1} else if i==1 then {f,0,1} else if i==2 then {1,0,1-f} else if i==3 then {1,f,0} else if i==4 then {1-f,1,0} else {0,1,f};
+	chroma := (1-abs(2*c#2-1))*c#1;
+	rgb := apply({1,1,1}-F, b -> c#2+chroma*(b-1/2));
 	y = "{rgb,1:red,"|jsString rgb#0|";green,"|jsString rgb#1|";blue,"|jsString rgb#2|"}";
 	) else if substring(y,0,3)=="rgb" then ( -- TODO cmy as well
 	c = value substring(y,3);
 	y = "{rgb,255:red,"|jsString min(c#0,255)|";green,"|jsString min(c#1,255)|";blue,"|jsString min(c#2,255)|"}";
 	)
-    else if y == "transparent" then y="none";
+    else if y == "transparent" then y="none"
+    else if y == "currentColor" then y="."; -- xcolor's name for the current color
     x|"="|y
     )
+paints := y -> not isMember(y, {"none", "transparent"});
+-- turns painting on or off without giving the color, which goes on the enclosing scope, since TikZ refuses it on a clip
+paintStyle := (key, color) -> if color =!= null then key | if paints color then "" else "=none";
 tikzconv := hashTable {
     "stroke" => tikzconv1 "draw", "fill" => tikzconv1 "fill",
     "stroke-opacity" => tikzconv1 "draw opacity", "fill-opacity" => tikzconv1 "fill opacity", "stroke-linejoin" => tikzconv1 "line join",
@@ -860,6 +866,8 @@ ovr := x -> ( -- borrowed from html.m2
 	"unrecognized option name(s): ", toString select(toList x, c -> instance(c, Option)));
     if op#"style" =!= null then op = op ++ for o in apply(separate(";",op#"style"),y->separate(":",y)) list (if #o==2 then o#0 => o#1 else continue);
     st := for o in pairs op list (if tikzconv#?(o#0) then tikzconv#(o#0) o#1 else continue);
+    -- arrow markers become TikZ's own arrow tips, since the markers themselves are in the defs
+    if op#?"marker-start" or op#?"marker-end" then st = append(st, (if op#?"marker-start" then "latex reversed" else "") | "-" | (if op#?"marker-end" then "latex" else ""));
     (op,sequence ct,st)
     )
 tex SVG := texMath SVG := x -> concatenate(
@@ -877,12 +885,16 @@ tex SVG := texMath SVG := x -> concatenate(
 	);
     --st=append(st,"baseline=(current  bounding  box.center)");
     st=append(st,///baseline={([yshift=-\the\dimexpr\fontdimen22\textfont2\relax]current  bounding  box.center)}///);
-    if op#?"stroke" or op#?"fill" then st=append(st,"every path/.style={"|(try ("draw="|op#"stroke"|",") else "")|(try ("fill="|try op#"fill") else "")|"}"); -- important change: no default draw/fill
+    -- paint every path as the CSS does, but in a scope, since TikZ refuses draw on the \clip from the viewBox;
+    -- clips other than the viewBox's are left unpainted
+    pathStyle := nonnull {paintStyle("draw", op#"stroke" ?? "currentColor"), paintStyle("fill", ??op#"fill")};
     if not op#?"stroke-linejoin" then st=append(st,"line join=round");
     "\\begin{tikzpicture}[",
     demark(",",st),
     "]\n",
+    "\\begin{scope}[every path/.append style={",demark(",",pathStyle),"},clip/.append style={draw=none,fill=none}]\n",
     apply(ct,tex),
+    "\\end{scope}\n",
     "\\end{tikzpicture}"
     )
 tex svgElement Circle := x -> concatenate(
@@ -914,9 +926,15 @@ tex svgElement Ellipse := x -> concatenate(
 tex svgElement GraphicsHtml :=
 tex svgElement GraphicsText := x -> concatenate(
     (op,ct,st) := ovr x;
-    col := null;
-     -- TODO interpret options correctly (stroke vs fill)
-    --st = apply(st, s -> if substring(s,0,4) == "fill" or substring(s,0,4) == "draw" then if substring(s,5) != "none" then substring(s,5) else "" else s);
+    -- place the node where SVG places it: html at its top left, text at the start of its baseline
+    st = append(st, "anchor=" | if not instance(x, svgElement GraphicsText) then "north west" else (
+	    v := (hashTable {"middle" => "", "hanging" => "north", "text-top" => "north"})#(op#"dominant-baseline" ?? "") ?? "base";
+	    h := (hashTable {"middle" => "", "end" => "east"})#(op#"text-anchor" ?? "") ?? "west";
+	    a := demark(" ", select({v, h}, s -> s != ""));
+	    if a == "" then "center" else a));
+    -- the fill of SVG text colors its glyphs, but on a node, fill and draw would paint a box
+    st = select(st, s -> not match("^(fill|draw)=", s));
+    if paints(op#"fill" ?? "none") then st = append(st, (tikzconv1 "text") op#"fill");
     "\\node",
     if #st>0 then "["|demark(",",st)|"]",
     " at (",
@@ -930,8 +948,13 @@ tex svgElement GraphicsText := x -> concatenate(
 tex svgElement GraphicsList := x -> concatenate(
     (op,ct,st) := ovr x;
     if op#?"class" and op#"class" === "gfxauto" then return "";
+    -- the styles go on the scope, as the clips inside it refuse them, and only the custom ones on every path, as before
+    custom := if op#?"tikz" then {op#"tikz"} else {};
+    pathStyle := nonnull {paintStyle("draw", ??op#"stroke"), paintStyle("fill", ??op#"fill")} | custom;
+    st = st - set custom;
+    if #pathStyle>0 then st = append(st, "every path/.append style={"|demark(",",pathStyle)|"}");
     "\\begin{scope}",
-    if #st>0 then "[every path/.append style={"|demark(",",st)|"}]",
+    if #st>0 then "["|demark(",",st)|"]",
     "\n",
     apply(ct,tex),
     "\\end{scope}\n"
@@ -1135,7 +1158,7 @@ arrow = true >> o -> x -> (
 	"refY" => x,
 	svg(Polygon { symbol PointList => { vector {0,0}, vector {0,2*x}, vector {1.5*x,x} },
 		Perspective => matrix {{1,0,0,0},{0,-1,0,0},{0,0,1,0},{0,0,0,1}}*perspective(), -- eww
-		"fill" => "black", "stroke" => "none", o })
+		"fill" => "currentColor", "stroke" => "none", o })
 	}
     )
 
