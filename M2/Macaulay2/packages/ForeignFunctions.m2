@@ -2658,9 +2658,13 @@ assert BinaryOperation(symbol ===, value value describe x,
 assert BinaryOperation(symbol ===, value value toExternalString x,
     hashTable{"a" => 5, "b" => numeric pi, "c" => "Hello, world!"})
 
-mpfi = openSharedLibrary "mpfi"
-assert instance(value describe mpfi, SharedLibrary)
-assert instance(value toExternalString mpfi, SharedLibrary)
+lib = SharedLibrary {nullPointer, "foo"}
+assert Equation(toExternalString lib, "openSharedLibrary \"foo\"")
+
+-- the unversioned library may not be available
+try ffi = openSharedLibrary "ffi" then (
+    assert instance(value describe ffi, SharedLibrary);
+    assert instance(value toExternalString ffi, SharedLibrary))
 ///
 
 TEST ///
