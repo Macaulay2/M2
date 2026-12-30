@@ -649,11 +649,24 @@ ffiClosureFunction(cif:Pointer "ffi_cif *", ret:voidPointer,
 	if nargs == 1 then Expr(pointerCell(Ccode(voidPointer, "*", args)))
 	else Expr(new Sequence len nargs at i do provide pointerCell(
 		Ccode(voidPointer, args, "[", i, "]"))));
+    -- libffi expects small integer return values to be widened to ffi_arg
     when applyEE(f, x)
     is ptr:pointerCell
-    do Ccode(void, "memcpy(",
-	endianAdjust(ret, Ccode(voidPointer, "((ffi_cif *)", cif, ")->rtype")),
-	", ", ptr.v, ", ", cif, "->rtype->size)")
+    do Ccode(void, "switch (", cif, "->rtype->type) {",
+	"case FFI_TYPE_VOID: break;",
+	"case FFI_TYPE_SINT8: *(ffi_sarg *)", ret, " = *(int8_t *)", ptr.v,
+	"; break;",
+	"case FFI_TYPE_UINT8: *(ffi_arg *)", ret, " = *(uint8_t *)", ptr.v,
+	"; break;",
+	"case FFI_TYPE_SINT16: *(ffi_sarg *)", ret, " = *(int16_t *)", ptr.v,
+	"; break;",
+	"case FFI_TYPE_UINT16: *(ffi_arg *)", ret, " = *(uint16_t *)", ptr.v,
+	"; break;",
+	"case FFI_TYPE_SINT32: *(ffi_sarg *)", ret, " = *(int32_t *)", ptr.v,
+	"; break;",
+	"case FFI_TYPE_UINT32: *(ffi_arg *)", ret, " = *(uint32_t *)", ptr.v,
+	"; break;",
+	"default: memcpy(", ret, ", ", ptr.v, ", ", cif, "->rtype->size);}")
     is err:Error do printErrorMessage(err)
     else nothing);
 
@@ -675,8 +688,10 @@ ffiFunctionPointerAddress(e:Expr):Expr := (
 		r := Ccode(uint, "ffi_prep_closure_loc(", closure, ", ", cif.v,
 		    ", ", ffiClosureFunction, ", ", f, ", ", code, ")");
 		if r != ffiOk then return ffiError(r);
-		ptr := getMem(pointerSize);
-		Ccode(void, "*(void **)", ptr, " = ", closure);
+		-- store f too, since the gc doesn't scan the closure
+		ptr := getMem(2 * pointerSize);
+		Ccode(void, "((void **)", ptr, ")[0] = ", code);
+		Ccode(void, "((void **)", ptr, ")[1] = ", f);
 		Ccode(void, "GC_REGISTER_FINALIZER(", ptr, ", ",
 		    "(GC_finalization_proc)", ffiClosureFinalizer, ", ",
 		    closure, ", 0, 0)");

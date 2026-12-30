@@ -111,7 +111,7 @@ export {
     "ForeignPointerArrayType",
     "ForeignUnionType",
     "ForeignStructType",
---    "ForeignFunctionPointerType",
+    "ForeignFunctionPointerType",
     "ForeignObject",
 
 -- built-in foreign types
@@ -150,7 +150,7 @@ export {
     "foreignPointerArrayType",
     "foreignStructType",
     "foreignUnionType",
---    "foreignFunctionPointerType",
+    "foreignFunctionPointerType",
     "foreignSymbol",
     "getMemory",
 
@@ -555,9 +555,6 @@ isAtomic ForeignUnionType := T -> T.Atomic
 -----------------------------------
 -- foreign function pointer type --
 -----------------------------------
-
--- not exported -- causes crashes on some systems
--- https://github.com/Macaulay2/M2/issues/2683
 
 ForeignFunctionPointerType = new Type of ForeignType
 ForeignFunctionPointerType.synonym = "foreign function pointer type"
@@ -1543,8 +1540,7 @@ doc ///
       myunion double 5
 ///
 
--- TODO: add doc when #2683 fixed
-///
+doc ///
   Key
     ForeignFunctionPointerType
   Headline
@@ -1556,8 +1552,7 @@ doc ///
       @TO "foreignFunctionPointerType"@.
 ///
 
--- TODO: add doc when #2683 fixed
-///
+doc ///
   Key
     foreignFunctionPointerType
     (foreignFunctionPointerType, ForeignType, ForeignType)
@@ -1589,8 +1584,7 @@ doc ///
       foreignFunctionPointerType(int, {voidstar, voidstar})
 ///
 
--- TODO: add doc when #2683 fixed
-///
+doc ///
   Key
     (symbol SPACE, ForeignFunctionPointerType, Function)
   Headline
@@ -2586,8 +2580,7 @@ environ = foreignSymbol(,"environ", charstarstar)
 assert all(value environ, x -> instance(x, String))
 ///
 
--- TODO: add test when #2683 fixed
-///
+TEST ///
 -------------------------------
 -- foreign function pointers --
 -------------------------------
@@ -2610,6 +2603,19 @@ qsort = foreignFunction("qsort", void, {voidstar, ulong, ulong,
 x = (4 * int) {4, 2, 3, 1}
 qsort(x, 4, size int, (a, b) -> value int a - value int b)
 assert Equation(value x, {1, 2, 3, 4})
+f = x -> x + 1
+assert Equation(value (value (foreignFunctionPointerType(uint8, uint8)) f) 254,
+    255)
+assert Equation(
+    value (value (foreignFunctionPointerType(uint16, uint16)) f) 65534, 65535)
+assert Equation(value (value (foreignFunctionPointerType(int, void)) (
+	    () -> 5)) (), 5)
+-- callback shouldn't be garbage collected while in use
+x = (100 * int) reverse toList(1..100)
+qsort(x, 100, size int, (a, b) -> (
+	collectGarbage();
+	value int a - value int b))
+assert Equation(value x, toList(1..100))
 ///
 
 TEST ///
