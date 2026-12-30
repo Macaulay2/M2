@@ -37,9 +37,15 @@ newPackage("Python",
 * convert numpy.bool (NumPy 2) to Boolean
 * skip NumPy tests for scalar types that aren't available
 * stop using PyEval_GetBuiltins, which was deprecated in Python 3.13
+* add support for using with ... do ... statements w/ python objects
 
 1.1 (2026-06-05, M2 1.26.06)
 * update my contact info
+* update to use ~ as a prefix unary operator instead of postfix
+* switch to using cached rather than canned example for matplotlib tutorial
+  (contribution by Paul Zinn-Justin)
+* improved webapp support, in particular for displaying matploblib graphics
+  in the webapp REPL (contribution by Paul Zinn-Justin)
 
 1.0 (2025-11-08, M2 1.25.11)
 * New PythonContext class replacing undocumented Context class
@@ -495,6 +501,9 @@ if math@@?remainder then (
     remainder(Thing,        PythonObject) := (x, y) -> x - y * round(x/y))
 
 help#0 PythonObject := x -> toString x@@"__doc__"
+
+PythonObject.EnterMethod = x -> (x@@"__enter__"(); x)
+PythonObject.ExitMethod = x -> x@@"__exit__"()
 
 -------------------
 -- PythonContext --
@@ -1070,6 +1079,13 @@ TEST ///
 fns = toPython apply(100, i -> x -> x + i)
 collectGarbage()
 assert all(100, i -> value (fns_i)(1) == i + 1)
+///
+
+TEST ///
+-- context management
+open = pythonValue "open"
+with f = open(temporaryFileName(), "w") do ()
+assert value f@@"closed"
 ///
 
 end --------------------------------------------------------

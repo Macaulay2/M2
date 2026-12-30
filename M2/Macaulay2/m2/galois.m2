@@ -256,6 +256,12 @@ isSkewAffineRing PolynomialRing := R -> R.cache.isSkewAffineRing ??= (
 )
 isSkewAffineRing QuotientRing := R -> R.cache.isSkewAffineRing ??= isSkewAffineRing ambient R
 
+GaloisField.EnterMethod = F -> (
+    a := F.generatorSymbols#0;
+    vals := new MutableHashTable from {a => value a};
+    use F;
+    vals)
+
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/m2 "
 -- End:

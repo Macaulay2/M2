@@ -724,6 +724,16 @@ fraction(RingElement,RingElement) := (r,s) -> (
 Ring _ String := RingElement => (x,s) -> x.indexStrings#s
 Ring _ Symbol := RingElement => (x,s) -> x.indexSymbols#s
 
+EngineRing.EnterMethod = R -> (
+    vals := new MutableHashTable;
+    S := R;
+    while S.?generatorSymbols do (
+        scan(S.generatorSymbols, symb -> vals#symb = value symb);
+        use S;
+        S = coefficientRing S);
+    vals)
+EngineRing.ExitMethod = vals -> scan(pairs vals, (symb, val) -> symb <- val)
+
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/m2 "
 -- End:
