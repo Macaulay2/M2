@@ -3,8 +3,8 @@ newPackage( "Style",
      AuxiliaryFiles => true,
      Headline => "style sheets and images for the documentation",
      Keywords => {"Documentation"},
-     Version => "1.2",
-     Date => "August 6, 2026"
+     Version => "1.3",
+     Date => "December 1, 2026"
      )
 
 ---------------------------------------------
@@ -88,7 +88,7 @@ generateGrammar(String, String, Function) := (template, outfile, demarkf) -> (
 	    " does not exist; skipping generation of ", outfile);
 	return);
     printerr("generating ", outfile);
-    directory := replace("/[^/]*$", "", outfile);
+    directory := replace("[^/]*$", "", toAbsolutePath outfile);
     if not isDirectory directory then makeDirectory directory;
     output := get template;
     if #cachedSymbols == 0 then generateSymbols();
@@ -162,7 +162,9 @@ doc ///
       The function @SAMP "demarkf"@ indicates how the elements of each of the
       lists will be demarked in the resulting file.   The file @SAMP "outfile"@
       will then be generated, replacing each of these strings as indicated
-      above.
+      above.  Any missing directories in the path of @SAMP "outfile"@ are
+      created.  A relative @SAMP "outfile"@ is taken relative to the current
+      directory.
     Example
       outfile = temporaryFileName()
       template = outfile | ".in"
