@@ -252,9 +252,8 @@ selectPairs(e:Expr):Expr := (
 	if length(a) == 2 then (
 	    when a.0
 	    is obj:HashTable do (
-		if obj.Mutable
-		then WrongArgImmutableHashTable(1)
-		else selectPairs(obj.numEntries, obj, a.1))
+		t := elements(obj);
+		selectPairs(t.numEntries, t, a.1))
 	    -- # typical value: selectPairs, BasicList, Function, List
 	    else select(pairs(a.0), a.1))
 	else if length(a) == 3 then (
@@ -263,10 +262,7 @@ selectPairs(e:Expr):Expr := (
 		if !isInt(n) then WrongArgSmallInteger(1)
 		else (
 		    when a.1 is obj:HashTable
-		    do (
-			if obj.Mutable
-			then WrongArgImmutableHashTable(2)
-			else selectPairs(toInt(n), obj, a.2))
+		    do selectPairs(toInt(n), elements(obj), a.2)
 		    -- # typical value: selectPairs, ZZ, BasicList, Function, List
 		    else select(a.0, pairs(a.1), a.2, nullE, nullE)))
 	    else WrongArgZZ(1))
@@ -284,7 +280,6 @@ any(f:Expr,n:int):Expr := (
      False);
 any(f:Expr,obj:HashTable):Expr := (
      v := False;
-     if obj.Mutable then lockRead(obj.mutex);
      foreach bucket in obj.table do (
 	  p := bucket;
 	  while true do (
@@ -294,7 +289,6 @@ any(f:Expr,obj:HashTable):Expr := (
 	       p = p.next;
 	       );
 	  if v != False then break);
-     if obj.Mutable then unlock(obj.mutex);
      when v
      is err:Error do return
 	  if err.message == breakMessage then if err.value == dummyExpr then nullE else err.value
@@ -315,9 +309,7 @@ any(f:Expr,e:Expr):Expr := (
      is a:Sequence do Expr(any(f,a))
      is b:List do Expr(any(f,elements(b)))
      is i:ZZcell do if isInt(i) then Expr(any(f,toInt(i))) else WrongArgSmallInteger(1)
-     is c:HashTable do
-     if c.Mutable then WrongArgImmutableHashTable(1) else
-     Expr(any(f,c))
+     is c:HashTable do Expr(any(f,elements(c)))
      else WrongArg("a list or a hash table"));
 any(f:Expr,a:Sequence,b:Sequence):Expr := (
      if length(a) != length(b) then return buildErrorPacket("expected lists of the same length");
