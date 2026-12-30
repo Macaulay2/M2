@@ -194,7 +194,6 @@ export openPosIn(filename:string):(PosFile or errmsg) := (
      is s:errmsg do (PosFile or errmsg)(s)
      );
 --roundup(n:uchar,d:int):uchar := uchar(((int(n)+d-1)/d)*d);
-tabwidth := 8;
 export getc(o:PosFile):int := (
      prevchar := o.lastchar;
      c := getc(o.file);
@@ -203,9 +202,6 @@ export getc(o:PosFile):int := (
      if c == int('\n') then (
 	  o.line = o.line + 1;
 	  o.column = ushort(0);
-	  )
-     else if c == int('\t') then (
-	  o.column = ushort(((int(o.column)+8)/8)*8);
 	  )
      else (
 	  o.column = o.column + 1;
