@@ -13,7 +13,7 @@ Makefile: @srcdir@/Makefile.in; cd ../..; ./config.status Macaulay2/editors/Make
 @pre_emacsdir@/% : emacs/% | @pre_emacsdir@
 	@INSTALL_DATA@ $< $(@D)
 
-emacs/M2-symbols.el prism/macaulay2.js :                         \
+emacs/M2-symbols.el :                                            \
 	@srcdir@/make-M2-symbols.m2 @srcdir@/../m2/exports.m2    \
 	@pre_exec_prefix@/bin/M2@EXE@ @pre_exec_prefix@/bin/M2
 	@pre_exec_prefix@/bin/M2 $(ARGS) $< -e 'exit 0'
@@ -25,45 +25,20 @@ emacs/M2-symbols.el.gz: emacs/M2-symbols.el
 
 # copy files to build directory for out-of-tree builds
 ifneq (@srcdir@,.)
-emacs prism:
+emacs:
 	$(MKDIR_P) $@
 
 emacs/%: @srcdir@/emacs/% emacs
 	cp $< $@
 
-prism/%: @srcdir@/prism/% prism
-	cp $< $@
-
 clean:
-	rm -rf @pre_emacsdir@/* emacs prism pygments vim
+	rm -rf @pre_emacsdir@/* emacs pygments vim
 
 else
 clean:
 	rm -rf @pre_emacsdir@/* $(addprefix emacs/, $(MADEFILES)) \
-		pygments/macaulay2.py $(PRISM_MADEFILES)
+		pygments/macaulay2.py
 endif
-
-%/node_modules: %/package.json
-	cd $* && npm install
-
-PRISM_MADEFILES = $(addprefix prism/, node_modules package-lock.json \
-	prism.js prism.js.LICENSE.txt macaulay2.js)
-
-prism/prism.js: prism/macaulay2.js        \
-	prism/package.json      \
-	prism/node_modules      \
-	prism/webpack.config.js \
-	prism/index.js          \
-	prism/prism-M2.css
-	cd $(@D) && npm run build
-
-update-syntax-highlighting: prism/prism.js
-	cp $< @top_srcdir@/Macaulay2/packages/Style
-	cp $<.LICENSE.txt @top_srcdir@/Macaulay2/packages/Style
-	git add @top_srcdir@/Macaulay2/packages/Style/prism.js*
-	git commit -m "Update prism.js symbols for version @PACKAGE_VERSION@."
-
-.PHONY: update-syntax-highlighting
 
 distclean:: clean; rm -f Makefile
 
