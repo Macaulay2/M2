@@ -36,12 +36,14 @@ Hom(RingMap, Module, Module) := Module => opts -> (f, M, N) -> (
         -- by H' using the usual Hom construction without f.
         if M == 0 or N == 0 then (
             remove(M.cache, (computing, Hom, RingMap, Module, Module));
+            H'.cache.descentdata = (r) -> map(H', H', 0);
             return H';
         );
 
         M'' := asDirectSum M;
 
         H := null;
+        descentdata := null;
         if #components M'' > 1 then (
             Cs := components M'';
             CHoms := apply(Cs, C -> Hom(f, C, N));
@@ -52,14 +54,18 @@ Hom(RingMap, Module, Module) := Module => opts -> (f, M, N) -> (
                 -- do some decomposition song and dance here to map things around
                 map(N, M'', matrix {for i from 0 to #Cs - 1 list homomorphism map(CHoms_i, , auxH^[i] * (remap * h))}) * map(M'', M, id_M'')
             );
+            if isBimodule M then H.cache.descentdata = (r) -> directSum(apply(CHoms, CH -> CH.cache.descentdata r));
         ) else (
-            H = makeHomModule(f, M', N', H');
+            (H, descentdata) = makeHomModule(f, M', N', H');
+
             H = if opts.MinimalGenerators then trim H else H;
             H.cache#(homomorphism, R) = H'.cache.homomorphism;
             H.cache.homomorphism = (h) -> (
                 h' := H.cache#(homomorphism, R) h;
                 map(N, M, pushforward'(h' * pushforward(M', M_{0..numgens M - 1})))
             );
+            -- should descentdata be keyed off of f as well?
+            if descentdata =!= null then H.cache.descentdata = descentdata;
         );
 
         H.cache.toambienthommodule = inducedMap(H', H);
@@ -69,6 +75,7 @@ Hom(RingMap, Module, Module) := Module => opts -> (f, M, N) -> (
         H
     )
 )
+registerTrimSafeCacheKeys {symbol toambienthommodule, symbol descentdata}
 
 
 -- induced map: Hom(f, target F, M) -> Hom(f, source F, M)
@@ -113,6 +120,44 @@ homomorphism'(RingMap, Matrix) := Matrix => opts -> (f, L) -> (
     result // H.cache.toambienthommodule
 )
 
+-- this is the map used as an implementation detail of computing Hom out of bimodules over skew-rings
+-- it needs to be consistent across different calls to Hom so we cache it.
+flatCenterMap = method()
+flatCenterMap(Ring) := Ring => R -> R.cache.flatCenterMap ??= (
+    if not isSkewCommutative R then error "flatCenterMap requires skew commutative ring";
+    map(R, prune (R / ideal apply(R.SkewCommutative, i -> R_i)))
+)
+
+-- for computing Hom out of a bimodule over a skew-ring as a module over that ring
+addHook((Hom, Module, Module), Strategy => SkewCommutative, (opts, M, N) -> (
+    R := ring M;
+    if not isSkewCommutative R then return null;
+    if not isBimodule M then error "Hom: from one-sided module requires an explicit pushFwd map. See Hom(RingMap, Module, Module)";
+
+    f := flatCenterMap R;
+    auxH := Hom(f, M, N);
+    H := pushFwd'(auxH, f);
+    H.cache.homomorphism = (h) -> homomorphism descend h;
+    H.cache.homomorphism' = (X) -> descend'(H, homomorphism'(f, X));
+    H
+))
+addHook((Hom, Matrix, Module), Strategy => SkewCommutative, (opts, F, N) -> (
+    if not isSkewCommutative ring N then return null;
+    fromModule := Hom(target F, N, opts);
+    toModule := Hom(source F, N, opts);
+    f := flatCenterMap ring N;
+    -- is using the pushforward of F on the nose really the right thing to do here?
+    -- i am suspicious
+    map(toModule, fromModule, matrix {(x -> descend'(toModule, x)) \ (Hom(f, F, N) * (descend \ fromModule_*))})
+))
+addHook((Hom, Module, Matrix), Strategy => SkewCommutative, (opts, M, G) -> (
+    if not isSkewCommutative ring M then return null;
+    fromModule := Hom(M, source G, opts);
+    toModule := Hom(M, target G, opts);
+    f := flatCenterMap ring M;
+    map(toModule, fromModule, matrix {(x -> descend'(toModule, x)) \ (Hom(f, M, G) * (descend \ fromModule_*))})
+))
+
 End(RingMap, Ring)   :=
 End(RingMap, Ideal)  := Module => o -> (f, X) -> Hom(f, module X, module X, o)
 End(RingMap, Module) := Module => o -> (f, M) -> Hom(f, M, M, o)
@@ -120,12 +165,6 @@ End(RingMap, Module) := Module => o -> (f, M) -> Hom(f, M, M, o)
 -- todo: support dual via this approach
 -- dual(RingMap, Module)
 -- dual(RingMap, Matrix)
-
--- todo: if M is a bimodule, then we should be able to construct Hom(M, N) as an
--- R-module but some work is required to get macaulay2 to put the correct module
--- structure in the non-commutative case. it is unclear if the above pushFwd
--- shenanigans could be sidestepped in favor of a more direct construction in
--- the bimodule case.
 
 --- Ext ---
 Ext(ZZ, RingMap, Ring, Ring)   :=
@@ -225,7 +264,8 @@ yonedaMap'(RingMap, ComplexMap) := Matrix => opts -> (f, F) -> (
     E.cache.yonedaExtension' homomorphism'(f, g, opts)
 )
 
--- todo: yonedaMap'(RingMap, ChainComplexMap)
+-- todo: integrate with adjoint / adjoint' and compose methods
+-- probably makes sense to do this once ** works with skew-rings
 
 -------------
 -- helpers --
@@ -262,20 +302,40 @@ makeHomModule = (f, M', N', H') -> (
     leftCompose := compose(M', N', N');
     gensH' := H'_{0..numgens H' - 1};
     -- build the linear maps H' -> H' whose kernels witness R-linearity
-    H := kernel matrix for r in liftedGens list (
+    kermap := kernelMap matrix for r in liftedGens list (
         rMultForM := getStructureMap(r, M');
         rMultForN := getStructureMap(r, N');
         -- wrapping in nested list so we produce the correct block matrix outside the loop
         {map(H', H', rightCompose * (rMultForM ** gensH') - leftCompose * (gensH' ** rMultForN))}
     );
-    H
+    H := source kermap;
+
+    gensH := kermap * H_{0..numgens H - 1};
+    -- compute the map giving the R-action on H coming from right multiplication on the M
+    if isBimodule M then (
+        descentdata := (r) -> (
+            rr := homomorphism' map(M', M', pushforward(M', rightmultiply(pushFwdGens M', r)));
+            map(H', H, rightCompose * (rr ** gensH)) // kermap
+        );
+        return (H, descentdata);
+    );
+
+    (H, null)
 )
+protect descentdata
 
 -- reduce homs out of free modules to homs out of the canonical rank one free module
 makeHomFromRankOneFreeModule = (f, M, N) -> (
     (S, R) := (source f, target f);
     X := Hom(f, module R, N);
-    if degreeGroup R == degreeGroup S then X ** S^(degrees M) else X
+    if degreeGroup R == degreeGroup S then (
+        X' := X ** S^(degrees M);
+        descentdata := if X.cache.?descentdata then (
+            originaldescentdata := X.cache.descentdata;
+            (r) -> originaldescentdata(r) ** S^(degrees M)
+        );
+        (X', descentdata)
+    ) else (X, X.cache.descentdata ?? null)
 )
 
 -- to avoid infinite recursion
@@ -305,9 +365,9 @@ getStructureMap = (r, M) -> M.cache#(multiplication, r) ?? (
     )
 )
 
+
 isPushFwdHom = (H) -> H.cache.?formation and H.cache.formation#0 === Hom and instance(H.cache.formation#1#0, RingMap)
 pushFwdHomRingMap = (H) -> if isPushFwdHom H then H.cache.formation#1#0
 pushFwdHomSource = (H) -> if isPushFwdHom H then H.cache.formation#1#1
 pushFwdHomTarget = (H) -> if isPushFwdHom H then H.cache.formation#1#2
 pushFwdHomOpts = (H) -> if isPushFwdHom H then H.cache.formation#1#3
-

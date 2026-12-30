@@ -28,36 +28,57 @@ Module + Module := Module => (M,N) -> (
 tensor(Thing, Thing) := true >> opts -> (M, N) -> M ** N
 undocumented' (tensor, Thing, Thing)
 
+makeModuleTensorCacheKey = (M, N) -> (
+    (
+        tensor, M, N,
+        if M.cache.?formation then M.cache.formation,
+        if N.cache.?formation then N.cache.formation
+    )
+)
+
 Module ** Module := Module => (M, N) -> tensor(M, N)
 Module^** ZZ     := Module => (F, n) -> BinaryPowerMethod(F, n, tensor, module @@ ring, dual)
 tensor(Module, Module) := Module => {} >> opts -> (M, N) -> (
-     (oM,oN) := (M,N);
-     Y := youngest(M.cache.cache,N.cache.cache);
-     if Y#?(symbol **,M,N) then return Y#(symbol **,M,N);
-     if M.?generators and not isFreeModule N
-     or N.?generators and not isFreeModule M then (
-	  if M.?generators then M = cokernel presentation M;
-	  if N.?generators then N = cokernel presentation N;
-	  );
-     R := ring M;
-     if R =!= ring N then error "expected modules over the same ring";
-     T := if isFreeModule M then (
-	       if isFreeModule N then (
-		    new Module from (R, raw M ** raw N)
-		    )
-	       else subquotient(
-		    if N.?generators then M ** N.generators,
-		    if N.?relations then M ** N.relations))
-	  else (
-	       if isFreeModule N then (
-		    subquotient(
-			 if M.?generators then M.generators ** N,
-			 if M.?relations then M.relations ** N))
-	       else cokernel map(R, rawModuleTensor( raw M.relations, raw N.relations )));
-     Y#(symbol **,oM,oN) = T;
-     -- we do not set T.cache.components, as "components" is for sums, not tensor products
-     T.cache.formation = FunctionApplication (tensor, (M,N));
-     T)
+    Y := youngest(M.cache.cache, N.cache.cache);
+    cacheKey := makeModuleTensorCacheKey(M, N);
+    Y#cacheKey ??= (
+        -- todo: doesn't support passing strategy
+        T := runHooks((tensor, Module, Module), (opts, M, N), Strategy => null);
+        if T === null then error "tensor: no strategy found for the given input";
+        -- we do not set T.cache.components, as "components" is for sums, not tensor products
+        T.cache.formation = FunctionApplication (tensor, (M, N));
+        T
+    )
+)
+
+-- todo: should this hook be split into 2+ hooks?
+addHook((tensor, Module, Module), Strategy => Default, (opts, M, N) -> (
+    R := ring M;
+    if R =!= ring N then error "expected modules over the same ring";
+
+    if M.?generators and not isFreeModule N or N.?generators and not isFreeModule M then (
+        if M.?generators then M = cokernel presentation M;
+        if N.?generators then N = cokernel presentation N;
+    );
+
+    T := if isFreeModule M then (
+        if isFreeModule N then (
+            new Module from (R, raw M ** raw N)
+        ) else subquotient(
+            if N.?generators then M ** N.generators,
+            if N.?relations then M ** N.relations
+        )
+    ) else (
+        if isFreeModule N then (
+            subquotient(
+                if M.?generators then M.generators ** N,
+                if M.?relations then M.relations ** N
+            )
+        ) else cokernel map(R, rawModuleTensor(raw M.relations, raw N.relations))
+    );
+    T
+))
+
 
 tensorAssociativity = method()
 tensorAssociativity(Module, Module, Module) := Matrix => (A, B, C) -> map((A ** B) ** C, A ** (B ** C), 1)
@@ -141,28 +162,37 @@ minimalPresentation(Module) := prune(Module) := Module => opts -> (cacheValue (s
 	  ))
 
 addHook((minimalPresentation, Module), Strategy => Default, (opts, M) -> (
-	  -- we try to handle any module here, without any information about the ring
-          g := mingens gb presentation M;
-	  f := mutableMatrix g;
-	  row := 0;
-	  piv := new MutableHashTable;
-	  pivColumns := new MutableHashTable;
-	  scan(numRows f, row -> (
-	       scan(numColumns f, col -> if not pivColumns#?col and isUnit f_(row,col) then (
-			      piv##piv = (row,col);
-			      pivColumns#col = true;
-			      columnMult(f,col,1//f_(row,col));
-			      scan(numColumns f, j -> if j != col then columnAdd(f,j,-f_(row,j),col));
-			      break))));
-	  piv = values piv;
-          f = matrix f;
-	  if isHomogeneous M then f = map(target g, source g, f);
-	  rows := first \ piv;
-	  cols := last \ piv;
-	  f = submatrix'(f,rows,cols);
-	  N := cokernel f;
-	  N.cache.pruningMap = map(M,N,submatrix'(id_(cover M),rows));
-	  break N))
+    -- we try to handle any module here, without any information about the ring
+    g := mingens gb presentation M;
+    f := mutableMatrix g;
+    row := 0;
+    piv := new MutableHashTable;
+    pivColumns := new MutableHashTable;
+    R := ring M;
+    scan(numRows f, row -> (
+        scan(numColumns f, col -> if not pivColumns#?col and isUnit f_(row, col) then (
+            piv##piv = (row, col);
+            pivColumns#col = true;
+            u := f_(row, col);
+            -- // doesn't compute the inverse on RingElements of skew-rings.
+            -- hopefully this hack can be removed once https://github.com/Macaulay2/M2/issues/4860 is fixed
+            inv := if isSkewCommutative R then (matrix 1_R // matrix u)_(0, 0) else 1 // u;
+            columnMult(f, col, inv);
+            scan(numColumns f, j -> if j != col then columnAdd(f, j, -f_(row,j), col));
+            break
+        ))
+    ));
+
+    piv = values piv;
+    f = matrix f;
+    if isHomogeneous M then f = map(target g, source g, f); -- do we really want to pass both target and source here?
+    rows := first \ piv;
+    cols := last \ piv;
+    f = submatrix'(f, rows, cols);
+    N := cokernel f;
+    N.cache.pruningMap = map(M, N, submatrix'(id_(cover M), rows));
+    break N
+))
 
 addHook((minimalPresentation, Module), (opts, M) -> (
      	  R := ring M;

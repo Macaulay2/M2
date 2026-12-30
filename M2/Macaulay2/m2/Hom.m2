@@ -53,9 +53,7 @@ Hom(Module, Module) := Module => opts -> (M, N) -> (
     Y#cachekey ??= (
         H := runHooks((Hom, Module, Module), (opts, M, N), Strategy => opts.Strategy);
         if H === null then error "Hom: no strategy found for the given input";
-        -- a hack: we really want to type "Hom(M, N) = ..."
         H = if opts.MinimalGenerators then trim H else H;
-        H.cache.homomorphism = f -> map(N, M, adjoint'(f, M, N), Degree => first degrees source f + degree f);
         H.cache.formation = FunctionApplication { Hom, (M, N, opts) };
         H
     )
@@ -67,7 +65,14 @@ basicHom = (M, N) -> (
     if isFreeModule M and M.cache.?presentation then remove(M.cache, symbol presentation);
     kernel(transpose presentation M ** N)
 )
-addHook((Hom, Module, Module), Strategy => Default,  (opts, M, N) -> basicHom(M, N))
+
+addHook((Hom, Module, Module), Strategy => Default,  (opts, M, N) -> (
+    H := basicHom(M, N);
+    H.cache.homomorphism = f -> map(N, M, adjoint'(f, M, N), Degree => first degrees source f + degree f);
+    H.cache.homomorphism' = f -> adjoint(f, module ring f, source f, opts);
+    H
+))
+
 addHook((Hom, Module, Module), Strategy => Syzygies, (opts, M, N) -> (
     -- This algorithm accepts DegreeLimit, but is slower in some cases
     e := opts.DegreeLimit;
@@ -79,15 +84,39 @@ addHook((Hom, Module, Module), Strategy => Syzygies, (opts, M, N) -> (
     psi := (Hom(A, N) * Hom(G, piN)) // Hom(F, piN);
     p := id_(basicHom(G, L)) | map(basicHom(G, L), basicHom(F, K), 0);
     r := syz(psi | -Hom(F, B), DegreeLimit => e);
-    image(Hom(G, piN) * p * r)))
+    H := image(Hom(G, piN) * p * r);
 
-Hom(Matrix, Module) := Matrix => o -> (f, N) -> inducedMap(Hom(source f, N, o), Hom(target f, N, o), transpose cover f ** N, Verify => false)
-Hom(Module, Matrix) := Matrix => o -> (M, g) -> inducedMap(Hom(M, target g, o), Hom(M, source g, o),      dual cover M ** g, Verify => false)
-Hom(Matrix, Matrix) := Matrix => o -> (f, g) -> Hom(source f, g, o) * Hom(f, source g, o)
+
+    H.cache.homomorphism = f -> map(N, M, adjoint'(f, M, N), Degree => first degrees source f + degree f);
+    H.cache.homomorphism' = f -> adjoint(f, module ring f, source f, opts);
+    H
+))
+registerTrimSafeCacheKeys({symbol homomorphism, symbol homomorphism'})
+
+Hom(Matrix, Module) := Matrix => opts -> (f, N) -> (
+    F := runHooks((Hom, Matrix, Module), (opts, f, N), Strategy => opts.Strategy);
+    if F === null then error "Hom: no strategy found for the given input";
+    F
+)
+addHook((Hom, Matrix, Module), Strategy => Default, (opts, f, N) -> (
+    inducedMap(Hom(source f, N, opts), Hom(target f, N, opts), transpose cover f ** N, Verify => false)
+))
+
+Hom(Module, Matrix) := Matrix => opts -> (M, f) -> (
+    F := runHooks((Hom, Module, Matrix), (opts, M, f), Strategy => opts.Strategy);
+    if F === null then error "Hom: no strategy found for the given input";
+    F
+)
+addHook((Hom, Module, Matrix), Strategy => Default, (opts, M, g) -> (
+    inducedMap(Hom(M, target g, opts), Hom(M, source g, opts), dual cover M ** g, Verify => false)
+))
+
+Hom(Matrix, Matrix) := Matrix => opts -> (f, g) -> Hom(source f, g, opts) * Hom(f, source g, opts)
 
 -----------------------------------------------------------------------------
 
 -- TODO: compare speed with Hom(M, R^1)
+-- todo: handle skew-rings correctly
 dual Module := Module => {} >> o -> F -> F.cache.dual ??= (
     if isFreeModule F then return new Module from (ring F,rawDual raw F);
     -- todo: enable the following two lines that guard against using this method in cases where the computation is incorrect
@@ -128,10 +157,12 @@ homomorphism Vector := v -> (
     if (H := module v).cache.?homomorphism then H.cache.homomorphism matrix v
     else error "homomorphism: expected the input to be an element of a module of the form 'Hom(M,N)'")
 
+-- from a map M --> N produce a map R^1 -> Hom(M, N)
 homomorphism' = method(Options => options Hom)
 homomorphism' Matrix := Matrix => opts -> f -> (
-    -- from a map M --> N produce a map R^1 -> Hom(M, N)
-    adjoint(f, module ring f, source f, opts))
+    H := Hom(source f, target f, opts);
+    H.cache.homomorphism' f
+)
 
 -----------------------------------------------------------------------------
 

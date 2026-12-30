@@ -167,8 +167,17 @@ pushNonLinear := (opts, f0, M) -> (
 
     J := graphIdeal(f, MonomialOrder => monorder, VariableBaseName => local X);
     G := ring J;
+
     xvars := map(G, R, submatrix(vars G, toList(0..r - 1)));
-    m1 := presentation (cokernel xvars m  **  cokernel generators J);
+    m1 := if isCommutative G then presentation (cokernel xvars m  **  cokernel generators J)
+        else (
+            -- in non-commutative case do this construction without tensor products
+            -- tensor is more finicky in non-commutative case and indeed its impl relies on pushforward framework
+            xvarsm := xvars m;
+            N := target xvarsm;
+            ns := N_{0..numgens N - 1};
+            if J == 0 then xvarsm else xvarsm | matrix {for j in J_* list j * ns}
+        );
 
     if opts.UseHilbertFunction and ishgs then (
 	-- compare with kernel RingMap

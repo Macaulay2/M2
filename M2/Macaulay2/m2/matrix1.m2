@@ -372,15 +372,24 @@ subquotient(Module,Nothing,Nothing) := (F,g,r) -> F
 
 Matrix ** Matrix := Matrix => (A, B) -> tensor(A, B)
 tensor(Matrix, Matrix) := Matrix => {} >> opts -> ((f, g) -> (
-     sameRing(target f,target g);
-     sameRing(source f,source g);
-     R := ring target f;
-     if f === id_(R^1) then return g;
-     if g === id_(R^1) then return f;
-     map(target f ** target g, 
-	  source f ** source g, 
-	  map(R, f.RawMatrix ** g.RawMatrix),
-	  Degree => degree f + degree g))) @@ toSameRing
+    fg := runHooks((tensor, Matrix, Matrix), (opts, f, g), Strategy => null);
+    if fg === null then error "tensor: no strategy for computing tensor product";
+    fg
+)) @@ toSameRing
+
+addHook((tensor, Matrix, Matrix), Strategy => Default, (opts, f, g) -> (
+    sameRing(target f,target g);
+    sameRing(source f,source g);
+    R := ring target f;
+    if f === id_(R^1) then return g;
+    if g === id_(R^1) then return f;
+    map(
+        target f ** target g,
+        source f ** source g,
+        map(R, f.RawMatrix ** g.RawMatrix),
+        Degree => degree f + degree g
+    )
+))
 
 Matrix ** Module := Matrix => (f, M) -> tensor(f, id_M)
 Module ** Matrix := Matrix => (M, f) -> tensor(id_M, f)

@@ -23,7 +23,8 @@ newPackage(
     Keywords => {"Commutative Algebra"},
     AuxiliaryFiles => true,
     PackageImports => {
-        "Complexes" -- compute resolution for Ext
+        "Complexes", -- compute resolution for Ext
+        "CanonicalMaps",
     }
 )
 
@@ -38,7 +39,7 @@ export {
     "pushforward",
     "pushforward'",
     "isModuleFinite",
-    "pushFwdGens"
+    "pushFwdGens",
 }
 
 -------------
@@ -200,7 +201,15 @@ makeModule(RingMap, Module) := (f, N) -> (
     prunedN := prune N;
     auxN := ambient prunedN/image relations prunedN;
     k := (numgens ambient prunedN) * (numgens source matR);
-    sourceGens := gens prunedN ** matR;
+    sourceGens := (
+        -- avoid use of tensor products for forming this matrix.
+        -- In the non-commutative case, tensor product depends on pushforward!
+        Rgens := flatten entries matR;
+        Ngens := prunedN_*;
+        -- the order of elements here is load-bearing as the pf / pf' methods
+        -- defined below depend on it for correctness
+        matrix flatten((g -> (r -> r * g) \\ Ngens) \\ Rgens)
+    );
     mp := if isHomogeneous f then
         try(map(auxN, , f, sourceGens)) else map(auxN, S^k, f, sourceGens)
     else
@@ -255,7 +264,6 @@ makeModuleRankOneFree = (f, N) -> (
         )
     ) else (
         (
-
             X,
             -- the following strange pattern is because this cache value is about to be overwritten.
             -- we must preserve it by storing it in local context before we return the function using it.
@@ -400,6 +408,11 @@ pushFwdOpts = (M) -> if isPushFwd M then M.cache.formation#1#2
 -- Hom / Ext --
 ---------------
 load "./PushForward/Hom.m2"
+
+------------------------
+-- Descent procedures --
+------------------------
+load "./PushForward/descent.m2"
 
 -----------
 -- TESTS --
