@@ -25,10 +25,10 @@ o7 : PolynomialRing
 
 i8 : describe oo
 
-o8 = QQ {x..z, w , Degrees => {4:1}, MonomialOrder => {Weights => {4:-1} }, Inverses => true, Local => true, Global => false}
-                0                                     {MonomialSize => 32}
-                                                      {GroupRevLex => 4  }
-                                                      {Position => Up    }
+o8 = QQ {x..z, w , Degrees => {4:1}, MonomialOrder => {Weights => {-1, -1, -1, -1}}, Inverses => true, Local => true, Global => false}
+                0                                     {MonomialSize => 32         }
+                                                      {GroupRevLex => 4           }
+                                                      {Position => Up             }
 
 i9 : P = QQ[x,y,z];
 
