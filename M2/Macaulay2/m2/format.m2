@@ -209,6 +209,7 @@ net  UL := ULop net
 
 OLop := op -> x -> (
      (o, ct) := override(options class x, toSequence x);
+     ct = sequence ct;
      shft := try value o#"start" else 1;
      s := "000. ";
      printWidth = printWidth - #s;
