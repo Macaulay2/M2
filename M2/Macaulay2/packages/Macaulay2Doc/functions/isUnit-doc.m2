@@ -3,7 +3,7 @@
 --- notes: 
 
 document { 
-     Key => {isUnit, (isUnit, ZZ), (isUnit, RingElement), (isUnit, Number)},
+     Key => {isUnit, (isUnit, ZZ), (isUnit, RingElement), (isUnit, Number), (isUnit, RRi), (isUnit, CCi)},
      Headline => "whether a ring element is a unit",
      Usage => "isUnit r",
      Inputs => {
