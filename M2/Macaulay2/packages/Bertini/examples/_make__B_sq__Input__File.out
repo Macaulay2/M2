@@ -10,6 +10,8 @@ i2 : theDir = temporaryFileName();
 
 i3 : makeDirectory theDir
 
+o3 = /tmp/M2-1190578-0/1
+
 i4 : makeB'InputFile(theDir,
              BertiniInputConfiguration=>{MPType=>2},
          AffVariableGroup=>{{x1,x2},{y}},

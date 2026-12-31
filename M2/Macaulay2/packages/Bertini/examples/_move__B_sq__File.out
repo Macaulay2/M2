@@ -30,6 +30,8 @@ i9 : Dir1 = temporaryFileName();
 
 i10 : makeDirectory Dir1
 
+o10 = /tmp/M2-1190501-0/1
+
 i11 : writeParameterFile(storeBM2Files,{2,3,5,7});
 
 i12 : moveB'File(storeBM2Files,"final_parameters","start_parameters",MoveToDirectory=>Dir1)
@@ -39,6 +41,8 @@ i13 : fileExists(Dir1|"/start_parameters")
 o13 = true
 
 i14 : makeDirectory (storeBM2Files|"/Dir2")
+
+o14 = /tmp/M2-1190501-0/0/Dir2
 
 i15 : writeParameterFile(storeBM2Files,{2,3,5,7});
 
