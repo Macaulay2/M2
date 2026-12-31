@@ -1,8 +1,8 @@
 -- -*- coding: utf-8 -*- this has to be on the first line
 newPackage(
 	"Parametrization",
-    	Version => "0.7",
-    	Date => "September 30, 2026",
+    	Version => "0.8",
+    	Date => "December 31, 2026",
     	Authors => {{Name => "Janko Boehm", 
 		  Email => "boehm@mathematik.uni-kl.de", 
 		  HomePage => "https://agag-jboehm.math.rptu.de/~boehm/"}},
@@ -759,10 +759,10 @@ sub(sub(L#0#0,t=>0),ZZ))
 --
 squarefreepart=method()
 squarefreepart(ZZ):=(n)->(
-L:=toList factor n;
+L:=toList factor abs n;
 L1:={};
 q:=0;
-m:=1;
+m:=sign n;
 while q<#L do (
  L1=toList(L#q);
  m=m*(L1#0)^(sub(mod(L1#1,2),ZZ));
