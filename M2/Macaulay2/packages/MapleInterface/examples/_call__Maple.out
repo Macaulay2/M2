@@ -1,4 +1,4 @@
--- -*- M2-comint -*- {* hash: 8842821134027010198
+-- -*- M2-comint -*- hash: 8842821134027010198
 
 i1 : L={3,5}
 
@@ -17,8 +17,8 @@ i4 : A=matrix {{1,5,7},{7,13,5}}
 o4 = | 1 5  7 |
      | 7 13 5 |
 
-              2        3
-o4 : Matrix ZZ  <--- ZZ
+              2       3
+o4 : Matrix ZZ  <-- ZZ
 
 i5 : inputdata1=toString entries A
 
@@ -31,16 +31,16 @@ i7 : matrix callMaple(inputdata1,"",mapleprogram)
 o7 = | 1 0  0 |
      | 0 22 0 |
 
-              2        3
-o7 : Matrix ZZ  <--- ZZ
+              2       3
+o7 : Matrix ZZ  <-- ZZ
 
 i8 : A=matrix {{1,5,7},{7,13,5}}
 
 o8 = | 1 5  7 |
      | 7 13 5 |
 
-              2        3
-o8 : Matrix ZZ  <--- ZZ
+              2       3
+o8 : Matrix ZZ  <-- ZZ
 
 i9 : inputdata1=toString entries A
 
@@ -57,16 +57,16 @@ i12 : matrix callMaple(inputdata1,inputdata2,mapleprogram)
 o12 = | 1 0  0 |
       | 0 22 0 |
 
-               2        3
-o12 : Matrix ZZ  <--- ZZ
+               2       3
+o12 : Matrix ZZ  <-- ZZ
 
 i13 : A=matrix {{1,5,7},{7,13,5}}
 
 o13 = | 1 5  7 |
       | 7 13 5 |
 
-               2        3
-o13 : Matrix ZZ  <--- ZZ
+               2       3
+o13 : Matrix ZZ  <-- ZZ
 
 i14 : inputdata1=toString entries A
 
@@ -83,16 +83,16 @@ i18 : S=matrix L#0
 o18 = | 1 0  0 |
       | 0 22 0 |
 
-               2        3
-o18 : Matrix ZZ  <--- ZZ
+               2       3
+o18 : Matrix ZZ  <-- ZZ
 
 i19 : U=matrix L#1
 
 o19 = | 1  0 |
       | -7 1 |
 
-               2        2
-o19 : Matrix ZZ  <--- ZZ
+               2       2
+o19 : Matrix ZZ  <-- ZZ
 
 i20 : V=matrix L#2
 
@@ -100,8 +100,8 @@ o20 = | 1 5  3  |
       | 0 -1 -2 |
       | 0 0  1  |
 
-               3        3
-o20 : Matrix ZZ  <--- ZZ
+               3       3
+o20 : Matrix ZZ  <-- ZZ
 
 i21 : U*A*V==S
 
