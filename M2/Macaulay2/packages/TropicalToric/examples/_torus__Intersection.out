@@ -11,7 +11,7 @@ i4 : torusIntersection(X,f)
 o4 = 2y  + 3y  + 1
        1     2
 
-o4 : QQ[y ..y ]
+o4 : QQ[y , y ]
          1   2
 
 i5 : torusIntersection(X,ideal(f))
@@ -19,7 +19,7 @@ i5 : torusIntersection(X,ideal(f))
 o5 = ideal(2y  + 3y  + 1)
              1     2
 
-o5 : Ideal of QQ[y ..y ]
+o5 : Ideal of QQ[y , y ]
                   1   2
 
 i6 : X = toricProjectiveSpace 3;
