@@ -1,7 +1,7 @@
 newPackage(
 	"ConvexInterface",
-    	Version =>"0.33", 
-    	Date =>"December 1, 2010",
+    	Version =>"0.34",
+    	Date =>"December 31, 2026",
     	Authors =>{{Name =>"Janko Boehm", 
 		  Email =>"boehm@mathematik.uni-kl.de", 
 		  HomePage =>"https://agag-jboehm.math.rptu.de/~boehm/"}
@@ -20,7 +20,7 @@ newPackage(
 export({"mConvexHullFaces","mConvexHullFacesAndDuals","mHomology","FinitelyGeneratedAbelianGroup","toFile","readConvexHullFaces","mLatticePoints","mPosHullFaces","mPosHullFacesAndDuals","readPosHullFaces","callConvex","mIsSubcone"})
 
 
--- if you want to put the library convex.m in a non standard directory
+-- if you want to put the library convex.mla in a non standard directory
 -- on a Windows system, then write the path to this directory as follows:
 -- "ConvexPath"=>///C:\\Programme\\Maple 9.5\\convex///
 
@@ -364,6 +364,10 @@ doc ///
     Text
       {\bf What's new:}
 
+        {\it December 31, 2026:}
+        Updated the instructions for installing Convex, which has a new home page. Since version 1.2.0, it is distributed
+        as a Maple library archive (convex.mla) instead of a file in the older .m format (convex.m).
+
         {\it July 13, 2010:}
         Added a function @TO mIsSubcone@ testing whether a cone is a subcone of another one.
 
@@ -391,7 +395,7 @@ doc ///
 
       The Convex package is distributed by Matthias Franz under the GNU General Public License, see 
 
-      @HREF"http://www.math.uwo.ca/~mfranz/convex"@
+      @HREF"https://math.sci.uwo.ca/~mfranz/convex/"@
 
       for more information.
 
@@ -431,7 +435,7 @@ doc ///
 
       Install the convex package in Maple, i.e., put the file
 
-      @HREF"http://www.math.uwo.ca/~mfranz/convex/files/current/convex.m"@
+      @HREF"https://math.sci.uwo.ca/~mfranz/convex/files/current/convex.mla"@
 
       into the lib directory inside your Maple program directory. You can test it in Maple by typing {\it with(convex);}
 
@@ -442,13 +446,13 @@ doc ///
 
       {\bf Additional remarks:}
 
-      You can put the convex.m file in any directory which shows up when you type in Maple
+      You can put the convex.mla file in any directory which shows up when you type in Maple
 
       libname;
 
       You can change this global variable by editing the Maple init file.
 
-      You can also put the convex.m file in any directory you want, as long as you
+      You can also put the convex.mla file in any directory you want, as long as you
       tell M2 about the path. In this case the installation goes as follows: Do
 
       installPackage("MapleInterface")
@@ -463,7 +467,7 @@ doc ///
       "ConvexPath" =StringWithPathToConvex
 
       where StringWithPathToConvex is a string containing the path to the
-      directory containing the convex.m file.
+      directory containing the convex.mla file.
 
       In Unix type systems this will be something like
 
