@@ -584,9 +584,9 @@ toPython Function := f -> (
 
 setupVirtualEnvironment = method()
 setupVirtualEnvironment String := dir -> (
-    if fileExists dir then error(dir, " already exists");
     venv := try import "venv" else error("venv module not found");
     builder := venv@@"EnvBuilder"("with_pip" => true);
+    makeDirectory dir;
     builder@@"create" realpath dir;)
 
 pipInstall = method()
