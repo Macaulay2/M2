@@ -80,14 +80,11 @@ doc ///
     CannedExample
       i2 : pipInstall "numpy"
       Collecting numpy
-        Downloading numpy-2.2.4-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (62 kB)
-           ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.0/62.0 kB 2.5 MB/s eta 0:00:00
-
-      Downloading numpy-2.2.4-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (16.1 MB)
-         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.1/16.1 MB 47.9 MB/s eta 0:00:00
-
+        Downloading numpy-2.6.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (6.8 kB)
+      Downloading numpy-2.6.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (16.4 MB)
+         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.4/16.4 MB 10.9 MB/s eta 0:00:00
       Installing collected packages: numpy
-      Successfully installed numpy-2.2.4
+      Successfully installed numpy-2.6.0
     Text
       Once this step completes, NumPy is fully installed and ready for use.
 
@@ -99,8 +96,7 @@ doc ///
     CannedExample
       i3 : installNumPyMethods()
 
-      o3 = <module 'numpy' from '/home/profzoom/.Macaulay2/venv/lib/python3.10/site-
-           packages/numpy/__init__.py'>
+      o3 = <module 'numpy' from '/home/m2user/.Macaulay2/venv/lib/python3.12/site-packages/numpy/__init__.py'>
 
       o3 : PythonObject of class module
 

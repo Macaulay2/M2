@@ -556,8 +556,8 @@ doc ///
 
       i8 : x = toPython matrix {{5, 6}, {7, 8}}
 
-      o8 = [[1 2]
-            [3 4]]
+      o8 = [[5 6]
+            [7 8]]
 
       o8 : PythonObject of class numpy.ndarray
 
