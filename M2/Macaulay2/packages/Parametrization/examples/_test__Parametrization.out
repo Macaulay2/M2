@@ -1,4 +1,4 @@
--- -*- M2-comint -*- {* hash: 7133602028394687579
+-- -*- M2-comint -*- hash: 7133602028394687579
 
 i1 : K=QQ;
 
@@ -20,8 +20,8 @@ o5 = | t_0^3t_1^5  |
      | -t_0^8      |
      | t_0^8-t_1^8 |
 
-             3       1
-o5 : Matrix T  <--- T
+             3      1
+o5 : Matrix T  <-- T
 
 i6 : testParametrization(I,phi)
 

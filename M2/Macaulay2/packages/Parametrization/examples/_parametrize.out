@@ -1,4 +1,4 @@
--- -*- M2-comint -*- {* hash: 2700966857888603741
+-- -*- M2-comint -*- hash: 2700966857888603741
 
 i1 : K=QQ;
 
@@ -14,12 +14,12 @@ o4 = | t_0^2t_1t_2  |
      | -t_2^4       |
      | -t_0^4+t_2^4 |
 
-            /QQ[t , t , t ]\       /QQ[t , t , t ]\
-            |    0   1   2 |3      |    0   1   2 |1
-o4 : Matrix |--------------|  <--- |--------------|
-            |    2         |       |    2         |
-            |   t  - t t   |       |   t  - t t   |
-            \    1    0 2  /       \    1    0 2  /
+            /QQ[t ..t ]\      /QQ[t ..t ]\
+            |    0   2 |3     |    0   2 |1
+o4 : Matrix |----------|  <-- |----------|
+            |  2       |      |  2       |
+            | t  - t t |      | t  - t t |
+            \  1    0 2/      \  1    0 2/
 
 i5 : parametrize(I,parametrizeConic=>true)
 
@@ -27,14 +27,14 @@ o5 = | t_0^3t_1^5  |
      | -t_0^8      |
      | t_0^8-t_1^8 |
 
-                        3                  1
-o5 : Matrix (QQ[t , t ])  <--- (QQ[t , t ])
-                 0   1              0   1
+                        3                 1
+o5 : Matrix (QQ[t , t ])  <-- (QQ[t , t ])
+                 0   1             0   1
 
 i6 : Irnc=mapToRNC(I);
 
-o6 : Ideal of QQ[x , x , x , x , x , x , x ]
-                  0   1   2   3   4   5   6
+o6 : Ideal of QQ[x ..x ]
+                  0   6
 
 i7 : parametrize(Irnc)
 
@@ -46,12 +46,12 @@ o7 = | t_0^2t_2   |
      | -t_0^2t_1  |
      | t_0t_2^2   |
 
-            /QQ[t , t , t ]\       /QQ[t , t , t ]\
-            |    0   1   2 |7      |    0   1   2 |1
-o7 : Matrix |--------------|  <--- |--------------|
-            |    2         |       |    2         |
-            |   t  - t t   |       |   t  - t t   |
-            \    1    0 2  /       \    1    0 2  /
+            /QQ[t ..t ]\      /QQ[t ..t ]\
+            |    0   2 |7     |    0   2 |1
+o7 : Matrix |----------|  <-- |----------|
+            |  2       |      |  2       |
+            | t  - t t |      | t  - t t |
+            \  1    0 2/      \  1    0 2/
 
 i8 : parametrize(Irnc,parametrizeConic=>true)
 
@@ -63,9 +63,9 @@ o8 = | -t_0^2t_1^4 |
      | t_0t_1^5    |
      | -t_0^4t_1^2 |
 
-                        7                  1
-o8 : Matrix (QQ[t , t ])  <--- (QQ[t , t ])
-                 0   1              0   1
+                        7                 1
+o8 : Matrix (QQ[t , t ])  <-- (QQ[t , t ])
+                 0   1             0   1
 
 i9 : Iconic=ideal ring p
 
@@ -73,8 +73,8 @@ i9 : Iconic=ideal ring p
 o9 = ideal(t  - t t )
             1    0 2
 
-o9 : Ideal of QQ[t , t , t ]
-                  0   1   2
+o9 : Ideal of QQ[t ..t ]
+                  0   2
 
 i10 : parametrize(Iconic)
 
@@ -82,9 +82,9 @@ o10 = | -t_1^2  |
       | -t_0t_1 |
       | -t_0^2  |
 
-                         3                  1
-o10 : Matrix (QQ[t , t ])  <--- (QQ[t , t ])
-                  0   1              0   1
+                         3                 1
+o10 : Matrix (QQ[t , t ])  <-- (QQ[t , t ])
+                  0   1             0   1
 
 i11 : K=QQ;
 
@@ -100,14 +100,14 @@ o14 = | -2t_0^2t_1^3+t_0t_1^4 |
       | 4t_0^4t_1-2t_0^3t_1^2 |
       | -4t_0^5+t_1^5         |
 
-                         3                  1
-o14 : Matrix (QQ[t , t ])  <--- (QQ[t , t ])
-                  0   1              0   1
+                         3                 1
+o14 : Matrix (QQ[t , t ])  <-- (QQ[t , t ])
+                  0   1             0   1
 
 i15 : Irnc=mapToRNC(I);
 
-o15 : Ideal of QQ[x , x , x , x ]
-                   0   1   2   3
+o15 : Ideal of QQ[x ..x ]
+                   0   3
 
 i16 : parametrize(Irnc)
 
@@ -116,9 +116,9 @@ o16 = | 2t_0^2t_1 |
       | 2t_0^3    |
       | -t_0t_1^2 |
 
-                         4                  1
-o16 : Matrix (QQ[t , t ])  <--- (QQ[t , t ])
-                  0   1              0   1
+                         4                 1
+o16 : Matrix (QQ[t , t ])  <-- (QQ[t , t ])
+                  0   1             0   1
 
 i17 : K=QQ;
 
@@ -138,12 +138,12 @@ o21 = | t_0^2t_1t_2  |
       | -t_2^4       |
       | -t_0^4+t_2^4 |
 
-             /QQ[t , t , t ]\       /QQ[t , t , t ]\
-             |    0   1   2 |3      |    0   1   2 |1
-o21 : Matrix |--------------|  <--- |--------------|
-             |    2         |       |    2         |
-             |   t  - t t   |       |   t  - t t   |
-             \    1    0 2  /       \    1    0 2  /
+             /QQ[t ..t ]\      /QQ[t ..t ]\
+             |    0   2 |3     |    0   2 |1
+o21 : Matrix |----------|  <-- |----------|
+             |  2       |      |  2       |
+             | t  - t t |      | t  - t t |
+             \  1    0 2/      \  1    0 2/
 
 i22 : parametrize(I,J,parametrizeConic=>true)
 
@@ -151,14 +151,14 @@ o22 = | t_0^3t_1^5  |
       | -t_0^8      |
       | t_0^8-t_1^8 |
 
-                         3                  1
-o22 : Matrix (QQ[t , t ])  <--- (QQ[t , t ])
-                  0   1              0   1
+                         3                 1
+o22 : Matrix (QQ[t , t ])  <-- (QQ[t , t ])
+                  0   1             0   1
 
 i23 : Irnc=mapToRNC(I,J);
 
-o23 : Ideal of QQ[x , x , x , x , x , x , x ]
-                   0   1   2   3   4   5   6
+o23 : Ideal of QQ[x ..x ]
+                   0   6
 
 i24 : parametrize(Irnc)
 
@@ -170,12 +170,12 @@ o24 = | t_0^2t_2   |
       | -t_0^2t_1  |
       | t_0t_2^2   |
 
-             /QQ[t , t , t ]\       /QQ[t , t , t ]\
-             |    0   1   2 |7      |    0   1   2 |1
-o24 : Matrix |--------------|  <--- |--------------|
-             |    2         |       |    2         |
-             |   t  - t t   |       |   t  - t t   |
-             \    1    0 2  /       \    1    0 2  /
+             /QQ[t ..t ]\      /QQ[t ..t ]\
+             |    0   2 |7     |    0   2 |1
+o24 : Matrix |----------|  <-- |----------|
+             |  2       |      |  2       |
+             | t  - t t |      | t  - t t |
+             \  1    0 2/      \  1    0 2/
 
 i25 : parametrize(Irnc,parametrizeConic=>true)
 
@@ -187,9 +187,9 @@ o25 = | -t_0^2t_1^4 |
       | t_0t_1^5    |
       | -t_0^4t_1^2 |
 
-                         7                  1
-o25 : Matrix (QQ[t , t ])  <--- (QQ[t , t ])
-                  0   1              0   1
+                         7                 1
+o25 : Matrix (QQ[t , t ])  <-- (QQ[t , t ])
+                  0   1             0   1
 
 i26 : Iconic=ideal ring p
 
@@ -197,8 +197,8 @@ i26 : Iconic=ideal ring p
 o26 = ideal(t  - t t )
              1    0 2
 
-o26 : Ideal of QQ[t , t , t ]
-                   0   1   2
+o26 : Ideal of QQ[t ..t ]
+                   0   2
 
 i27 : parametrize(Iconic)
 
@@ -206,9 +206,9 @@ o27 = | -t_1^2  |
       | -t_0t_1 |
       | -t_0^2  |
 
-                         3                  1
-o27 : Matrix (QQ[t , t ])  <--- (QQ[t , t ])
-                  0   1              0   1
+                         3                 1
+o27 : Matrix (QQ[t , t ])  <-- (QQ[t , t ])
+                  0   1             0   1
 
 i28 : K=QQ;
 
@@ -228,14 +228,14 @@ o32 = | -2t_0^2t_1^3+t_0t_1^4 |
       | 4t_0^4t_1-2t_0^3t_1^2 |
       | -4t_0^5+t_1^5         |
 
-                         3                  1
-o32 : Matrix (QQ[t , t ])  <--- (QQ[t , t ])
-                  0   1              0   1
+                         3                 1
+o32 : Matrix (QQ[t , t ])  <-- (QQ[t , t ])
+                  0   1             0   1
 
 i33 : Irnc=mapToRNC(I,J);
 
-o33 : Ideal of QQ[x , x , x , x ]
-                   0   1   2   3
+o33 : Ideal of QQ[x ..x ]
+                   0   3
 
 i34 : parametrize(Irnc)
 
@@ -244,8 +244,8 @@ o34 = | 2t_0^2t_1 |
       | 2t_0^3    |
       | -t_0t_1^2 |
 
-                         4                  1
-o34 : Matrix (QQ[t , t ])  <--- (QQ[t , t ])
-                  0   1              0   1
+                         4                 1
+o34 : Matrix (QQ[t , t ])  <-- (QQ[t , t ])
+                  0   1             0   1
 
 i35 : 
