@@ -4,7 +4,7 @@ this does not work unless M2 is compiled --with-python
 
 newPackage("Python",
     Version => "1.2",
-    Date => "December 17, 2026",
+    Date => "December 31, 2026",
     Headline => "interface to Python",
     Authors => {
 	{Name => "Daniel R. Grayson",
@@ -26,7 +26,7 @@ newPackage("Python",
 
 -*
 
-1.2 (2026-12-17, M2 1.27.01)
+1.2 (2026-12-31, M2 1.27.01)
 * release Python objects when they are garbage collected, fixing a memory
   leak (#4600)
 * fix crashes when calling Macaulay2 functions from Python after garbage
@@ -37,6 +37,9 @@ newPackage("Python",
 * convert numpy.bool (NumPy 2) to Boolean
 * skip NumPy tests for scalar types that aren't available
 * stop using PyEval_GetBuiltins, which was deprecated in Python 3.13
+* fix setupVirtualEnvironment, which raised an error if the directory didn't
+  already exist, and allow existing directories
+* update canned examples
 
 1.1 (2026-06-05, M2 1.26.06)
 * update my contact info
