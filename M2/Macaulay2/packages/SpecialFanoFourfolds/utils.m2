@@ -406,6 +406,7 @@ computationStatusLog HodgeSpecialFourfold := X -> (
     (if instance(X,IntersectionOfThreeQuadricsInP7) then "Horikawa" else "K3") | " status: " | "["|st|" / ▓▓▓▓▓]"
 );
 computationStatusLog LatticePolarizedK3SurfaceFromFourfold := S -> computationStatusLog recoverFourfold S;
+computationStatusLogTeX = X -> replace("\\\\text\\{\\}","","\\text{" | replace("░","}\\\\square\\\\text{",replace("▓","}\\\\blacksquare\\\\text{",computationStatusLog X)) | "}");
 
 describeMirrorFourfoldAndK3 = method();
 describeMirrorFourfoldAndK3 HodgeSpecialFourfold := X -> (

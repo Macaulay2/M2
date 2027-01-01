@@ -244,7 +244,7 @@ describe GushelMukaiFourfold := X -> (
     if computationStatus X >= 0 then (
         (netMirror,texMirror) := describeMirrorFourfoldAndK3 X;
         netDescr = netDescr || (computationStatusLog X) || netMirror;
-        texDescr = texDescr | newline | "\\\\&\\text{" | computationStatusLog X | "}";
+        texDescr = texDescr | newline | "\\\\&" | computationStatusLogTeX X;
         texDescr = texDescr | newline | "\\\\" | texMirror;
     );
     if X.cache#?(S,"parameterCount") then (

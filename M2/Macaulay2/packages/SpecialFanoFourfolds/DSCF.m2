@@ -188,13 +188,13 @@ describe DoublySpecialCubicFourfold := X -> (
     texDescr = texDescr | newline | "\\\\&\\text{Intersection of the surfaces: }" | texI;
     if isPlaneInP5 T or isPlaneInP5 S then (
         (idX,texIdX) := if fourfoldID X =!= null then ("   {ID: " | (toString fourfoldID X) | "}","\\quad\\{ID: " | (toString fourfoldID X) | "\\}") else ("","");
-        (symb,texSymb) := if hasRationalSection X then ("★ ","\\star\\ ") else ("☆ ","\\text{☆}\\ ");
+        (symb,texSymb) := if hasRationalSection X then ("★ ","\\star\\ ") else ("☆ ","\\not\\star\\ ");
         quadricFiberDescription := genericQuadricFiberDescription X;
         netDescr = netDescr || (symb | quadricFiberDescription);
         texDescr = texDescr | newline | "\\\\&" | texSymb | "\\text{" | quadricFiberDescription | "}";
         if hasRationalSection X then (
             netDescr = netDescr || ((computationStatusLog X) | idX);
-            texDescr = texDescr | newline | "\\\\&\\text{" | computationStatusLog X | texIdX | "}";
+            texDescr = texDescr | newline | "\\\\&" | computationStatusLogTeX X | "\\text{" | texIdX | "}";
         );
         if computationStatus X >= 1 then (
             (netMirror,texMirror) := describeMirrorFourfoldAndK3 X;
