@@ -11,12 +11,14 @@ PARA {"This package contains several tools related to the rationality problem fo
 
 SUBSECTION "Version History", UL {
 {"v. 1.0 (Oct 2019) - Initial version."},
-{"v. 2.7.1 (May 2023) - Consolidated stable version."},
+{"v. 2.7.1 (May 2023) - Updates and improvements."},
 {"v. 2.8 (Apr 2026) - Updates and new features."},
 {"v. 2.8.1 (Nov 2026) - Added support for doubly special cubic fourfolds."},
-{"v. 2.8.2 (Dec 2026) - Added support for Verra fourfolds and for hypersurfaces of bidegree (2,2) in P^2 x P^3."}},
+{"v. 2.8.2 (Dec 2026) - Added support for Verra fourfolds and for hypersurfaces of bidegree (2,2) in P^2 x P^3."},
+{"v. 2.8.3 (Jan 2027) - Updates for Gushel-Mukai fourfolds, including the construction of surfaces in Grassmannians of lines."}},
 PARA {"The following papers have made use of this package."},
 References => UL{
+{"G. Staglianò, ",EM"Rational surfaces in fourfolds of bidegree (2,2) and their associated double planes",", available at ",HREF{"https://arxiv.org/abs/2612.36481","arXiv:2612.36481"}," (2026)."},
 {"G. Staglianò, ",EM"Rational surfaces in Verra fourfolds and their associated K3 surfaces",", available at ",HREF{"https://arxiv.org/abs/2612.19960","arXiv:2612.19960"}," (2026)."},
 {"F. Russo and G. Staglianò, ",EM"Some rational cubic fourfolds containing a plane and their associated K3 surfaces",", available at ",HREF{"https://arxiv.org/abs/2611.40083","arXiv:2611.40083"}," (2026)."},
 {"F. Russo and G. Staglianò, ",EM"On complete intersections of three quadrics in P^7",", available at ",HREF{"https://arxiv.org/abs/2312.01773","arXiv:2312.01773"}," (2023)."},
@@ -77,7 +79,7 @@ gushelMukaiFourfold (S%Y)",
 Inputs => {"S" => EmbeddedProjectiveVariety => {"a smooth irreducible surface ",TEX///$S$///," which is a ",TO2{(symbol %,MultiprojectiveVariety,MultiprojectiveVariety),"subvariety"}," of a del Pezzo fivefold/sixfold ",TEX///$Y$///,"; alternatively, you can pass the ideal of ",TEX///$S$///," in ",TEX///$Y$///," (e.g., an ideal in the ring ", TO Grass, TEX///$(1,4)$///, ")"}},
 Outputs => {GushelMukaiFourfold => {"a random special Gushel-Mukai fourfold containing the given surface"}},
 EXAMPLE {"Y = GG(ZZ/33331,1,4);", "-- cubic scroll in G(1,4)"|newline|"S = schubertCycle({2,0},Y) * schubertCycle({1,0},Y) * schubertCycle({1,0},Y);", "X = gushelMukaiFourfold S;", "discriminant X"},
-SeeAlso => {(gushelMukaiFourfold, String, Ring),(symbol %,MultiprojectiveVariety,MultiprojectiveVariety)}}
+SeeAlso => {(gushelMukaiFourfold, String, Ring),(symbol %,MultiprojectiveVariety,MultiprojectiveVariety),(surface, VisibleList, GrassmannianVariety, VisibleList)}}
 
 document {Key => {(gushelMukaiFourfold, String, Ring), (gushelMukaiFourfold, String)},
 Headline => "random special Gushel-Mukai fourfold of a given type",
@@ -86,6 +88,8 @@ gushelMukaiFourfold n",
 Inputs => {"n" => String => {"the name of some known type of Gushel-Mukai fourfolds"}, "K" => {"the coefficient ring"}},
 Outputs => {GushelMukaiFourfold => {"a random special Gushel-Mukai fourfold of the indicated type over ",TT"K"}},
 EXAMPLE {"X = gushelMukaiFourfold(\"cubic scroll\",ZZ/65521);", "describe X"},
+PARA{"For ", TEX///$1\leq i\leq 39$///, ", the string ", TT"\"GM-i\"", " gives a random fourfold of the family with ID ", TEX///$i$///, " (the ID shown by ", TT"describe", "), constructed from scratch from the plane presentation of its surface, see ", TO (surface, VisibleList, GrassmannianVariety, VisibleList), ". The same strings are accepted by ", TO specialFourfold, "."},
+EXAMPLE {"Y = gushelMukaiFourfold(\"GM-34\",ZZ/65521);", "describe Y"},
 References => UL{
 {"O. Debarre, A. Iliev, and L. Manivel, ",EM"Special prime Fano fourfolds of degree 10 and index 2",", available at ",HREF{"https://arxiv.org/abs/1302.1398","arXiv:1302.1398"}," (2014)."},
 {"G. Staglianò, ",EM"On some families of Gushel-Mukai fourfolds",", available at ",HREF{"https://arxiv.org/abs/2002.07026","arXiv:2002.07026"}," (2020)."}},
@@ -106,6 +110,40 @@ Inputs => {"X" => EmbeddedProjectiveVariety => {"an ordinary Gushel-Mukai fourfo
 Outputs => {RationalMap => {"an embedding of ", TEX///$X$///, " into the ",TO2{GrassmannianVariety,"Grassmannian"}," ", TEX///$\mathbb{G}(1,4)\subset\mathbb{P}^9$///, ", Plücker embedded"}},
 EXAMPLE {"x = gens ring PP_(ZZ/33331)^8;", "X = projectiveVariety ideal(x_4*x_6-x_3*x_7+x_1*x_8, x_4*x_5-x_2*x_7+x_0*x_8, x_3*x_5-x_2*x_6+x_0*x_8+x_1*x_8-x_5*x_8, x_1*x_5-x_0*x_6+x_0*x_7+x_1*x_7-x_5*x_7, x_1*x_2-x_0*x_3+x_0*x_4+x_1*x_4-x_2*x_7+x_0*x_8);", "toGrass X", "show oo"},
 SeeAlso => {(toGrass,GushelMukaiFourfold), (symbol ===>, EmbeddedProjectiveVariety, EmbeddedProjectiveVariety)}}
+
+document {Key => {toDualFourfold, (toDualFourfold, EmbeddedProjectiveVariety, EmbeddedProjectiveVariety), (toDualFourfold, EmbeddedProjectiveVariety)},
+Headline => "birational map from a Gushel-Mukai fourfold to a dual fourfold",
+Usage => "toDualFourfold(X,L)
+toDualFourfold X",
+Inputs => {"X" => EmbeddedProjectiveVariety => {"an ordinary Gushel-Mukai fourfold, for instance a ", TO GushelMukaiFourfold, " of ordinary type"}, "L" => EmbeddedProjectiveVariety => {"a line contained in ", TEX///$X$///, "; if it is omitted, a suitable line is chosen at random, which requires a finite coefficient field"}},
+Outputs => {RationalMap => {"a birational map from ", TEX///$X$///, " to a dual Gushel-Mukai fourfold, defined by quadrics, whose inverse is also defined by quadrics"}},
+PARA{"The line ", TEX///$L$///, " parametrizes a pencil of lines of ", TEX///$\mathbb{P}^4=\mathbb{P}(V_5)$///, " through a point ", TEX///$c$///, ". Suppose that the lines through ", TEX///$c$///, " parametrized by ", TEX///$X$///, " form two lines, one of which is ", TEX///$L$///, ". If ", TEX///$(V_6,V_5,A)$///, " are the Lagrangian data of ", TEX///$X$///, ", then ", TEX///$(V_6^\vee,c^\perp,A^\perp)$///, " are the Lagrangian data of a dual fourfold ", TEX///$X_c$///, ", and the construction of Proposition 4.13 in the paper ", HREF{"https://arxiv.org/abs/1510.05448","Gushel-Mukai varieties: classification and birationalities"}, ", by O. Debarre and A. Kuznetsov, gives a birational map from ", TEX///$X$///, " to ", TEX///$X_c$///, ". This function computes this map explicitly and checks that it is inverse to the quadratic map in the opposite direction. The target is returned without a marked surface, together with its embedding into ", TEX///$\mathbb{G}(1,4)$///, ", so that the function can be applied to it again. If ", TEX///$X$///, " is a special fourfold of discriminant ", TEX///$d\equiv 2$///, " mod 8, the period of ", TEX///$X_c$///, " lies in the other of the two divisors of discriminant ", TEX///$d$///, "."},
+EXAMPLE {"X = specialFourfold surface({3,1},GG(ZZ/33331,1,4),(5,3));", "describe X", "f = toDualFourfold X;", "Y = target f", "p = point X;", "assert((inverse f) f p == p)"},
+SeeAlso => {(toGrass, EmbeddedProjectiveVariety), LagrangianData}}
+
+document {Key => {LagrangianData, lagrangianData, (lagrangianData, EmbeddedProjectiveVariety), (matrix, LagrangianData)},
+Headline => "Lagrangian data of a Gushel-Mukai fourfold",
+Usage => "lagrangianData X
+matrix lagrangianData X",
+Inputs => {"X" => EmbeddedProjectiveVariety => {"an ordinary Gushel-Mukai fourfold, for instance a ", TO GushelMukaiFourfold, " of ordinary type"}},
+Outputs => {LagrangianData => {"the Lagrangian data ", TEX///$(V_6,V_5,A)$///, " of ", TEX///$X$///}},
+PARA{"Write ", TEX///$X$///, " as the intersection of ", TEX///$G=\mathbb{G}(1,\mathbb{P}(V_5))\subset\mathbb{P}(U)$///, ", where ", TEX///$U=\bigwedge^2V_5$///, ", with a hyperplane ", TEX///$\omega^tw=0$///, " and a quadric ", TEX///$w^tQw=0$///, ", and let ", TEX///$V_6=V_5\oplus\langle e\rangle$///, ". In ", TEX///$\bigwedge^3V_6=(e\wedge U)\oplus U^\vee$///, " the Lagrangian subspace associated with ", TEX///$X$///, " is ", TEX///$A=\{(w,-Qw+\mu\omega)\mid \omega^tw=0\}$///, ", see Theorem 3.2 in ", HREF{"https://doi.org/10.4171/EMSS/125","Gushel-Mukai varieties"}, ", by O. Debarre. The period of ", TEX///$X$///, " depends only on ", TEX///$A$///, " up to projectivities of ", TEX///$\mathbb{P}(V_6)$///, ", and these Lagrangian subspaces form a space of dimension ", TEX///$55-35=20$///, ", an open subset of the period domain. Thus ", TEX///$A$///, " represents the image of ", TEX///$X$///, " in the period domain, see ", TO (parameterCount, LagrangianData), "."},
+PARA{"The function ", TT "matrix", " returns a ", TEX///$20\times 10$///, " matrix whose columns span ", TEX///$A$///, ", in the basis of the vectors ", TEX///$e_i\wedge e_j\wedge e_k$///, ", ", TEX///$0\le i<j<k\le 5$///, ", in lexicographic order, where ", TEX///$V_5=\langle e_0,\ldots,e_4\rangle$///, " and ", TEX///$e=e_5$///, "."},
+EXAMPLE {"X = specialFourfold surface({3,1},GG(ZZ/33331,1,4),(5,3));", "L = lagrangianData X", "A = matrix L;", "rank A"},
+SeeAlso => {(parameterCount, LagrangianData), toDualFourfold}}
+
+undocumented{(toString, LagrangianData), (net, LagrangianData), (texMath, LagrangianData)}
+
+document {Key => {(parameterCount, LagrangianData)},
+Headline => "count of parameters in the period domain of GM fourfolds",
+Usage => "parameterCount L",
+Inputs => {"L" => LagrangianData => {"the Lagrangian data of an ordinary ", TO GushelMukaiFourfold, " ", TEX///$X$///, " containing a surface ", TEX///$S$///, ", where ", TEX///$Y$///, " is the del Pezzo fivefold containing ", TEX///$X$///}},
+Outputs => {ZZ => {"an upper bound for the codimension in the period domain of the image of the locus of GM fourfolds that contain a surface belonging to the same irreducible component of the Hilbert scheme of ", TEX///$Y$///, " that contains ", TEX///$[S]$///}, Sequence => {"a pair of integers ", TEX///$(\dim\mathcal{Q}_S,\bar\kappa)$///, " explained below"}},
+PARA{"The function first calls ", TO (parameterCount, GushelMukaiFourfold), ", which checks in particular that ", TEX///$h^1(N_{S/Y})=0$///, " and that ", TEX///$S$///, " lies on the expected number of quadrics of ", TEX///$Y$///, ". Keeping the hyperplane of ", TEX///$X=Y\cap Q$///, " fixed, which is no loss of generality, the first-order deformations of ", TEX///$X$///, " containing a deformation of ", TEX///$S$///, " are given by the quadrics ", TEX///$Q'$///, " with ", TEX///$Q'|_S=-\nu(Q)$///, " for some ", TEX///$\nu\in H^0(N_{S/Y})$///, ". They form a space ", TEX///$\mathcal{Q}_S$///, " of dimension ", TEX///$45-c$///, ", where ", TEX///$c$///, " is the first output of ", TT "parameterCount X", ". By the formula recalled in ", TO LagrangianData, ", the derivative of ", TEX///$A$///, " in the direction ", TEX///$Q'$///, " is the symmetric form induced by ", TEX///$Q'$///, " on ", TEX///$A$///, ". The integer ", TEX///$\bar\kappa$///, " is the dimension of the span of these forms and of the tangent space to the orbit of ", TEX///$A$///, " under ", TEX///$PGL(V_6)$///, ", which has dimension 35, inside the 55-dimensional space of symmetric forms on ", TEX///$A$///, ". Thus the image of the family in the period domain has dimension at least ", TEX///$\bar\kappa-35$///, ", and the first output is ", TEX///$20-(\bar\kappa-35)=55-\bar\kappa$///, "."},
+PARA{"In the following example the fourfolds containing a cubic scroll form a divisor in the moduli space, and their image in the period domain is a divisor."},
+EXAMPLE {"G = GG(ZZ/33331,1,4);", "S = (schubertCycle({2,0},G) * random({{1},{1}},0_G))%G", "X = gushelMukaiFourfold S;", "parameterCount(lagrangianData X,Verbose=>true)"},
+PARA{"For the fourfolds ", TT "specialFourfold \"GM-31\"", " and ", TT "specialFourfold \"GM-34\"", " this function returns 1, while ", TO (parameterCount, GushelMukaiFourfold), " returns 2 and 5, respectively. So these families are not divisors in the moduli space, but their images in the period domain are divisors."},
+SeeAlso => {(parameterCount, GushelMukaiFourfold), LagrangianData}}
 
 undocumented{(cycleClass, GushelMukaiFourfold)}
 
@@ -130,6 +168,7 @@ Inputs => {"S" => EmbeddedProjectiveVariety, "X" => EmbeddedProjectiveVariety =>
 Outputs => {{"a count of parameters to estimate the dimensions of the corresponding Hilbert schemes"}},
 PARA{"See ",TO (parameterCount, CubicFourfold)," and ", TO (parameterCount, GushelMukaiFourfold)," for more precise applications of this function."},
 PARA{"For Verra fourfolds, see ", TO (parameterCount, VerraFourfold), "."},
+PARA{"For the image of a family of GM fourfolds in the period domain, see ", TO (parameterCount, LagrangianData), "."},
 PARA{"The following calculation shows that the family of complete intersections of three quadrics in ",TEX///$\mathbb{P}^5$///," containing a rational normal quintic curve has codimension 1 in the space of all such complete intersections."},
 EXAMPLE {"K = ZZ/33331; S = PP_K^(1,5);", "X = random({{2},{2},{2}},S);", "parameterCount(S,X,Verbose=>true)"},
 SeeAlso => {(parameterCount, CubicFourfold), (parameterCount, GushelMukaiFourfold), normalSheaf}}
@@ -152,7 +191,7 @@ Outputs => {ZZ => {"an upper bound for the codimension in the moduli space of GM
 PARA{"This function implements a parameter count explained in the paper ", HREF{"https://arxiv.org/abs/2002.07026", "On some families of Gushel-Mukai fourfolds"}, "."},
 PARA{"Below, we show that the closure of the locus of GM fourfolds containing a cubic scroll has codimension at most one (hence exactly one) in the moduli space of GM fourfolds."},
 EXAMPLE {"G = GG(ZZ/33331,1,4);", "S = (schubertCycle({2,0},G) * random({{1},{1}},0_G))%G", "X = gushelMukaiFourfold S;", "parameterCount(X,Verbose=>true)", "discriminant X"},
-SeeAlso => {(parameterCount, CubicFourfold), normalSheaf}}
+SeeAlso => {(parameterCount, CubicFourfold), (parameterCount, LagrangianData), normalSheaf}}
 
 document {Key => {normalSheaf, (normalSheaf, EmbeddedProjectiveVariety), (normalSheaf, EmbeddedProjectiveVariety, EmbeddedProjectiveVariety)},
 Headline => "normal sheaf of a subvariety",
@@ -337,15 +376,28 @@ EXAMPLE {
 "Y = verraFourfold T';",
 "describe Y",
 "surface({[1,2],3:(0,1)},ZZ/33331,ambient=>{2,3})"},
-SeeAlso => {(legacyRationalMap,PolynomialRing,List),(gushelMukaiFourfold,Array,Array),(verraFourfold, MultiprojectiveVariety)}}
+SeeAlso => {(legacyRationalMap,PolynomialRing,List),(gushelMukaiFourfold,Array,Array),(verraFourfold, MultiprojectiveVariety),(surface, VisibleList, GrassmannianVariety, VisibleList)}}
+
+document {
+Key => {(surface, VisibleList, GrassmannianVariety, VisibleList), (surface, VisibleList, GrassmannianVariety), (surface, VisibleList, GrassmannianVariety, VisibleList, Option), (surface, VisibleList, GrassmannianVariety, Option)},
+Headline => "get a rational surface in a Grassmannian of lines",
+Usage => "surface(L,G,(a,b))
+surface(L,G)",
+Inputs => {"L" => VisibleList => {"a linear system of plane curves, given as in ", TO2{(surface,List),"surface"}, ", that is, either ", TT"{e,i1,i2,...}", " or ", TT"{[e],m1,m2,...}"}, "G" => GrassmannianVariety => {"the Grassmannian ", TEX///$\mathbb{G}(1,n)$///, " of lines in ", TEX///$\mathbb{P}^n$///, ", with ", TEX///$n\geq 3$///}, "(a,b)" => VisibleList => {"a pair of nonnegative integers, the class ", TEX///$a\,\sigma_{n-1,n-3}+b\,\sigma_{n-2,n-2}$///, " of the surface; if omitted, ", TEX///$b=g+1$///, ", where ", TEX///$g$///, " is the sectional genus of the surface"}},
+Outputs => {EmbeddedProjectiveVariety => {"a surface ", TEX///$S\subset\mathbb{G}(1,n)$///, " of the given class, which is the blow-up of the plane at the base points of ", TT"L", " embedded by the linear system ", TT"L"}},
+PARA{"Here ", TEX///$a+b$///, " must be the degree of the surface, and ", TEX///$b$///, " is the number of lines of the surface contained in a general hyperplane of ", TEX///$\mathbb{P}^n$///, ". The Plücker coordinates ", TEX///$p_{0,1},\ldots,p_{0,n}$///, " of the map from the plane are taken among the curves of ", TT"L", " passing through ", TEX///$b$///, " additional points, and the other coordinates are obtained by solving the Plücker relations, which are linear in them. The additional points are general if ", TEX///$b>g$///, ", while if ", TEX///$b=g$///, " the last one is taken on the adjoint curve through the others, which requires curves of degree at least 4. For ", TEX///$0<b<g$///, " the additional points must be in special position, and a different construction is used: the surface is given by ", TEX///$n+1$///, " general sections ", TEX///$u_0,\ldots,u_n$///, " of the cokernel ", TEX///$E$///, " of a map ", TEX///$\varphi\colon\mathcal{O}(B_0)\to\mathcal{O}(B_1)\oplus\mathcal{O}(B_2)\oplus\mathcal{O}(B_3)$///, ", twisted down at the double base points of ", TT"L", ", and its Plücker coordinates are the minors ", TEX///$\det(\varphi,u_i,u_j)$///, ". The line bundles are chosen, as balanced as possible, so that ", TEX///$E$///, " has the required Chern classes, and the base points of multiplicity other than two are shared among the ", TEX///$B_k$///, "."},
+PARA{"It is checked that the image is a surface with the expected degree, sectional genus, holomorphic and topological Euler characteristics, so that no curve is contracted, and that its class is the given one. With the option ", TT"Verbose=>true", " the main steps of the construction are shown. When ", TEX///$n=4$///, " and the surface spans at most a ", TEX///$\mathbb{P}^8$///, ", the function ", TO specialFourfold, " gives a random Gushel-Mukai fourfold containing it, see ", TO2{(gushelMukaiFourfold, EmbeddedProjectiveVariety),"gushelMukaiFourfold"}, "."},
+EXAMPLE {"G = GG(ZZ/33331,1,4);", "S = surface({3,1},G,(5,3),Verbose=>true);", "X = specialFourfold S;", "describe X"},
+SeeAlso => {(surface, List), (gushelMukaiFourfold, EmbeddedProjectiveVariety)}}
 
 document {Key => {unirationalParametrization, (unirationalParametrization, CubicFourfold), (unirationalParametrization, CubicFourfold, EmbeddedProjectiveVariety), (unirationalParametrization, GushelMukaiFourfold), (unirationalParametrization, HodgeSpecialFourfold)},
 Headline => "unirational parametrization",
 Usage => "unirationalParametrization X",
-Inputs => {"X" => CubicFourfold => {"or ", ofClass GushelMukaiFourfold}},
+Inputs => {"X" => CubicFourfold => {"or ", ofClass GushelMukaiFourfold, " of ordinary type"}},
 Outputs => {RationalMap => {"a rational map of degree 2 from ",TEX///$\mathbb{P}^4$///," to ",TEX///$X$///}},
-PARA{"The degree of the forms defining the returned map is 10 in the case of cubic fourfolds, and 26 in the case of GM fourfolds."},
+PARA{"The degree of the forms defining the returned map is 10 in the case of cubic fourfolds, and 14 in the case of GM fourfolds. For a GM fourfold ", TEX///$X$///, ", the map sends a point ", TEX///$p$///, " of the sigma-quadric surface of ", TEX///$X$///, ", together with a line through ", TEX///$p$///, " in the del Pezzo fivefold containing ", TEX///$X$///, ", to the second point of intersection of the line with ", TEX///$X$///, "."},
 EXAMPLE {"K = ZZ/10000019; S = PP_K^(2,2); -- Veronese surface;", "X = cubicFourfold S;", "f = unirationalParametrization X;", "degreeSequence f", "degree(f,Strategy=>\"random point\")"},
+EXAMPLE {"Y = gushelMukaiFourfold(\"cubic scroll\",ZZ/33331);", "g = unirationalParametrization Y;", "degreeSequence g"},
 SeeAlso => {(parametrize, HodgeSpecialFourfold), (parametrize, MultiprojectiveVariety)}}
 
 document {Key => {(parametrize, HodgeSpecialFourfold)},
@@ -359,12 +411,13 @@ EXAMPLE {"Y = specialFourfold \"tau-quadric\";", "psi = parametrize Y;", "descri
 EXAMPLE {"Z = specialFourfold \"plane in PP^7\";", "eta = parametrize Z;", "describe eta"},
 SeeAlso => {unirationalParametrization, (parametrize,MultiprojectiveVariety)}}
 
-document {Key => {fromOrdinaryToGushel, (fromOrdinaryToGushel, GushelMukaiFourfold)},
-Headline => "try to deform to a fourfold of Gushel type",
-Usage => "fromOrdinaryToGushel X",
-Inputs => {"X" => GushelMukaiFourfold => {"a fourfold of ordinary type"}},
-Outputs => {GushelMukaiFourfold => {"a fourfold of Gushel type, a deformation of ",TT"X"}},
-EXAMPLE {"X = gushelMukaiFourfold \"quintic del Pezzo surface\";", "singularLocus ambientFivefold X", "X' = fromOrdinaryToGushel X;", "support singularLocus ambientFivefold X'"}}
+document {Key => {gushelFourfold, (gushelFourfold, GushelMukaiFourfold)},
+Headline => "random fourfold of Gushel type containing the same surface",
+Usage => "gushelFourfold X",
+Inputs => {"X" => GushelMukaiFourfold => {"a fourfold of ordinary type, whose surface spans at most a ", TEX///$\mathbb{P}^7$///}},
+Outputs => {GushelMukaiFourfold => {"a fourfold of Gushel type containing a surface isomorphic to the surface of ",TT"X"}},
+PARA{"The surface of ", TT"X", " is contained in a linear section ", TEX///$M=\mathbb{G}(1,4)\cap\mathbb{P}^7$///, " of the ambient fivefold of ", TT"X", ". If ", TEX///$M$///, " is smooth, the output is a random quadric section of the cone over ", TEX///$M$///, " containing a general hyperplane section of the cone over the surface. A fourfold of Gushel type is returned unchanged."},
+EXAMPLE {"X = specialFourfold \"GM-5\";", "singularLocus ambientFivefold X", "X' = gushelFourfold X;", "support singularLocus ambientFivefold X'"}}
 
 document {Key => {associatedK3surface, [associatedK3surface, Strategy], building},
 Headline => "K3 surface associated to a rational fourfold",
@@ -479,7 +532,7 @@ Usage => "Singular => true or false",
 PARA{"This option allows you to transfer part of the computation to Singular."},
 SeeAlso => {associatedK3surface}}
 
-document {Key => {mirrorFourfold, (mirrorFourfold, CubicFourfold), (mirrorFourfold, GushelMukaiFourfold), (mirrorFourfold, VerraFourfold), (mirrorFourfold, IntersectionOfThreeQuadricsInP7), (mirrorFourfold, HodgeSpecialFourfold), [mirrorFourfold, Strategy]},
+document {Key => {mirrorFourfold, (mirrorFourfold, CubicFourfold), (mirrorFourfold, GushelMukaiFourfold), (mirrorFourfold, VerraFourfold), (mirrorFourfold, HodgeSpecialFourfold), [mirrorFourfold, Strategy]},
 Headline => "associated fourfold to a rational cubic, GM, or Verra fourfold",
 Usage => "mirrorFourfold X",
 Inputs => {"X" => CubicFourfold => {"or ", ofClass GushelMukaiFourfold, ", or ", ofClass VerraFourfold}},
@@ -500,7 +553,7 @@ SeeAlso => {(store, HodgeSpecialFourfold)}}
 document {Key => {HodgeSpecialFourfold},
 Headline => "the class of all Hodge-special fourfolds",
 PARA{"An object of the class ", TO HodgeSpecialFourfold, " is basically represented by a pair ", TEX///(S,X)///, ", where ", TEX///$X$///, " is a fourfold and ", TEX///$S$///, " is a surface contained in ", TEX///$X$///,". Such objects are created by the function ",TO specialFourfold,"."},
-SeeAlso => {specialFourfold, CubicFourfold, GushelMukaiFourfold, IntersectionOfThreeQuadricsInP7, VerraFourfold}}
+SeeAlso => {specialFourfold, CubicFourfold, GushelMukaiFourfold, VerraFourfold}}
 
 document {Key => {(check, ZZ, CongruenceOfCurves), (check, CongruenceOfCurves)},
 Headline => "check that a congruence of curves is well-defined",
@@ -509,11 +562,6 @@ Inputs => {"n" => ZZ => {"(optional with default value 5)"}, "f" => CongruenceOf
 Outputs => {CongruenceOfCurves => {"the same object passed as input, but an error is thrown if the congruence fails when ",TO2{(symbol SPACE, CongruenceOfCurves, EmbeddedProjectiveVariety),"evaluated"}," on ",TT"n"," random points."}}}
 
 undocumented {(symbol ?, HodgeSpecialFourfold, HodgeSpecialFourfold)}
-
-document {Key => {IntersectionOfThreeQuadricsInP7},
-Headline => "the class of all special intersections of three quadrics in P^7",
-PARA {"This is a subtype of the ",TO HodgeSpecialFourfold," type."},
-SeeAlso => {specialFourfold}}
 
 document {Key => {VerraFourfold},
 Headline => "the class of all special Verra fourfolds",
@@ -632,7 +680,7 @@ document {Key => {(polarizedK3surface, VerraFourfold)},
 Headline => "polarized K3 surface associated to a rational Verra fourfold",
 Usage => "E = polarizedK3surface X",
 Inputs => {"X" => VerraFourfold => {"containing a surface ", TEX///$S$///, " which is a rational section of one of the two ", TO2{quadricFibrations,"quadric fibrations"}, " of ", TEX///$X$///}},
-Outputs => {"E" => {"the K3 surface associated to ", TEX///$X$///, ", together with a lattice polarization of rank 2"}},
+Outputs => {"E" => Nothing => {"the K3 surface associated to ", TEX///$X$///, ", together with a lattice polarization of rank 2"}},
 PARA {"As for ", TO2{(polarizedK3surface, DoublySpecialCubicFourfold), "doubly special cubic fourfolds"}, ", the computation is done in two stages: the first call computes the K3 surface, as in ", TO (associatedK3surface, VerraFourfold), ", and the second one computes the lattice polarization."},
 PARA {"The lattice is spanned by the hyperplane class of the K3 surface and by the class of a curve obtained from the surface ", TEX///$U$///, ": either a special curve found on ", TEX///$U$///, " during the first stage (strategy ", TT "\"SpecialCurve\"", ", the default, when such a curve is available), or the curve of genus 2 on ", TEX///$U$///, " corresponding to the preimage of a general line of ", TEX///$\mathbb{P}^2$///, " via the restriction to ", TEX///$S$///, " of the quadric fibration (strategy ", TT "\"Genus2Curve\"", "). The determinant of the lattice is compared with the opposite of the ", TO2{(discriminant, VerraFourfold), "discriminant"}, " of ", TEX///$X$///, ". The strategies for the first stage, and the way to combine them with those for the second stage, are the same as for doubly special cubic fourfolds, while the option ", TO FanoMapType, " is not available."},
 EXAMPLE {"X = verraFourfold surface({[1,2]},ZZ/65521);", "E = polarizedK3surface(X, Verbose=>true)", "polarizedK3surface(E, Verbose=>true)", "latticePolarization E", "discriminant X"},
@@ -651,21 +699,23 @@ SeeAlso => {(parameterCount, HodgeSpecialFourfold), (parameterCount, GushelMukai
 
 undocumented {(describe, VerraFourfold)}
 
-document {Key => {associatedHorikawaSurface, (associatedHorikawaSurface, IntersectionOfThreeQuadricsInP7), [associatedHorikawaSurface, Strategy]},
-Headline => "Horikawa surface associated to a rational complete intersection of three quadrics in P^7 or hypersurface of bidegree (2,2) in P^2 x P^3",
+document {Key => {associatedHorikawaSurface, [associatedHorikawaSurface, Strategy]},
+Headline => "Horikawa surface associated to a hypersurface of bidegree (2,2) in P^2 x P^3 or to a rational complete intersection of three quadrics in P^7",
 Usage => "E = associatedHorikawaSurface X",
-Inputs => {"X" => IntersectionOfThreeQuadricsInP7 => {"containing a surface ", TEX///$S\subset Y$///," that admits a ",TO2{CongruenceOfCurves,"congruence"}," of ",TEX///$(2e-1)$///,"-secant curves of degree ",TEX///$e$///," inside the ",TO2{ambientFivefold,"ambient fivefold"}," ",TEX///$Y$///," of the fourfold ",TEX///$X$///}},
-Outputs => {"E" => {"the (minimal) Horikawa surface associated to ",TEX///$X$///}},
-Consequences => {{{TT"building E"," will return the following four objects:"}, UL{{"the dominant ",TO2{RationalMap,"rational map"}," ",TEX///$\mu:Y\dashrightarrow W$///," defined by the linear system of hypersurfaces of degree ",TEX///$2e-1$///," having points of multiplicity ",TEX///$e$///," along ",TEX///$S$///,";"}, {"the ",TO2{EmbeddedProjectiveVariety,"surface"}," ",TEX///$U\subset W$///," determining the inverse map of the restriction of ",TEX///$\mu$///," to ",TEX///$X$///,";"}, {"the ",TO2{List,"list"}," of the exceptional curves on the surface ",TEX///$U$///,";"}, {"a ",TO2{RationalMap,"rational map"}," of degree 1 from the surface ",TEX///$U$///," to the minimal Horikawa surface ",TEX///$\widetilde{U}$///,"."}}}},
-PARA {"For more details, see the paper ",HREF{"https://arxiv.org/abs/2312.01773","On complete intersections of three quadrics in P^7"},"."},
-PARA {"The function applies also to a hypersurface ",TEX///$X$///," of bidegree ",TEX///$(2,2)$///," in ",TEX///$\mathbb{P}^2\times\mathbb{P}^3$///," (see ",TO specialFourfold,") containing a surface ",TEX///$S$///," which is a rational section of the quadric surface fibration over ",TEX///$\mathbb{P}^2$///,". In this case no Fano map is used. The output is the double plane ",TEX///$Y=\{w^2=\det A(x)\}\subset\mathbb{P}(1,1,1,4)$///,", the canonical model of the Horikawa surface, where ",TEX///$A(x)$///," is the symmetric matrix of the quadric fibres. The output carries the lattice spanned by the classes ",TEX///$D=K_Y$///," and ",TEX///$A$///,", where ",TEX///$A$///," is the Plücker class of the lines through the point of ",TEX///$S$///," in the fibres; the lattice is shown by ",TO describe," (applied to ",TEX///$E$///," or to ",TEX///$X$///,"). Here ",TT"basis E"," returns a pair of curves ",TEX///$(C_D,C_A)$///,": ",TEX///$C_D$///," is the inverse image of a line of the plane and ",TEX///$C_A$///," is the curve of the lines through the point of ",TEX///$S$///," meeting a general line of ",TEX///$\mathbb{P}^3$///,". Moreover ",TT"map(E,a,b)"," is the rational map defined by the linear system ",TEX///$|aD+bA|$///,", and ",TT"E(a,b)"," is its image. The function ",TO building," is not available in this case."},
+Inputs => {"X" => HodgeSpecialFourfold => {"a hypersurface of bidegree ",TEX///$(2,2)$///," in ",TEX///$\mathbb{P}^2\times\mathbb{P}^3$///," containing a surface ",TEX///$S$///," which is a rational section of the quadric surface fibration over ",TEX///$\mathbb{P}^2$///,", or a complete intersection of three quadrics in ",TEX///$\mathbb{P}^7$///," containing a surface which admits a ",TO2{CongruenceOfCurves,"congruence"}," of secant curves, as explained below"}},
+Outputs => {"E" => {"the Horikawa surface associated to ",TEX///$X$///}},
+PARA {"For a hypersurface ",TEX///$X$///," of bidegree ",TEX///$(2,2)$///," in ",TEX///$\mathbb{P}^2\times\mathbb{P}^3$///," (see ",TO specialFourfold,"), no Fano map is used. The output is the double plane ",TEX///$Y=\{w^2=\det A(x)\}\subset\mathbb{P}(1,1,1,4)$///,", the canonical model of the Horikawa surface, where ",TEX///$A(x)$///," is the symmetric matrix of the quadric fibres. The output carries the lattice spanned by the classes ",TEX///$D=K_Y$///," and ",TEX///$A$///,", where ",TEX///$A$///," is the Plücker class of the lines through the point of ",TEX///$S$///," in the fibres; the lattice is shown by ",TO describe," (applied to ",TEX///$E$///," or to ",TEX///$X$///,"). Here ",TT"basis E"," returns a pair of curves ",TEX///$(C_D,C_A)$///,": ",TEX///$C_D$///," is the inverse image of a line of the plane and ",TEX///$C_A$///," is the curve of the lines through the point of ",TEX///$S$///," meeting a general line of ",TEX///$\mathbb{P}^3$///,". Moreover ",TT"map(E,a,b)"," is the rational map defined by the linear system ",TEX///$|aD+bA|$///,", and ",TT"E(a,b)"," is its image. For more details, see the paper ",HREF{"https://arxiv.org/abs/2612.36481","Rational surfaces in fourfolds of bidegree (2,2) and their associated double planes"},"."},
+EXAMPLE {"X = specialFourfold surface({[1,2],3:(0,1)},ZZ/33331,ambient=>{2,3});", "E = associatedHorikawaSurface X;", "describe X"},
+PARA {"The function applies also to a complete intersection ",TEX///$X$///," of three quadrics in ",TEX///$\mathbb{P}^7$///," containing a surface ",TEX///$S\subset Y$///," that admits a ",TO2{CongruenceOfCurves,"congruence"}," of ",TEX///$(2e-1)$///,"-secant curves of degree ",TEX///$e$///," inside the ",TO2{ambientFivefold,"ambient fivefold"}," ",TEX///$Y$///," of ",TEX///$X$///,". In this case the output is the minimal Horikawa surface, obtained as for ",TO associatedK3surface,", and ",TT"building E"," returns the following four objects:"},
+UL{{"the dominant ",TO2{RationalMap,"rational map"}," ",TEX///$\mu:Y\dashrightarrow W$///," defined by the linear system of hypersurfaces of degree ",TEX///$2e-1$///," having points of multiplicity ",TEX///$e$///," along ",TEX///$S$///,";"}, {"the ",TO2{EmbeddedProjectiveVariety,"surface"}," ",TEX///$U\subset W$///," determining the inverse map of the restriction of ",TEX///$\mu$///," to ",TEX///$X$///,";"}, {"the ",TO2{List,"list"}," of the exceptional curves on the surface ",TEX///$U$///,";"}, {"a ",TO2{RationalMap,"rational map"}," of degree 1 from the surface ",TEX///$U$///," to the minimal Horikawa surface ",TEX///$\widetilde{U}$///,"."}},
+PARA {"See also the paper ",HREF{"https://arxiv.org/abs/2312.01773","On complete intersections of three quadrics in P^7"},"."},
 EXAMPLE {"X = specialFourfold random({5:{1}},0_(PP_(ZZ/33331)^7));", "describe X", "E = associatedHorikawaSurface(X, Verbose=>true);", "describe X", "(mu,U,exCurves,f) = building E; ? mu", "assert(image f == E)"},
 SeeAlso => {associatedK3surface, detectCongruence}}
 
-document {Key => {beauvilleMap, (beauvilleMap, IntersectionOfThreeQuadricsInP7)},
+document {Key => {beauvilleMap},
 Headline => "construction of Beauville for complete intersections of three quadrics in P^7",
 Usage => "f = beauvilleMap X",
-Inputs => {"X" => IntersectionOfThreeQuadricsInP7},
+Inputs => {"X" => HodgeSpecialFourfold => {"a complete intersection of three quadrics in ", TEX///$\mathbb{P}^7$///}},
 Outputs => {"f" => RationalMap => {"a birational map from ",TEX///$X$///," to a fourfold ",TEX///$Y\subset\mathbb{P}^2\times\mathbb{P}^5$///," whose first projection ",TEX///$Y\to\mathbb{P}^2$///," is a quadric surface bundle"}},
 PARA{"Smooth intersections of three quadrics in ",TEX///$\mathbb{P}^7$///," are birational to quadric surface bundles over ",TEX///$\mathbb{P}^2$///," with discriminant curve of degree 8. This is a construction of Beauville; see e.g. Proposition 6 in the paper ",HREF{"https://www.intlpress.com/site/pub/files/_fulltext/journals/sdg/2017/0022/0001/SDG-2017-0022-0001-a009.pdf", "Intersections of three quadrics in P7"}, ", by B. Hassett, A. Pirutka, and Y. Tschinkel."},
 EXAMPLE {"X = specialFourfold random({5:{1}},0_(PP_(ZZ/33331)^7));", "f = beauvilleMap X;", "Y = target f;", "inverse f;", "first projectionMaps target f;"}}
@@ -716,6 +766,8 @@ Outputs => {DoublySpecialCubicFourfold => {"the same fourfold with the order of 
 EXAMPLE {"S = random({3:{1}},0_(PP_(ZZ/65521)^5));", "T = random S;", "X = specialFourfold (S & T);", "surfaces X", "Y = swap X;", "surfaces Y", "assert(X == Y)"},
 SeeAlso => {surfaces}}
 
+exampleIfEmptyArchive = L -> if not(isDirectory examplesPath and any(readDirectory examplesPath, f -> match("\\.dat$",f))) then EXAMPLE L else EXAMPLE PRE concatenate apply(#L, i -> "i" | (toString(i+1)) | " : " | L#i | newline | newline);
+
 document {Key => {example, (example, String), (example, ZZ), (example, String, ZZ), (example, ZZ, ZZ)},
 Headline => "retrieve a stored fourfold example",
 Usage => "example name"|newline|"example(name,n)",
@@ -723,7 +775,7 @@ Inputs => {"name" => String => {"the name assigned when the example was stored"}
 Outputs => {HodgeSpecialFourfold => {"a fourfold previously stored with ",TO2{(store,HodgeSpecialFourfold,String),"store"},"."}},
 PARA {"This function retrieves a fourfold previously stored with ",TO2{(store,HodgeSpecialFourfold,String),"store"},TT"(X,name)",". The local archive of stored examples may be inspected and managed through ",TO localExamplesArchive,TT"()","."},
 PARA {"The optional argument ",TT"n"," is only needed when the same name is used by stored examples of different fourfold types. Its values correspond to the following fourfold types: doubly special cubic fourfolds (",TEX///$n=0$///,"), cubic fourfolds (",TEX///$n=1$///,"), Gushel-Mukai fourfolds (",TEX///$n=2$///,"), intersections of three quadrics in ",TEX///$\mathbb{P}^7$///," (",TEX///$n=3$///,"), Verra fourfolds (",TEX///$n=4$///,"), hypersurfaces of bidegree ",TEX///$(2,2)$///," in ",TEX///$\mathbb{P}^2\times\mathbb{P}^3$///," (",TEX///$n=5$///,"), and other Hodge-special fourfolds (",TEX///$n=6$///,")."},
-EXAMPLE {"X = specialFourfold \"DSCF-1\";","name = store X","X' = example name;","assert(describe X == describe X')"},
+exampleIfEmptyArchive {"X = specialFourfold \"DSCF-1\";","name = store X","X' = example name;","assert(describe X == describe X')"},
 PARA {"To suppress the informative messages displayed while loading an example, use the option ",TT"Verbose=>false","."},
 SeeAlso => {(store, HodgeSpecialFourfold, String), (toExternalString, HodgeSpecialFourfold), localExamplesArchive}}
 
@@ -733,7 +785,7 @@ Usage => "store(X,name)"|newline|"store X",
 Inputs => {"X" => HodgeSpecialFourfold,"name" => String => {"an optional name for the example"}},
 Outputs => {String => {"the name assigned to the stored example"}},
 PARA {"This function stores the fourfold ",TT"X"," so that it can later be retrieved with ",TO2{(example,String),"example"},TT"(name)",". When no name is specified, one is chosen automatically. Examples are created via ",TO2{(toExternalString,HodgeSpecialFourfold),"toExternalString"}," and stored in the directory '",TO2{applicationDirectory,TT"applicationDirectory/"},TT"SpecialFanoFourfoldsExamples/","'. The local archive may be inspected and managed through ",TO localExamplesArchive,TT"()",". Stored examples persist across Macaulay2 sessions and preserve some previously computed internal data of the original fourfold."},
-EXAMPLE {"X = specialFourfold random({3:{1}},0_(PP_(ZZ/65521)^5));","name = store X;","X' = example name;","assert(describe X == describe X')"},
+exampleIfEmptyArchive {"X = specialFourfold random({3:{1}},0_(PP_(ZZ/65521)^5));","name = store X;","X' = example name;","assert(describe X == describe X')"},
 SeeAlso => {(example, String), (store, String), (toExternalString, HodgeSpecialFourfold), localExamplesArchive}}
 
 document {Key => {localExamplesArchive},
@@ -745,7 +797,7 @@ PARA {"For a quick reference, ",TT"? A"," prints a summary of the main commands 
 PARA {"All examples currently available in the local examples archive may be exported with ",TT"export A",". This writes to the current directory a timestamped archive ",TT"ExamplesSFF_YYYY-MM-DD_hh-mm.tar.gz"," and returns its name. The exported archive also contains a file ",TT"welcome.m2",", which is run when the archive is imported: it displays the creation date of the archive and checks that the installed version of the package is recent enough for its examples."},
 PARA {"An archive ",TT"f"," may be imported with ",TT"importFrom(f,A)",", or equivalently with ",TT"store f",". Here ",TT"f"," is the name of a local .tar.gz file (the extension may be omitted), a URL pointing to such a file, or the special string ",TT"\"@\"",", which refers to the archive in the author's GitHub repository; remote archives are first downloaded. By default, importing an archive replaces the current contents of the local examples archive. To add the examples of a local archive to those already present instead, use ",TT"importFrom(f,A,KeepFiles=>true)",": an error is raised, and nothing is imported, if some example of the archive already exists in the local archive. This option is not available for remote archives."},
 PARA {"Examples may be removed from the local archive with ",TT"delete(X,A)",", ",TT"delete(name,n,A)",", or ",TT"delete(n,A)",". The latter deletes all examples of fourfold type ",TT"n",". The whole local examples archive may be cleared with ",TT"clean A","."},
-EXAMPLE {"A = localExamplesArchive()","? A","clean A","X = cubicFourfold \"quartic scroll\";","scan(4,i -> store(X,i)) -- storing four copies of X with numeric names","A","A_1 -- names of the stored cubic fourfolds","(X1,X2,X3) = (example 1,example 2,example 3); -- loading some of the examples","A","store X2 -- updating a loaded example","name = store specialFourfold(surface((4,6,1),(1,2,0)));","A","Y = example(name,Verbose=>false); -- loading another example","A","archive = export A","delete(X2,A) -- deleting a loaded example","importFrom(archive,A)","clean A","importFrom(archive,A,KeepFiles=>true)"},
+exampleIfEmptyArchive {"A = localExamplesArchive()","? A","clean A","X = cubicFourfold \"quartic scroll\";","scan(4,i -> store(X,i)) -- storing four copies of X with numeric names","A","A_1 -- names of the stored cubic fourfolds","(X1,X2,X3) = (example 1,example 2,example 3); -- loading some of the examples","A","store X2 -- updating a loaded example","name = store specialFourfold(surface((4,6,1),(1,2,0)));","A","Y = example(name,Verbose=>false); -- loading another example","A","archive = export A","delete(X2,A) -- deleting a loaded example","importFrom(archive,A)","clean A","importFrom(archive,A,KeepFiles=>true)"},
 SeeAlso => {(store, HodgeSpecialFourfold), (example, String), (store, String), (texTables, ZZ), updatePackage}}
 
 document {Key => {(store, String)},
@@ -778,7 +830,7 @@ Outputs => {Sequence => {"the output of ", TO texTables, " applied to all exampl
 PARA {"This method retrieves all examples of the specified type currently available in the local examples archive managed through ",TO localExamplesArchive,TT"()"," and generates summary tables for them."},
 PARA {"The correspondence between values of ", TT"n", " and fourfold types is as follows: 0 for doubly special cubic fourfolds, 1 for cubic fourfolds, 2 for Gushel-Mukai fourfolds, 3 for intersections of three quadrics in ", TEX///$\mathbb P^7$///, ", 4 for Verra fourfolds, 5 for hypersurfaces of bidegree ", TEX///$(2,2)$///, " in ", TEX///$\mathbb P^2\times\mathbb P^3$///, ", and 6 for other Hodge-special fourfold examples."},
 if findProgram("pdflatex", RaiseError => false) =!= null
-then EXAMPLE {"X = cubicFourfold surface((2,0),(1,0));",
+then exampleIfEmptyArchive {"X = cubicFourfold surface((2,0),(1,0));",
 "parameterCount X; polarizedK3surface polarizedK3surface X; -- compute and cache some data for X",
 "store X; -- store X in the local examples archive",
 "store X; -- store a second copy of X under a different name",

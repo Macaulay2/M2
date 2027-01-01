@@ -9,12 +9,11 @@ exceptionalCurves HodgeSpecialFourfold := o -> X -> (
     NumLines := o#"NumberLines";
     if NumLines =!= infinity then if not(instance(NumLines,ZZ) and NumLines >= 0) then error "option NumberLines expects a nonnegative integer";
     if NumLines === infinity then (
-        if member(recognize X,{"planeInPP7", "quarticScrollSurface", "oneNodalSepticDelPezzoSurfaceC26", "FarkasVerra", 3, "6NodalOcticSrollC38", 18, "gushel26''", "surf-5-6-2-nodal", "surf-4-3-1-external", "surf-7-1-9"}) then NumLines = 0;
-        if member(recognize X,{"surf-5-7-0-1", 17, 6, "mukai26''", "hyperplane section of a conic bundle over PP2"}) then NumLines = 1;
-        if recognize X === 1 then NumLines = 2;
-        if recognize X === "october2021-34'" then NumLines = 3;
-        if recognize X === "october2021-26''" then NumLines = 4;
-        if member(recognize X,{"quinticDelPezzoSurface", "C42", "october2021-20"}) then NumLines = 5;
+        if member(recognize X,{"planeInPP7", "quarticScrollSurface", "oneNodalSepticDelPezzoSurfaceC26", "FarkasVerra", "K3 surface of genus 8 with class (9,5)", "6NodalOcticSrollC38", "GM-V1-26", "gushel26''", "surf-5-6-2-nodal", "surf-4-3-1-external", "surf-7-1-9"}) then NumLines = 0;
+        if member(recognize X,{"surf-5-7-0-1", "GM-V1-24", "GM-V1-4", "mukai26''", "hyperplane section of a conic bundle over PP2"}) then NumLines = 1;
+        if recognize X === "tau-quadric" then NumLines = 2;
+        if recognize X === "GM-V1-31" then NumLines = 4;
+        if member(recognize X,{"quinticDelPezzoSurface", "C42"}) then NumLines = 5;
         if recognize X === "C38Coble" then NumLines = 10;
     );
     a := degreeHypersurface X;
@@ -47,9 +46,9 @@ exceptionalCurves HodgeSpecialFourfold := o -> X -> (
     );
     if o.Verbose then << endl;
     local LL; local L;
-    if instance(NumLines,ZZ) and NumLines > 0 and member(recognize X,{"quinticDelPezzoSurface", 1}) then (
+    if instance(NumLines,ZZ) and NumLines > 0 and member(recognize X,{"quinticDelPezzoSurface", "tau-quadric"}) then (
         if o.Verbose then << "-- computing the " << NumLines << " exceptional lines as the top components of U ∩ U'" << endl;
-        L = interpolateTop(U*U',if recognize X === 1 then {2} else {3},Verbose=>o.Verbose,"Deep"=>2);
+        L = interpolateTop(U*U',if recognize X === "tau-quadric" then {2} else {3},Verbose=>o.Verbose,"Deep"=>2);
         if degree(U*U') =!= degree(L) then error "something went wrong";
     ) else if instance(NumLines,ZZ) and NumLines == 1 and recognize X === "mukai26''" then (
         if o.Verbose then << "-- computing the " << NumLines << " exceptional line" << " as one of the top components of U ∩ U'" << endl;
@@ -73,7 +72,7 @@ exceptionalCurves HodgeSpecialFourfold := o -> X -> (
     if degree((U*U')\L) != degree (U*U') - degree L then error "decomposition failed: multiplicity detected in exceptional lines (not currently supported)";
     if o.Verbose then << "-- computing the top components of (U ∩ U')\\{exceptional lines} via interpolation" << endl;
     local C;
-    if member(recognize X,{"quarticScrollSurface", "oneNodalSepticDelPezzoSurfaceC26", "FarkasVerra", "C38Coble", "C42", 17, "october2021-26''", "october2021-34'", "6NodalOcticSrollC38", 18, "mukai26''"})
+    if member(recognize X,{"quarticScrollSurface", "oneNodalSepticDelPezzoSurfaceC26", "FarkasVerra", "C38Coble", "C42", "GM-V1-24", "GM-V1-31", "6NodalOcticSrollC38", "GM-V1-26", "mukai26''"})
     then C = interpolateTop((U*U')\L,{2},Verbose=>o.Verbose,"Deep"=>2)
     else C = interpolateTop(2,(U*U')\L,Verbose=>o.Verbose,"Deep"=>3);
     U.cache#"exceptionalCurves" = (L%U,C%U)
@@ -448,7 +447,7 @@ contractionMap (EmbeddedProjectiveVariety,HodgeSpecialFourfold) := o -> (U,X) ->
     );
     -------------------------------------
     --- CubicFourfold and GMFourfold ----
-    if recognize X === 17 then (
+    if recognize X === "GM-V1-24" then (
         if o.Verbose then << "-- computing desingularization of U" << endl;
         f0 := rationalMap((support singularLocus U)_U,2,Dominant=>true);
         if o.Verbose then << "-- computing the map f from U to the minimal K3 surface of degree " << discriminant X << endl;
@@ -463,7 +462,7 @@ contractionMap (EmbeddedProjectiveVariety,HodgeSpecialFourfold) := o -> (U,X) ->
         if o.Verbose and (not isStandardK3surface image f) then << "-- warning: invariant mismatch for standard K3 surface" << endl;
         return saveAndReturnMap(f,U);
     );
-    if recognize X === 1 then (
+    if recognize X === "tau-quadric" then (
         f = mapFromExceptionalCurves(U,Verbose=>o.Verbose,"Normalization"=>false);
         f = rationalMap(f,Dominant=>true);
         if o.Verbose then << "-- computing normalization of the surface image" << endl;
@@ -480,7 +479,7 @@ contractionMap (EmbeddedProjectiveVariety,HodgeSpecialFourfold) := o -> (U,X) ->
         f = mapFromExceptionalCurves(U,(1,1,3),Verbose=>o.Verbose,"Normalization"=>false,"TargetExpDim"=>genK3);
         return saveAndReturnMap(f,U);
     );
-    if recognize X === 3 then (
+    if recognize X === "K3 surface of genus 8 with class (9,5)" then (
         f = contractionWithoutNormalization(X,U,(1,0,0),genK3,o.Verbose);
         if f =!= null then return f;
         if withNorm then (
@@ -491,7 +490,7 @@ contractionMap (EmbeddedProjectiveVariety,HodgeSpecialFourfold) := o -> (U,X) ->
             return;
         );
     );
-    if member(recognize X,{"oneNodalSepticDelPezzoSurfaceC26", 18}) then (
+    if member(recognize X,{"oneNodalSepticDelPezzoSurfaceC26", "GM-V1-26"}) then (
         f = contractionWithoutNormalization(X,U,(1,1,if dim C == 1 then degree C else 0),genK3,o.Verbose);
         if f =!= null then return f;
         if withNorm then (

@@ -562,8 +562,8 @@ updatePackage (String,String,List) := (dir,baseURL,singleFilePkgs) -> (
     for F in singleFilePkgs do downloadSingleFile("",F);
     if member("SpecialFanoFourfolds", singleFilePkgs) then (
         makeDirectory(dir | "SpecialFanoFourfolds");
-        AuxF := {"AssociatedSurfaces", "CubicFourfolds", "DSCF", "FanoMaps", "HodgeSpecialFourfolds", "IntersectionOfThreeQuadrics", "tests", "Congruences", "docs", "examples", "GushelMukai", "mirrorFourfolds", "contractionMaps", "LatticePolarizations", "LatticePolarizedK3", "utils", "LatexTables", "VerraFourfolds", "Bidegree22Fourfolds"};
-        assert(#AuxF == 19);
+        AuxF := {"AssociatedSurfaces", "CubicFourfolds", "DSCF", "FanoMaps", "HodgeSpecialFourfolds", "IntersectionOfThreeQuadrics", "tests", "Congruences", "docs", "examples", "GushelMukai", "mirrorFourfolds", "contractionMaps", "LatticePolarizations", "LatticePolarizedK3", "utils", "LatexTables", "VerraFourfolds", "Bidegree22Fourfolds", "LagrangianData"};
+        assert(#AuxF == 20);
         for F in AuxF do downloadSingleFile("SpecialFanoFourfolds/",F);
     );
     if member("Cremona", singleFilePkgs) then (

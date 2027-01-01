@@ -114,6 +114,7 @@ specialFourfold (String,Ring) := o -> (str,K) -> (
         j := value substring(5,str);
         if instance(j,ZZ) then return exampleDSCFourfoldC8(j,K,Verbose=>o.Verbose);
     );
+    if match("^GM-[0-9]+$",str) then return exampleGMFourfold(value substring(3,str),K,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     try return gushelMukaiFourfold(str,K,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     try return cubicFourfold(str,K,NumNodes=>o.NumNodes,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     local X; local S;
@@ -142,6 +143,7 @@ specialFourfold (String,Ring) := o -> (str,K) -> (
 "general cubic 4-fold of discriminant 44",
 "cubic 4-fold of discriminant 48"
 *** GM fourfolds ***
+"GM-1","GM-2",...,"GM-39",
 "sigma-plane",
 "rho-plane",
 "tau-quadric",
@@ -152,9 +154,6 @@ specialFourfold (String,Ring) := o -> (str,K) -> (
 "1","2",...,"21",
 "nodal surface of degree 11 and genus 3 with class (7,4)",
 "surface of degree 11 and genus 3 with class (7,4)",
-"GM 4-fold of discriminant 26('')",
-"GM 4-fold of discriminant 28",
-"GM 4-fold of discriminant 34(')",
 "triple projection of K3 surface of degree 26"
 *** Complete intersections of 3 quadrics in PP^7 ***
 "plane in PP^7",
@@ -288,12 +287,9 @@ imageOfAssociatedMap = method();
 imageOfAssociatedMap HodgeSpecialFourfold := X -> (
     f := map X;
     if f#"idealImage" =!= null then return image f;
-    e := if X.cache#?(surface X,"label") then X.cache#(surface X,"label") else "not recognized yet";
-    if e === "quinticDelPezzoSurface" or e === "quarticScrollSurface" or e === "FarkasVerra" or e === "planeInPP7" then forceImage(f,image(f,2));
-    if e === "C42" then forceImage(f,image(f,3));
-    if instance(e,ZZ) and e >= 1 and e <= 21 and e != 3 and e != 21 then forceImage(f,image(f,2));
-    if instance(e,ZZ) and (e == 3 or e == 21) then forceImage(f,trim lift(kernel(map legacyRationalMap(f,Dominant=>2),SubringLimit=>1),ambient target f));
-    if member(e,{"gushel26''", "hyperplane section of a conic bundle over PP2", "surf-5-6-2-nodal"}) then forceImage(f,trim kernel(map f,SubringLimit=>1));
+    lab := if X.cache#?(surface X,"label") then X.cache#(surface X,"label") else "NotRecognized";
+    if lab === "C42" then forceImage(f,image(f,3))
+    else if lab === "FarkasVerra" or (lab =!= "NotRecognized" and numgens target f - 1 > 15) then forceImage(f,image(f,2));
     ch := char coefficientRing X;
     if (coefficientRing X === ZZ/ch and ch <= 65521) then image(f,"F4") else image f
 );
@@ -336,7 +332,13 @@ fourfoldID HodgeSpecialFourfold := X -> (
         );
         return;
     );
-    if instance(r,ZZ) then return r;
+    if instance(X,GushelMukaiFourfold) then (
+        if instance(r,String) and substring(0,6,r) === "GM-V1-" then (
+            v = value substring(6,recognize X);
+            if instance(v,ZZ) then return v;
+        );
+        return;
+    );
 );
 
 HodgeSpecialFourfold ? HodgeSpecialFourfold := (X,Y) -> (
@@ -592,14 +594,19 @@ surface (VisibleList,Ring,Option,Option) := (L,K,oN,oA) -> (
     return S;
 );
 
+numbersOfBasePoints = L -> (
+    if not (#L > 0 and instance(first L,Array)) then return toList L;
+    if #(first L) != 1 then error "expected [a], with a positive integer, as first entry of the list";
+    M := flatten apply(drop(toList L,1),x -> if instance(x,Sequence) then toList x else {x});
+    if not all(M,m -> instance(m,ZZ) and m >= 0) then error "expected nonnegative integers as multiplicities of the base points";
+    prepend(first first L,apply(max append(M,0),k -> number(M,m -> m == k+1)))
+);
+
 surfaceFromListedBasePoints = (L,K,numNodes,amb) -> (
     D := toSequence first L;
     if not (member(#D,{1,2}) and all(D,d -> instance(d,ZZ) and d >= 1)) then error "expected [d] or [d1,d2], with positive integers, as first entry of the list";
     M := flatten apply(drop(toList L,1),x -> if instance(x,Sequence) and (#D == 1 or all(x,y -> instance(y,Sequence))) then toList x else {x});
-    if #D == 1 then (
-        if not all(M,m -> instance(m,ZZ) and m >= 0) then error "expected nonnegative integers as multiplicities of the base points";
-        return surface(prepend(first D,apply(max append(M,0),k -> number(M,m -> m == k+1))),K,NumNodes=>numNodes,ambient=>amb);
-    );
+    if #D == 1 then return surface(numbersOfBasePoints L,K,NumNodes=>numNodes,ambient=>amb);
     if not all(M,p -> instance(p,Sequence) and #p == 2 and all(p,m -> instance(m,ZZ) and m >= 0)) then error "expected pairs of nonnegative integers as multiplicities of the base points";
     if numNodes =!= 0 then error "the option NumNodes is not available for surfaces in a product of projective spaces";
     if amb === null then amb = {2,2};
@@ -730,6 +737,7 @@ toExternalString HodgeSpecialFourfold := X -> (
         s = s | ";" | newline;
     );
     if X.cache#?(S,"parameterCount") then s = s | ///X.cache#(S,"parameterCount") = /// | toString X.cache#(S,"parameterCount") | ";" | newline;
+    if X.cache#?(S,"periodParameterCount") then s = s | ///X.cache#(S,"periodParameterCount") = /// | toString X.cache#(S,"periodParameterCount") | ";" | newline;
     if X.cache#?(S,"CustomParameterCount") then s = s | ///X.cache#(S,"CustomParameterCount") = /// | toString X.cache#(S,"CustomParameterCount") | ";" | newline;
     if X.cache#?(S,T,"parameterCount") then s = s | ///X.cache#(S,T,"parameterCount") = /// | toString X.cache#(S,T,"parameterCount") | ";" | newline;
     if S.cache#?("AssociatedMapFromFivefold",V) then (

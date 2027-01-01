@@ -16,7 +16,7 @@ texTables List := o -> L -> (
 );
 
 texTables ZZ := o -> n -> (
-    if n < 0 or n > 6 then error("invalid example type " | (toString n) | "; expected 0 (DoublySpecialCubicFourfold), 1 (CubicFourfold), 2 (GushelMukaiFourfold), 3 (IntersectionOfThreeQuadricsInP7), 4 (VerraFourfold), 5 (hypersurfaces of bidegree (2,2) in PP^2 x PP^3), or 6 (other HodgeSpecialFourfold examples)");
+    if n < 0 or n > 6 then error("invalid example type " | (toString n) | "; expected 0 (DoublySpecialCubicFourfold), 1 (CubicFourfold), 2 (GushelMukaiFourfold), 3 (complete intersections of three quadrics in PP^7), 4 (VerraFourfold), 5 (hypersurfaces of bidegree (2,2) in PP^2 x PP^3), or 6 (other HodgeSpecialFourfold examples)");
     A := select(availableExamples(), x -> first x === n);
     if #A == 0 then error "no examples of the specified type are available in the local examples archive";
     if o.Verbose then << "-- loading " << #A << " examples from the local examples archive..." << endl;

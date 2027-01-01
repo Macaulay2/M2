@@ -43,22 +43,19 @@ strIn := {"sigma-plane", "rho-plane", "tau-quadric"};
 strOut := "Special Gushel-Mukai fourfold of discriminant 10('')
 containing a plane
 whose class in G(1,4) is s_(3,1)
-Type: ordinary
-(case 6 of Table 1 in arXiv:2002.07026)
+Type: ordinary   {ID: 4}
 Special Gushel-Mukai fourfold of discriminant 12
 containing a plane
 whose class in G(1,4) is s_(2,2)
-Type: ordinary
-(case 9 of Table 1 in arXiv:2002.07026)
+Type: ordinary   {ID: 8}
 Special Gushel-Mukai fourfold of discriminant 10(')
 containing a surface of degree 2 and sectional genus 0
 cut out by 6 hypersurfaces of degrees 1^5 2^1 
 whose class in G(1,4) is s_(3,1)+s_(2,2)
 Type: ordinary
-(case 1 of Table 1 in arXiv:2002.07026)
 ";
 X = apply(strIn,gushelMukaiFourfold);
-assert(apply(X,x -> x.cache#(surface x,"label")) == {6, 9, 1});
+assert(apply(X,x -> x.cache#(surface x,"label")) == {"GM-V1-4", "GM-V1-8", "tau-quadric"});
 assert(concatenate apply(X,x -> toString describe x | newline) == strOut);
 Y = apply(X,x -> gushelMukaiFourfold(sub(ideal (toGrass x) surface x,ring target toGrass x),InputCheck=>0))
 assert all(Y,y -> not y.cache#?(surface y,"label"));
@@ -73,24 +70,21 @@ strOut := "Special Gushel-Mukai fourfold of discriminant 12
 containing a surface of degree 3 and sectional genus 0
 cut out by 7 hypersurfaces of degrees 1^4 2^3 
 whose class in G(1,4) is 2*s_(3,1)+s_(2,2)
-Type: ordinary
-(case 7 of Table 1 in arXiv:2002.07026)
+Type: ordinary   {ID: 5}
 Special Gushel-Mukai fourfold of discriminant 10('')
 containing a surface of degree 5 and sectional genus 1
 cut out by 8 hypersurfaces of degrees 1^3 2^5 
 whose class in G(1,4) is 3*s_(3,1)+2*s_(2,2)
-Type: ordinary
-(case 4 of Table 1 in arXiv:2002.07026)
+Type: ordinary   {ID: 2}
 Special Gushel-Mukai fourfold of discriminant 20
 containing a surface of degree 9 and sectional genus 2
 cut out by 19 hypersurfaces of degree 2
 whose class in G(1,4) is 6*s_(3,1)+3*s_(2,2)
-Type: ordinary
-(case 17 of Table 1 in arXiv:2002.07026)
+Type: ordinary   {ID: 24}
 ";
 X = apply(strIn,x -> clean gushelMukaiFourfold x);
 debug SpecialFanoFourfolds;
-assert(apply(X,recognize) == {7, 4, 17});
+assert(apply(X,recognize) == {"GM-V1-5", "GM-V1-2", "GM-V1-24"});
 assert(concatenate apply(X,x -> toString describe x | newline) == strOut);
 Y = apply(X,x -> gushelMukaiFourfold(sub(ideal (toGrass x) surface x,ring target toGrass x),InputCheck=>0))
 assert all(Y,y -> not y.cache#?(surface y,"label"));
@@ -140,9 +134,9 @@ S = schubertCycle({3,1},GG(ZZ/33331,1,4),Standard=>true);
 Y = gushelMukaiFourfold S;
 time g = parametrize Y;
 assert(degree(g,Strategy=>"random point") == 1 and target g === Y and dim ambient source g == 5 and dim source g == 4 and g#"inverse" =!= null);
--- time g = unirationalParametrization Y;
--- assert(# factor g == 1 and target g === Y and unique degrees ideal matrix first factor g == {{26}})
--- assert isSubset(g point source g,Y)
+time g = unirationalParametrization Y;
+assert(# factor g == 1 and target g === Y and unique degrees ideal matrix first factor g == {{14}})
+assert isSubset(g point source g,Y)
 ///
 
 TEST /// -- Test 6 (1/3) -- associated K3 surfaces
@@ -177,7 +171,7 @@ TEST /// -- Test 11 (2/2) -- detectCongruence
 use Grass(1,4,ZZ/33331);
 S31 = ideal(p_(3,4),p_(2,4),p_(1,4),p_(0,4),p_(2,3),p_(1,3),p_(1,2));
 Y = gushelMukaiFourfold(S31,InputCheck=>0);
-assert(not Y.cache#?(surface Y,"label")); Y.cache#(surface Y,"label") = 6;
+assert(not Y.cache#?(surface Y,"label")); Y.cache#(surface Y,"label") = "GM-V1-4";
 detectCongruence(Y,Verbose=>true);
 -- Y = gushelMukaiFourfold("18",ZZ/3331);
 -- detectCongruence Y;
@@ -204,35 +198,33 @@ assert(discriminant Y == 44 and last cycleClass Y == (6,3) and degree surface Y 
 TEST /// -- Test 14 -- gluing scrolls along curves
 debug SpecialFanoFourfolds
 S = surface({3,4,0,0},ambient=>6);
-for a in {(1,0),(2,0),(3,0),(4,0),(5,0),(5,1)} do (
-    (d,g) := a;
-    E := curvesOnSurface(S,d,g);
-    assert(#E>0);
-    for C in E do (
-        <<"(d,g) = "<<(d,g)<<", curve: "<< (? C) <<endl;
-        assert(degree C == d and sectionalGenus C == g);
-        B := glueScroll C;
-        assert(dim B == 3 and degree B == 3 and degrees B == {({1},1),({2},3)} and isSubset(C,S*B));
-        if g == 0 then (
-            B' := glueScroll' C;
-            assert(dim B' == 4 and degree B' == 4 and degrees B' == {({2},1),({3},3)} and isSubset(C,B'*S));
-        );
+for a in {((1,0),(1,{2,0,0})),((2,0),(1,{1,0,0})),((3,0),(1,{0,0,0})),((4,0),(2,{2,0,0})),((5,0),(2,{1,0,0})),((5,1),(3,{4,0,0}))} do (
+    (d,g) := first a;
+    C := S.cache#"takeCurve" last a;
+    assert(degree C == d and sectionalGenus C == g);
+    B := glueScroll C;
+    assert(dim B == 3 and degree B == 3 and degrees B == {({1},1),({2},3)} and isSubset(C,S*B));
+    if g == 0 then (
+        B' := glueScroll' C;
+        assert(dim B' == 4 and degree B' == 4 and degrees B' == {({2},1),({3},3)} and isSubset(C,B'*S));
     );
 );
-C = first curvesOnSurface(surface({3,3,0,0},ZZ/333331),6,0);
+C = (surface({3,3,0,0},ZZ/333331)).cache#"takeCurve" (2,{0,0,0});
 assert(dim C == 1 and degree C == 6 and sectionalGenus C == 0)
 B = glueScroll' C;
 assert(dim B == 4 and degree B == 4 and degrees B == {({2},1), ({3},3)} and isSubset(C,B) and isSubset(C,(ambientVariety C)*B))
 ///
 
-TEST /// -- Test 15
-debug SpecialFanoFourfolds
-L = takeGMsfromSurfaceInP6(surface({3,1,1,0},ambient=>6),InputCheck=>0,"Gluing"=>"cubic scroll",Degrees=>hashTable{1=>(1,1),2=>(19,infinity),3=>(0,0)});
-X = first L;
-assert(#L == 1 and discriminant X == 18 and last cycleClass X == (5,3))
--- L = takeGMsfromSurfaceInP6(surface({3,1,1,0},ambient=>6),InputCheck=>0,"Gluing"=>"quartic scroll",Degrees=>hashTable{1=>(1,1),2=>(19,infinity),3=>(0,0)});
--- X = first L;
--- assert(#L == 1 and discriminant X == 20 and last cycleClass X == (4,3))
+TEST /// -- Test 15 -- Gushel-Mukai fourfolds of given ID constructed from scratch
+debug SpecialFanoFourfolds;
+K = ZZ/33331;
+X = specialFourfold("GM-5",K);
+assert(instance(X,GushelMukaiFourfold) and fourfoldID X == 5)
+Y = gushelMukaiFourfold("GM-34",K);
+assert(fourfoldID Y == 34 and (surface Y).cache#"linear system on PP^2" == {3,1})
+S = surface({8,0,8,2},GG(K,1,4),(9,5));
+assert(degree S == 14 and sectionalGenus S == 7 and toString cycleClass S == "9*s_(3,1)+5*s_(2,2)")
+assert(try (gushelMukaiFourfold("GM-40",K); false) else true)
 ///
 
 TEST /// -- Test 16 -- new description for fourfolds in v.2.8
@@ -638,4 +630,53 @@ f = map(E,-1,1);
 assert(dim target f == 6 and isSubset(f point E,target f))
 assert(try (map(E,-2,1); false) else true)
 assert match("Associated Horikawa surface",toString net describe X)
+///
+
+TEST /// -- test 43 -- rational surfaces in Grassmannians of lines
+K = ZZ/33331;
+G = GG(K,1,4);
+S = surface({3,1},G,(5,3));
+assert(dim S == 2 and degree S == 8 and sectionalGenus S == 1 and isSubset(S,G) and S.cache#"linear system on PP^2" == {3,1})
+X = specialFourfold S;
+assert(instance(X,GushelMukaiFourfold) and discriminant X == 34 and last cycleClass X === (5,3) and (surface X).cache#"linear system on PP^2" == {3,1})
+T = surface({[4],8:1},G,(5,3));
+assert(degree T == 8 and sectionalGenus T == 3 and dim linearSpan T == 6 and T.cache#"linear system on PP^2" == {4,8})
+U = surface({2},G);
+assert(degree U == 4 and toString cycleClass U == "3*s_(3,1)+s_(2,2)")
+V = surface({3,1},GG(K,1,5));
+assert(dim V == 2 and degree V == 8 and dim ambient V == 14 and toString cycleClass V == "6*s_(4,2)+2*s_(3,3)")
+assert(try (surface({4,8},G,(6,2)); false) else true)
+assert(try (surface({3,1},G,(4,3)); false) else true)
+///
+
+TEST /// -- test 44 -- birational maps to dual Gushel-Mukai fourfolds
+debug SpecialFanoFourfolds
+setRandomSeed 0;
+X = gushelMukaiFourfold("cubic scroll",ZZ/33331);
+L = dualRandomLine X;
+assert(dim L == 1 and degree L == 1 and isSubset(L,X))
+f = toDualFourfold(X,L);
+Y = target f;
+assert(source f === X and dim Y == 4 and degree Y == 10)
+p = point X;
+assert((inverse f) f p == p)
+q = point Y;
+assert(f (inverse f) q == q)
+g = toDualFourfold Y;
+assert(dim target g == 4 and degree target g == 10)
+assert(try (toDualFourfold(X,random({{1},{1},{1},{1},{1},{1},{1}},0_(ambient X))); false) else true)
+///
+
+TEST /// -- test 45 -- Lagrangian data and count of parameters in the period domain
+setRandomSeed 0;
+X = gushelMukaiFourfold("cubic scroll",ZZ/33331);
+L = lagrangianData X;
+assert(L === lagrangianData X and rank matrix L == 10)
+assert(parameterCount L == (1,(44,54)))
+assert match("Parameter count in the period domain: 1 = 20 - \\(54 - 35\\)",toString net describe X)
+X' = value toExternalString X;
+assert(X'.cache#?(surface X',"periodParameterCount") and parameterCount lagrangianData X' == (1,(44,54)))
+Y = target toDualFourfold X;
+assert(rank matrix lagrangianData Y == 10)
+assert(try (parameterCount lagrangianData Y; false) else true)
 ///

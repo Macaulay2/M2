@@ -207,7 +207,7 @@ describe Bidegree22Fourfold := X -> (
                 else if c == 1 then "is a rational section of the quadric surface fibration over "
                 else "meets the generic fiber of the quadric surface fibration over ";
     secEnd := if c >= 2 then " in " | (toString c) | " points" else "";
-    (symb,texSymb) := if c == 1 then ("★ ","\\star\\ ") else ("☆ ","\\mathord{\\☆}\\ ");
+    (symb,texSymb) := if c == 1 then ("★ ","\\star\\ ") else ("☆ ","\\text{☆}\\ ");
     netDescr = netDescr || (symb | "The surface " | secDescr | "PP^2" | secEnd);
     texDescr = texDescr | newline | "\\\\&" | texSymb | "\\text{The surface " | secDescr | "}\\mathbb{P}^{2}\\text{" | secEnd | "}";
     if X.cache#?(S,"parameterCount") then (

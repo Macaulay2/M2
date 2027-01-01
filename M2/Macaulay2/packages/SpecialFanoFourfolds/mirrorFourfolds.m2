@@ -11,8 +11,8 @@ surfaceDeterminingInverseOfFanoMap HodgeSpecialFourfold := o -> X -> (
     Str := o.Strategy;
     if Str === null then (
         Str = "Interpolate";
-        if member(recognize X,{"planeInPP7", "quinticDelPezzoSurface", "quarticScrollSurface", 1, 6}) then Str = "Inverse";
-        if member(recognize X,{"C38Coble", "FarkasVerra", 3, 17, "october2021-26''", 18}) and char coefficientRing X <= 65521 then Str = "F4";
+        if member(recognize X,{"planeInPP7", "quinticDelPezzoSurface", "quarticScrollSurface", "tau-quadric", "GM-V1-4"}) then Str = "Inverse";
+        if member(recognize X,{"C38Coble", "FarkasVerra", "K3 surface of genus 8 with class (9,5)", "GM-V1-24", "GM-V1-31", "GM-V1-26", "GM-V1-34"}) and char coefficientRing X <= 65521 then Str = "F4";
     );
     mu := fanoMap X;
     if Str === "Inverse" then (
@@ -20,7 +20,7 @@ surfaceDeterminingInverseOfFanoMap HodgeSpecialFourfold := o -> X -> (
         muInv := inverse3(mu|X);
         if o.Verbose then << "-- inverse map computed: defined by forms of degree " << degreeOfDefiningForms muInv << endl << flush;
         if not X.cache#?"rationalParametrization" then X.cache#"rationalParametrization" = muInv;
-        Ui := projectiveVariety(if member(recognize X,{"planeInPP7", 1, 6}) then gens saturate ideal matrix muInv else matrix muInv);
+        Ui := projectiveVariety(if member(recognize X,{"planeInPP7", "tau-quadric", "GM-V1-4"}) then gens saturate ideal matrix muInv else matrix muInv);
         if not isSurfaceUknownToNotNeedRefining X then Ui = refineSurfaceU(Ui, o.Verbose);
         Ui.cache#"strategy for surface U" = Str;
         if o.Verbose then << "-- result: " << ? Ui << endl << flush;
@@ -45,7 +45,7 @@ surfaceDeterminingInverseOfFanoMap HodgeSpecialFourfold := o -> X -> (
         )
     );
     if recognize X === "NotRecognized" then U = interpolateTop(U,Verbose=>verbosityInterpolateTop(o.Verbose),cache=>true);
-    if member(recognize X,{"FarkasVerra", 1, "surf-5-6-2-nodal"}) then U = top U;
+    if member(recognize X,{"FarkasVerra", "tau-quadric", "surf-5-6-2-nodal"}) then U = top U;
     if recognize X === "surf-7-1-9" then (if o.Verbose then <<"-- removing cubic scroll component from surface"<<endl; U = U \ Fano Fano(1,U));
     if not isSurfaceUknownToNotNeedRefining X then U = refineSurfaceU(U, o.Verbose);
     U.cache#"strategy for surface U" = Str;

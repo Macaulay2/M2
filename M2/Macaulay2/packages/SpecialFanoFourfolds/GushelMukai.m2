@@ -58,6 +58,7 @@ gushelMukaiFourfold EmbeddedProjectiveVariety := o -> S -> (
         if S.cache#?"top" and (not T.cache#?"top") then (T.cache#"top" = j^^(S.cache#"top"); if top T == T then T.cache#"top" = T);
         if S.cache#?"singularLocus" and (not T.cache#?"singularLocus") then T.cache#"singularLocus" = j^^(S.cache#"singularLocus");
         if S.cache#?"euler" and (not T.cache#?"euler") then T.cache#"euler" = S.cache#"euler";
+        if S.cache#?"linear system on PP^2" and (not T.cache#?"linear system on PP^2") then T.cache#"linear system on PP^2" = S.cache#"linear system on PP^2";
         X = gushelMukaiFourfold(T,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
         if instance(Y,GrassmannianVariety) then (
             j = j||Y;
@@ -72,44 +73,45 @@ gushelMukaiFourfold EmbeddedProjectiveVariety := o -> S -> (
 gushelMukaiFourfold Ideal := o -> I -> gushelMukaiFourfold(makeSubvariety I,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
 
 gushelMukaiFourfold (String,Ring) := o -> (str,K) -> (
+    if match("^GM-[0-9]+$",str) then return exampleGMFourfold(value substring(3,str),K,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
     G := GG(K,1,4);
     local X; local S;
     if str === "sigma-plane" then (
         X = gushelMukaiFourfold(schubertCycle({3,1},G),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
-        X.cache#(surface X,"label") = 6;
+        X.cache#(surface X,"label") = "GM-V1-4";
         return X;
     );
     if str === "rho-plane" then (
         X = gushelMukaiFourfold(schubertCycle({2,2},G),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
-        X.cache#(surface X,"label") = 9;
+        X.cache#(surface X,"label") = "GM-V1-8";
         return X;
     );
     if str === "tau-quadric" then (
         X = gushelMukaiFourfold((schubertCycle({1,1},G) * random({{1},{1}},0_G))%G,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
-        X.cache#(surface X,"label") = 1;
+        X.cache#(surface X,"label") = "tau-quadric";
         return X;
     );
     if str === "cubic scroll" then (
         X = gushelMukaiFourfold((schubertCycle({2,0},G) * random({{1},{1}},0_G))%G,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
-        X.cache#(surface X,"label") = 7;
+        X.cache#(surface X,"label") = "GM-V1-5";
         return X;
     );
     if str === "quintic del Pezzo surface" then (
         X = gushelMukaiFourfold((G * random({4:{1}},0_G))%G,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
-        X.cache#(surface X,"label") = 4;
+        X.cache#(surface X,"label") = "GM-V1-2";
         return X;
     );
     if str === "K3 surface of genus 8 with class (9,5)" then (
         G15 := Grass replace(1,5,Grass ring G);
         pr := legacyRationalMap(G15,ring G,select(gens ambient G15,g -> last last baseName g != 5));
         X = gushelMukaiFourfold(pr sub(ideal for i to 5 list random(1,ambient G15),G15),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
-        X.cache#(surface X,"label") = 3;
+        X.cache#(surface X,"label") = "K3 surface of genus 8 with class (9,5)";
         return X;
     );
     if str === "general GM 4-fold of discriminant 20" then (
         (g,T) := first randomS42data(K);
         X = gushelMukaiFourfold((g T)%image(g),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
-        X.cache#(surface X,"label") = 17;
+        X.cache#(surface X,"label") = "GM-V1-24";
         return X;
     );
     if #str >= 1 and #str <= 2 then (
@@ -126,24 +128,6 @@ gushelMukaiFourfold (String,Ring) := o -> (str,K) -> (
         X = gushelMukaiFourfold([2,0,0,0],[1,0,0,0],"cubic scroll",K,InputCheck=>o.InputCheck,Verbose=>false);
         (surface X).cache#"FiniteNumberOfNodes" = 1;
         X.cache#(surface X,"label") = "nodal D44";
-        return X;
-    );
-    if str === "GM 4-fold of discriminant 26('')" then (
-        X = gushelMukaiFourfold([4,5,1,0],[2,3,0,0],"cubic scroll",K,InputCheck=>o.InputCheck,Verbose=>false);
-        (surface X).cache#"FiniteNumberOfNodes" = 0;
-        X.cache#(surface X,"label") = "october2021-26''";
-        return X;
-    );
-    if str === "GM 4-fold of discriminant 28" then (
-        X = gushelMukaiFourfold([6,4,6,0],[3,3,5,0],"cubic scroll",K,InputCheck=>o.InputCheck,Verbose=>false);
-        (surface X).cache#"FiniteNumberOfNodes" = 0;
-        X.cache#(surface X,"label") = "october2021-28";
-        return X;
-    );
-    if str === "GM 4-fold of discriminant 34(')" then (
-        X = gushelMukaiFourfold([6,4,6,0],[3,1,6,0],"cubic scroll",K,InputCheck=>o.InputCheck,Verbose=>false);
-        (surface X).cache#"FiniteNumberOfNodes" = 0;
-        X.cache#(surface X,"label") = "october2021-34'";
         return X;
     );
     if str === "triple projection of K3 surface of degree 26" then (
@@ -168,6 +152,7 @@ gushelMukaiFourfold (String,Ring) := o -> (str,K) -> (
         return X;
     );
     error(///input string not recognized; permitted strings are:
+"GM-1","GM-2",...,"GM-39",
 "sigma-plane",
 "rho-plane",
 "tau-quadric",
@@ -178,9 +163,6 @@ gushelMukaiFourfold (String,Ring) := o -> (str,K) -> (
 "1","2",...,"21",
 "nodal surface of degree 11 and genus 3 with class (7,4)",
 "surface of degree 11 and genus 3 with class (7,4)",
-"GM 4-fold of discriminant 26('')",
-"GM 4-fold of discriminant 28",
-"GM 4-fold of discriminant 34(')",
 "triple projection of K3 surface of degree 26"///);
 );
 
@@ -236,15 +218,12 @@ describe GushelMukaiFourfold := X -> (
     netDescr := "Special " | shortDescriptionFourfold(X,false);
     netDescr = netDescr || ("containing a " | netS);
     netDescr = netDescr || ("whose class in G(1,4) is " | toString cS);
-    netDescr = netDescr || (if isGushel then "Type: Gushel (not ordinary)" else "Type: ordinary");
+    (idX,texIdX) := if fourfoldID X =!= null then ("   {ID: " | (toString fourfoldID X) | "}","\\quad\\{ID: " | (toString fourfoldID X) | "\\}") else ("","");
+    netDescr = netDescr || ((if isGushel then "Type: Gushel (not ordinary)" else "Type: ordinary") | idX);
     texDescr := "\\begin{aligned}&\\text{Special }" | (texMath shortDescriptionFourfoldTeX(X,false));
     texDescr = texDescr | newline | "\\\\&\\text{containing a }" | texS;
     texDescr = texDescr | newline | "\\\\&\\text{whose class in }\\mathbb{G}(1,4)\\text{ is }" | replace("s_","\\\\sigma_",texMath cS);
-    texDescr = texDescr | newline | "\\\\&\\text{" | (if isGushel then "Type: Gushel (not ordinary)" else "Type: ordinary") | "}";
-    if instance(recognize X,ZZ) then (
-        netDescr = netDescr || ("(case " | (toString recognize X) | " of Table 1 in arXiv:2002.07026)");
-        texDescr = texDescr | newline | "\\\\&\\text{(case }" | (texMath recognize X) | "\\text{ of Table 1 in arXiv:2002.07026)}";
-    );
+    texDescr = texDescr | newline | "\\\\&\\text{" | (if isGushel then "Type: Gushel (not ordinary)" else "Type: ordinary") | texIdX | "}";
     if recognize X === "gushel26''" then (
         if isGushel then (
             netDescr = netDescr || "(case considered in Section 1 of arXiv:2003.07809)";
@@ -262,18 +241,6 @@ describe GushelMukaiFourfold := X -> (
         netDescr = netDescr || "(case considered in Section 3 of arXiv:2003.07809)";
         texDescr = texDescr | newline | "\\\\&\\text{(case considered in Section 3 of arXiv:2003.07809)}";
     );
-    if member(recognize X,{"october2021-26''","october2021-28","october2021-28-2","october2021-34'"}) then (
-        netDescr = netDescr || "(case discovered in October 2021)";
-        texDescr = texDescr | newline | "\\\\&\\text{(case discovered in October 2021)}";
-    );
-    if recognize X === "october2021-20" then (
-        netDescr = netDescr || "(case discovered in October 2021; see also Table 1 of arXiv:2003.07809)";
-        texDescr = texDescr | newline | "\\\\&\\text{(case discovered in October 2021; see also Table 1 of arXiv:2003.07809)}";
-    );
-    if recognize X === "april2022-GM42''" then (
-        netDescr = netDescr || "(strange example discovered in October 2021)";
-        texDescr = texDescr | newline | "\\\\&\\text{(strange example discovered in October 2021)}";
-    );
     if computationStatus X >= 0 then (
         (netMirror,texMirror) := describeMirrorFourfoldAndK3 X;
         netDescr = netDescr || (computationStatusLog X) || netMirror;
@@ -286,6 +253,13 @@ describe GushelMukaiFourfold := X -> (
         if w =!= 39 - (y+(x-1)-z) then error "internal error encountered";
         netDescr = netDescr || ("Parameter count: " | toString w | " = 39 - (" | toString y | " + " | toString(x-1) | " - " | toString z | ")");
         texDescr = texDescr | newline | "\\\\&\\text{Parameter count: }" | (texMath w) | " = 39 - (" | (texMath y) | " + " | (texMath(x-1)) | " - " | (texMath z) | ")";
+    );
+    if X.cache#?(S,"periodParameterCount") then (
+        (wP,mr) := X.cache#(S,"periodParameterCount");
+        r := last mr;
+        if wP =!= 55 - r then error "internal error encountered";
+        netDescr = netDescr || ("Parameter count in the period domain: " | (toString wP) | " = 20 - (" | (toString r) | " - 35)");
+        texDescr = texDescr | newline | "\\\\&\\text{Parameter count in the period domain: }" | (texMath wP) | " = 20 - (" | (texMath r) | " - 35)";
     );
     if X.cache#?"CustomData" then netDescr = netDescr || (toString X.cache#"CustomData");
     netTexMath(netDescr,texDescr | "\\end{aligned}")
@@ -355,37 +329,55 @@ recognizeGMFourfold = X -> (
     (a,b) := last cycleClass X;
     invS := (degree S,sectionalGenus S,euler hilbertPolynomial S);
     degs := flatten degrees ideal S;
-    if (d == 10 and e == 4 and a == 1 and b == 1 and invS == (2,0,1) and degs == {1, 1, 1, 1, 1, 2}) then return 1;
-    if (d == 10 and e == 4 and a == 3 and b == 1 and invS == (4,0,1) and degs == {1, 1, 1, 2, 2, 2, 2, 2, 2}) then return 2;
-    if (d == 10 and e == 24 and a == 9 and b == 5 and invS == (14,8,2) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 3;
-    if (d == 10 and e == 7 and a == 3 and b == 2 and invS == (5,1,1) and degs == {1, 1, 1, 2, 2, 2, 2, 2}) then return 4;
-    if (d == 10 and e == 11 and a == 5 and b == 4 and invS == (9,3,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 5;
-    if (d == 10 and e == 3 and a == 1 and b == 0 and invS == (1,0,1) and degs == {1, 1, 1, 1, 1, 1}) then return 6;
-    if (d == 12 and e == 4 and a == 2 and b == 1 and invS == (3,0,1) and degs == {1, 1, 1, 1, 2, 2, 2}) then return 7;
-    if (d == 12 and e == 9 and a == 4 and b == 3 and invS == (7,2,1) and degs == {1, 1, 2, 2, 2, 2, 2, 2, 2, 2}) then return 8;
-    if (d == 12 and e == 3 and a == 0 and b == 1 and invS == (1,0,1) and degs == {1, 1, 1, 1, 1, 1}) then return 9;
-    if (d == 16 and e == 12 and a == 6 and b == 4 and invS == (10,4,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 10;
-    if (d == 16 and e == 10 and a == 6 and b == 4 and invS == (10,3,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 11;
-    if (d == 16 and e == 24 and a == 8 and b == 6 and invS == (14,8,2) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 12;
-    if (d == 18 and e == 13 and a == 7 and b == 5 and invS == (12,5,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 13;
-    if (d == 18 and e == 8 and a == 5 and b == 3 and invS == (8,2,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 14;
-    if (d == 18 and e == 10 and a == 5 and b == 4 and invS == (9,3,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 15;
-    if (d == 18 and e == 13 and a == 7 and b == 4 and invS == (11,5,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 16;
-    if (d == 20 and e == 7 and a == 6 and b == 3 and invS == (9,2,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 17;
-    if (d == 20 and e == 4 and a == 4 and b == 3 and invS == (7,0,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 18;
-    if (d == 24 and e == 9 and a == 6 and b == 4 and invS == (10,3,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 19;
-    if (d == 24 and e == 3 and a == 2 and b == 2 and invS == (4,0,1) and degs == {1, 1, 1, 2, 2, 2, 2, 2, 2}) then return 20;
-    if (d == 26 and e == 12 and a == 7 and b == 5 and invS == (12,5,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return 21;
+    if (d == 10 and e == 11 and a == 5 and b == 3 and invS == (8,3,1) and degs == {1, 1, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-1";
+    if (d == 10 and e == 7 and a == 3 and b == 2 and invS == (5,1,1) and degs == {1, 1, 1, 2, 2, 2, 2, 2}) then return "GM-V1-2";
+    if (d == 10 and e == 11 and a == 5 and b == 4 and invS == (9,3,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-3";
+    if (d == 10 and e == 3 and a == 1 and b == 0 and invS == (1,0,1) and degs == {1, 1, 1, 1, 1, 1}) then return "GM-V1-4";
+    if (d == 12 and e == 4 and a == 2 and b == 1 and invS == (3,0,1) and degs == {1, 1, 1, 1, 2, 2, 2}) then return "GM-V1-5";
+    if (d == 12 and e == 9 and a == 4 and b == 3 and invS == (7,2,1) and degs == {1, 1, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-6";
+    if (d == 12 and e == 10 and a == 6 and b == 3 and invS == (9,3,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-7";
+    if (d == 12 and e == 3 and a == 0 and b == 1 and invS == (1,0,1) and degs == {1, 1, 1, 1, 1, 1}) then return "GM-V1-8";
+    if (d == 12 and e == 4 and a == 2 and b == 3 and invS == (5,0,1) and degs == {1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-9";
+    if (d == 16 and e == 10 and a == 6 and b == 4 and invS == (10,3,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-10";
+    if (d == 16 and e == 12 and a == 6 and b == 4 and invS == (10,4,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-11";
+    if (d == 16 and e == 6 and a == 4 and b == 2 and invS == (6,1,1) and degs == {1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-12";
+    if (d == 16 and e == 8 and a == 4 and b == 4 and invS == (8,2,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-13";
+    if (d == 18 and e == 8 and a == 5 and b == 3 and invS == (8,2,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-14";
+    if (d == 18 and e == 9 and a == 5 and b == 5 and invS == (10,3,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-15";
+    if (d == 18 and e == 13 and a == 7 and b == 5 and invS == (12,5,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-16";
+    if (d == 18 and e == 3 and a == 3 and b == 1 and invS == (4,0,1) and degs == {1, 1, 1, 2, 2, 2, 2, 2, 2}) then return "GM-V1-17";
+    if (d == 18 and e == 6 and a == 3 and b == 3 and invS == (6,1,1) and degs == {1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-18";
+    if (d == 18 and e == 10 and a == 5 and b == 4 and invS == (9,3,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-19";
+    if (d == 18 and e == 11 and a == 7 and b == 4 and invS == (11,4,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-20";
+    if (d == 18 and e == 4 and a == 3 and b == 2 and invS == (5,0,1) and degs == {1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-21";
+    if (d == 18 and e == 5 and a == 5 and b == 2 and invS == (7,1,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-22";
+    if (d == 18 and e == 5 and a == 3 and b == 4 and invS == (7,1,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-23";
+    if (d == 20 and e == 7 and a == 6 and b == 3 and invS == (9,2,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-24";
+    if (d == 20 and e == 11 and a == 6 and b == 5 and invS == (11,4,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-25";
+    if (d == 20 and e == 4 and a == 4 and b == 3 and invS == (7,0,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-26";
+    if (d == 24 and e == 9 and a == 6 and b == 4 and invS == (10,3,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-27";
+    if (d == 24 and e == 11 and a == 6 and b == 4 and invS == (10,4,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-28";
+    if (d == 24 and e == 3 and a == 2 and b == 2 and invS == (4,0,1) and degs == {1, 1, 1, 2, 2, 2, 2, 2, 2}) then return "GM-V1-29";
+    if (d == 26 and e == 12 and a == 7 and b == 5 and invS == (12,5,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-30";
+    if (d == 26 and e == 7 and a == 5 and b == 4 and invS == (9,2,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-31";
+    if (d == 28 and e == 10 and a == 6 and b == 5 and invS == (11,4,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-32";
+    if (d == 28 and e == 5 and a == 4 and b == 3 and invS == (7,1,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-33";
+    if (d == 34 and e == 4 and a == 5 and b == 3 and invS == (8,1,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-34";
+    if (d == 18 and e == 12 and a == 9 and b == 4 and invS == (13,6,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3}) then return "GM-V1-35";
+    if (d == 24 and e == 11 and a == 8 and b == 4 and invS == (12,5,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-36";
+    if (d == 26 and e == 14 and a == 9 and b == 5 and invS == (14,7,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-37";
+    if (d == 34 and e == 13 and a == 9 and b == 5 and invS == (14,7,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "GM-V1-38";
+    if (d == 36 and e == 12 and a == 8 and b == 5 and invS == (13,6,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3}) then return "GM-V1-39";
+    --
+    if (d == 10 and e == 4 and a == 1 and b == 1 and invS == (2,0,1) and degs == {1, 1, 1, 1, 1, 2}) then return "tau-quadric";
+    if (d == 10 and e == 4 and a == 3 and b == 1 and invS == (4,0,1) and degs == {1, 1, 1, 2, 2, 2, 2, 2, 2}) then return "quartic scroll with class (3,1)";
+    if (d == 10 and e == 24 and a == 9 and b == 5 and invS == (14,8,2) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "K3 surface of genus 8 with class (9,5)";
+    if (d == 16 and e == 24 and a == 8 and b == 6 and invS == (14,8,2) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "K3 surface of genus 8 with class (8,6)";
+    if (d == 18 and e == 13 and a == 7 and b == 4 and invS == (11,5,1) and degs == {1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "surface of degree 11 and genus 5 with class (7,4)";
     --
     if (d == 26 and e == 25 and a == 11 and b == 6 and invS == (17,11,2) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "gushel26''";
     if ((d == 18 or d == 26) and e == 3 and a == 7 and b == 4 and invS == (11,3,0) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then if numberNodes(S,Verbose=>false) == 1 and discriminant X == 26 then return "mukai26''";
     --
-    if (d == 20 and e == 14 and a == 8 and b == 5 and invS == (13,6,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "october2021-20";
-    if (d == 26 and e == 7 and a == 5 and b == 4 and invS == (9,2,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "october2021-26''";
-    if (d == 28 and e == 13 and a == 8 and b == 5 and invS == (13,6,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "october2021-28";
-    if (d == 28 and e == 10 and a == 6 and b == 5 and invS == (11,4,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}) then return "october2021-28-2";
-    if (d == 34 and e == 13 and a == 9 and b == 5 and invS == (14,7,1) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3}) then return "october2021-34'";
-    if (d == 34 and e == 7 and a == 9 and b == 6 and invS == (15,7,0) and degs == {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3}) then if numberNodes(S,Verbose=>false) == 1 and discriminant X == 42 then return "april2022-GM42''";
     "NotRecognized"
 );
 
@@ -489,67 +481,58 @@ parameterCount GushelMukaiFourfold := o -> X -> (
     X.cache#(S,"parameterCount") = (w,(m,h0N,h0NX))
 );
 
-sigmaQuadric = method();
-sigmaQuadric GushelMukaiFourfold := X -> (
-    f := toLegacyRationalMap toGrass X;
-    H := image(f,1);
-    Q := ideal random(2,makeSubvariety image f);
-    S := trim(Q + tangentialChowForm(chowEquations(H_0),0,1));
-    return trim lift(f^* S,ambient source f);
+unirationalParametrization GushelMukaiFourfold := X -> (
+    if X.cache#?(surface X,"unirationalParametrization") then return X.cache#(surface X,"unirationalParametrization");
+    (Q,om,J,perm) := dualInputData X;
+    K := ring Q;
+    T := dualWedge dualFrame gens ker dualSkew om;
+    M := transpose T * Q * T;
+    if rank M^{0..3}_{0..3} < 3 then error "expected a Gushel-Mukai fourfold whose sigma-quadric has rank at least 3";
+    y := local y;
+    R3 := K[y_0..y_3];
+    s := parametrize projectiveVariety ideal((vars R3) * sub(M^{0..3}_{0..3},R3) * transpose vars R3);
+    z := local z;
+    P4 := projectiveVariety(K[z_0..z_4]);
+    R4 := ring P4;
+    u := (map(R4,ring ambient source s,{R4_0,R4_1,R4_2})) transpose lift(matrix s,ring ambient source s);
+    p := u || map(R4^6,R4^1,0);
+    v0 := map(R4^1,R4^1,0) || u;
+    a := ((R4_0)^3 || map(R4^4,R4^1,0)) + R4_3 * v0;
+    l := transpose v0 * sub(dualSkew(transpose T * om),R4);
+    W := sub(random(K^5,K^4),R4);
+    u3 := R4_0 * ((l * W_{1})_(0,0) * W_{0} - (l * W_{0})_(0,0) * W_{1}) + R4_4 * ((l * W_{3})_(0,0) * W_{2} - (l * W_{2})_(0,0) * W_{3});
+    q := matrix apply(dualLexPairs,ij -> {a_(ij_0,0) * u3_(ij_1,0) - a_(ij_1,0) * u3_(ij_0,0)});
+    MR := sub(M,R4);
+    x := sub(dualLeftInverse(J) * T,R4) * ((transpose q * MR * q)_(0,0) * p - 2 * (transpose p * MR * q)_(0,0) * q);
+    g := gcd flatten entries x;
+    Psi := (Hom(P4,X)) {matrix{apply(flatten entries x,e -> e // g)}};
+    if not isSubset(Psi point P4,X) then error "internal error encountered: wrong unirational parametrization";
+    X.cache#(surface X,"unirationalParametrization") = Psi
 );
 
-unirationalParametrization GushelMukaiFourfold := (cacheValue "unirationalParametrization") (X -> (
-    K := coefficientRing X;
-    S := sigmaQuadric X;
-    s := parametrize S;
-    s = legacyRationalMap(Grass(0,2,K,Variable=>"u"),source s) * s;
-    K' := frac(K[gens source s]);
-    ringP8' := K'[gens ring ambient X];
-    p' := trim minors(2,vars ringP8' || sub(matrix s,K'));
-    Y := ideal ambientFivefold X;
-    V := ideal coneOfLines(Var sub(Y,ringP8'),Var p');
-    j := parametrize((ideal select(V_*,v -> degree v == {1})) + (ideal first gens ring V));
-    W := trim (map j) V;
-    P := plucker(W,2); while dim P <= 0 do P = plucker(W,2); P = trim sub(plucker P,vars ring W);
-    Q := trim quotient(W,P);
-    q := trim minors(2,vars ring W || transpose submatrix(coefficients parametrize(P+Q),,{0}));
-    f := (inverse(legacyRationalMap trim sub(q,quotient Q),Certify=>true)) * j;
-    ringP2xP2 := (source s) ** K[gens source f];
-    K'' := frac(ringP2xP2);
-    ringP8'' := K''[gens ring ambient X];
-    X'' := sub(ideal X,ringP8'');
-    p'' := sub(p',ringP8'');
-    ringP1'' := Grass(0,1,K'',Variable=>"v");
-    l := legacyRationalMap(ringP1'',ringP8'', (vars ringP1'') * (sub(matrix s,K'') || sub(matrix f,K'')));
-    e := parametrize trim quotient(trim (map l) X'',trim (map l) p'');
-    el := legacyRationalMap((map e) * (map l));
-    el = legacyRationalMap(source el,target el,(lcm apply(flatten entries sub(last coefficients matrix el,K''),denominator)) * (matrix el));
-    psi := legacyRationalMap(ringP2xP2,ring ambient X,sub(transpose coefficients el,ringP2xP2));
-    Psi := rationalMap({parametrize psi},X);
-    if not isSubset(Psi point source Psi,X) then error "internal error encountered";
-    Psi
-));
-
-toGushel = method();
-toGushel GushelMukaiFourfold := X -> (
-    if dim singLocus ambientFivefold X >= 0 then return X;
-    j := toLegacyRationalMap toGrass X;
-    Y := local Y;
-    i := legacyRationalMap(target j,(coefficientRing X)[Y,gens ambient target j],0|vars target j);
-    i = legacyRationalMap(i,Dominant=>sub(ideal target j,target i));
-    S := trim lift((j*i) ideal surface X,ambient target i);
-    Sv := intersect(S,ideal submatrix'(vars ambient target i,{0}));
-    try H := ideal random({{1},{1}},Var Sv) else error "not able to specialize to Gushel type";
-    h := (parametrize H)||(target i);
-    gushelMukaiFourfold h^* S
+gushelFourfold = method(TypicalValue => GushelMukaiFourfold);
+gushelFourfold GushelMukaiFourfold := X -> (
+    Y := ambientFivefold X;
+    if dim singLocus Y >= 0 then return X;
+    S := surface X;
+    if dim linearSpan S > 7 then error "expected linear span of the surface to be of dimension at most 7";
+    j := parametrize random(1,linearSpan S);
+    M := j^^ Y;
+    if not isSmooth M then error "the 4-dimensional linear sections of GG(1,4) containing the surface are singular";
+    discriminant X;
+    f := cone M;
+    T := makeSubvariety((f^* (j^^ S)) * random(1,0_(source f)),source f);
+    scan({"FiniteNumberOfNodes","euler","linear system on PP^2"},k -> if S.cache#?k then T.cache#k = S.cache#k);
+    X' := gushelMukaiFourfold T;
+    scan({"label","classSurfaceInG14","LatticeIntersectionMatrix","discriminantFourfold"},k -> if X.cache#?(S,k) then X'.cache#(T,k) = X.cache#(S,k));
+    X'
 );
-
-fromOrdinaryToGushel = method();
-fromOrdinaryToGushel GushelMukaiFourfold := X -> try toGushel X else error "not able to deform to Gushel type";
 
 ------------------------------------------------------------------------
 ---------------- arXiv:2002.07026 --------------------------------------
 ------------------------------------------------------------------------
+
+labelsOfCasesOfTable1 = {"tau-quadric", "quartic scroll with class (3,1)", "K3 surface of genus 8 with class (9,5)", "GM-V1-2", "GM-V1-3", "GM-V1-4", "GM-V1-5", "GM-V1-6", "GM-V1-8", "GM-V1-11", "GM-V1-10", "K3 surface of genus 8 with class (8,6)", "GM-V1-16", "GM-V1-14", "GM-V1-19", "surface of degree 11 and genus 5 with class (7,4)", "GM-V1-24", "GM-V1-26", "GM-V1-27", "GM-V1-29", "GM-V1-30"};
 
 GMtables = method(Options => {Verify => true});
 GMtables (ZZ,Ring) := o -> (i,K) -> (
@@ -850,8 +833,9 @@ GMtables (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety,EmbeddedProjective
     if o.Verify then <<"-- GM fourfold correctly constructed."<<endl;
     if not o.Verify then return X;
     <<"-- recognizing fourfold..."<<endl;
-    i := recognize X;
-    if not (instance(i,ZZ) and i >= 1 and i <= 21) then error "something went wrong";
+    i := position(labelsOfCasesOfTable1,l -> l === recognize X);
+    if i === null then error "something went wrong";
+    i = i+1;
     <<"-- done (got case "<<i<<" of Table 1)"<<endl;
     <<"-- calculating discriminant..."<<endl;
     describe X;
@@ -881,7 +865,7 @@ fourfoldFromTriple = method(Options => {InputCheck => 1, Verbose => true});
 fourfoldFromTriple (ZZ,VisibleList) := o -> (i,E) -> (
     psi := legacyRationalMap(ideal E_0,Dominant=>2);
     X := gushelMukaiFourfold(psi ideal E_1,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
-    X.cache#(surface X,"label") = i;
+    X.cache#(surface X,"label") = labelsOfCasesOfTable1_(i-1);
     return X;
 );
 
@@ -1032,58 +1016,6 @@ QuarticScroll = memoize(K -> (
     (P,b)
 ));
 
-curvesOnSurface = method(); -- some curves of degree d and genus g on a rational surface
-curvesOnSurface (EmbeddedProjectiveVariety,ZZ,ZZ) := (S,d,g) -> (
-    L := S.cache#"linear system on PP^2";
-    if #L != 4 then error "not implemented yet: the linear system on PP^2 must be of the form {a,i,j,k}";
-    U := {};
-    if g == 0 then (
-        for a from 1 to 2 do for i to L_1 do for j to L_2 do for k to L_3 do
-        if a*L_0-i-2*j-3*k == d and i+j+k <= (if a == 1 then 2 else 5) then U = append(U,(a,{i,j,k}));
-    ) else if g == 1 then (
-        for i to L_1 do for j to L_2 do for k to L_3 do
-        if 3*L_0-i-2*j-3*k == d and i+j+k <= 9 then U = append(U,(3,{i,j,k}));
-    ) else error "not implemented yet: the genus must be 0 or 1";
-    apply(U,u -> S.cache#"takeCurve" u)
-);
-
-takeGMsfromSurfaceInP6 = method(Options => {InputCheck => 1, Verbose => true, "Gluing" => "cubic scroll", Degrees => (options makeGMfromCurveOnSurfaceInP6).Degrees, "OnlyNewOnes" => false, "Output" => true});
-takeGMsfromSurfaceInP6 EmbeddedProjectiveVariety := o -> S -> (
-    if dim S != 2 or dim ambient S != 6 then error "expected a surface in PP^6";
-    if not(S.cache#?"linear system on PP^2" and S.cache#?"takeCurve") then error "expected a surface constructed with the function \"surface\"";
-    a := apply(toSequence S.cache#"linear system on PP^2",toString);
-    if #a != 4 then error "not implemented yet: the surface must be of the form \"surface {a,i,j,k}\"";
-    S.cache#"nice description" = "S("|a_0|";"|a_1|","|a_2|","|a_3|",NumNodes=>"|(if S.cache#?"FiniteNumberOfNodes" then toString(S.cache#"FiniteNumberOfNodes") else "?")|") ⊂ PP^"|toString(dim linearSpan S)|(if codim linearSpan S > 0 then " ⊂ PP^"|toString(dim ambient S) else "")|" of degree: "|toString(degree S)|", genus: "|toString(sectionalGenus S)|", and degrees: "|(generatorDegreesString S);
-    if o.Verbose then <<"*******"<<endl<<"Surface: "<<S.cache#"nice description"<<" glued with a "<<o#"Gluing"<<endl;
-    local W; local X; U := {};
-    for d from 1 to 6 do for g to 1 do (
-        if g == 1 and d != 5 then continue;
-        W = curvesOnSurface(S,d,g);
-        for i to #W-1 do (
-            if o.Verbose then <<"Case "<<i+1<<" of "<<#W<<": "<<(if d >= 3 and g == 0 then "rational" else if d >= 3 and g == 1 then "elliptic" else "")<<" curve of degree "<<d<<" with plane representation "<<(W_i).cache#"plane representation"<<" on "<<"S("|a_0|";"|a_1|","|a_2|","|a_3|",NumNodes=>"|(if S.cache#?"FiniteNumberOfNodes" then toString(S.cache#"FiniteNumberOfNodes") else "?")|")"<<endl;
-            try X = makeGMfromCurveOnSurfaceInP6(W_i,InputCheck=>o.InputCheck,Verbose=>o.Verbose,"Gluing"=>o#"Gluing",Degrees=>o.Degrees) else continue;
-            if (not o#"OnlyNewOnes" or recognize X === "NotRecognized") and (not member(describe X,apply(U,describe))) then (
-                U = append(U,X);
-                if o.Verbose then <<"using "<<o#"Gluing"<<" found new GM fourfold with description:"<<endl<<describe X<<endl;
-            ) else (if o.Verbose then <<"using "<<o#"Gluing"<<" found GM fourfold of discriminant "<<discriminant X<<" but that was already included"<<endl);
-        );
-    );
-    if o.Verbose then (
-        <<endl<<"Summary for the surface: "<<S.cache#"nice description"<<endl<<"glued with a "<<o#"Gluing"<<". Found "<<#U<<" new GM fourfold(s)"<<endl<<endl;
-        local C;
-        for i to #U-1 do (
-            C = ((U_i).cache#"Construction")_1;
-            assert(ambientVariety C === S);
-            <<i+1<<" of "<<#U<<": gushelMukaiFourfold("|(toExternalString new Array from S.cache#"linear system on PP^2")|","|(toExternalString new Array from flatten C.cache#"plane representation")|",\""|(o#"Gluing")|"\""|(if S.cache#?"FiniteNumberOfNodes" and S.cache#"FiniteNumberOfNodes" > 0 then (","|toString(S.cache#"FiniteNumberOfNodes")|")") else ")")<<endl;
-            <<"used "<<(if o#"Gluing"=="cubic scroll" then "the cubic Segre PP^1 x PP^2 ⊂ PP^5 ⊂ PP^6" else "a quartic scroll fourfold in PP^6")<<endl;
-            <<"glued along "<<(if degree C >= 3 and sectionalGenus C == 0 then "a rational" else if degree C >= 3 and sectionalGenus C == 1 then "an elliptic" else "")<<" curve of degree "<<degree C<<endl;
-            <<"Description of the fourfold:"<<endl<<describe(U_i)<<endl<<endl;
-        );
-        <<endl;
-    );
-    if o#"Output" then U else apply(U,describe)
-);
-
 gushelMukaiFourfold (Array,Array,String,Thing) := o -> (a,b,s,nK) -> (
     if #a =!= #b then error "expected two arrays of the same length";
     if s =!= "cubic scroll" and s =!= "quartic scroll" then error "expected string to be \"cubic scroll\" or \"quartic scroll\"";
@@ -1094,3 +1026,190 @@ gushelMukaiFourfold (Array,Array,String,Thing) := o -> (a,b,s,nK) -> (
 gushelMukaiFourfold (Array,Array,String) := o -> (a,b,s) -> gushelMukaiFourfold(a,b,s,(0,ZZ/65521),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
 gushelMukaiFourfold (Array,Array,Thing) := o -> (a,b,nK) -> gushelMukaiFourfold(a,b,"cubic scroll",nK,InputCheck=>o.InputCheck,Verbose=>o.Verbose);
 gushelMukaiFourfold (Array,Array) := o -> (a,b) -> gushelMukaiFourfold(a,b,"cubic scroll",(0,ZZ/65521),InputCheck=>o.InputCheck,Verbose=>o.Verbose);
+
+------------------------------------------------------------------------
+------------- Rational surfaces in Grassmannians of lines --------------
+------------------------------------------------------------------------
+
+invariantsOfPlaneLinearSystem = L -> (
+    m := flatten apply(#L-1,i -> toList(L_(i+1):(i+1)));
+    (L_0^2 - sum(m,x -> x^2),binomial(L_0-1,2) - sum(m,x -> binomial(x,2)),binomial(L_0+2,2) - sum(m,x -> binomial(x+1,2)))
+);
+
+plueckerFormsFromCokernelBundle = (G,P,L,pts,b,verb) -> (
+    K := coefficientRing G;
+    R := ring P;
+    n := dim G#"ProjectiveSpace";
+    e := first L;
+    W := apply(select(pts,p -> first p == 2),last);
+    T := select(pts,p -> first p != 2);
+    w := #W;
+    rs := apply(T,p -> (first p) % 3);
+    mult := apply(3,k -> apply(#T,j -> (first T_j) // 3 + (if (k - sum take(rs,j) + 3*#T) % 3 < rs_j then 1 else 0)));
+    fat := m -> (sel := select(#T,j -> m_j > 0); if #sel == 0 then 0_P else ⋃ apply(sel,j -> m_j * (last T_j)));
+    WW := if w == 0 then 0_P else ⋃ W;
+    dot := (k,l,dk,dl) -> dk*dl - sum(#T,j -> (mult_k_j) * (mult_l_j));
+    local d2;
+    cands := sort flatten flatten for dN from 0 to (e-3)//2 list for d0 from dN+1 to e-dN-2 list for d1 from dN+1 to e-dN-2 list (
+        d2 = e + dN - d0 - d1;
+        if d2 <= dN or dot(0,1,d0,d1) + dot(0,2,d0,d2) + dot(1,2,d1,d2) - dN*e - w != b then continue;
+        ((d0-dN)^2 + (d1-dN)^2 + (d2-dN)^2,dN,{d0,d1,d2})
+    );
+    cross := v -> matrix{{0,-v_(2,0),v_(1,0)},{v_(2,0),0,-v_(0,0)},{-v_(1,0),v_(0,0),0}};
+    ev := q -> matrix{toList coordinates q};
+    lb := (d,m) -> concatenate(if d == 1 then "L" else (toString d)|"L",apply(#T,j -> if m_j == 0 then "" else "-"|(if m_j > 1 then toString m_j else "")|"E_"|(toString(j+1))));
+    local dN; local dd; local c; local bB; local Nk; local s; local u;
+    for cand in cands do (
+        (dN,dd) = (cand_1,cand_2);
+        if any(3,k -> #basisMem({dd_k - dN},fat(mult_k)) == 0) then continue;
+        c = transpose matrix{apply(3,k -> sum(basisMem({dd_k - dN},fat(mult_k)),f -> random(K) * f))};
+        bB = apply(3,k -> matrix{basisMem({dd_k},fat(mult_k))});
+        Nk = if w == 0 then id_(K^(sum(bB,numColumns))) else gens ker matrix apply(W,q -> {cross(sub(c,ev q)) * directSum apply(bB,f -> sub(f,ev q))});
+        s = numColumns Nk - binomial(dN+2,2);
+        if s < n+1 or any(3,k -> #basisMem({dd_k},fat(mult_k) + WW) > s - n) then continue;
+        if verb then (
+            <<"-- E = coker(phi: O(B_0) -> O(B_1)+O(B_2)+O(B_3))"|(if w > 0 then " twisted down at the "|(toString w)|" double points" else "")|", where B_0 = "|(if dN == 0 then "0" else lb(dN,toList(#T:0)))|" and (B_1,B_2,B_3) = ("|(lb(dd_0,mult_0))|","|(lb(dd_1,mult_1))|","|(lb(dd_2,mult_2))|")"|(if #T == 1 then ", with E_1 over the other base point" else if #T > 1 then ", with "|(if #T <= 3 then demark(",",apply(#T,j -> "E_"|(toString(j+1)))) else "E_1,...,E_"|(toString(#T)))|" over the other base points" else "")<<endl;
+            <<"-- the Pluecker coordinates are the minors det(phi,u_i,u_j), with u_0,...,u_"|(toString n)|" general sections of O(B_1)+O(B_2)+O(B_3)"|(if w > 0 then " proportional to phi at the double points" else "")<<endl;
+        );
+        u = apply(n+1,i -> (directSum bB) * sub(Nk * random(K^(numColumns Nk),K^1),R));
+        return apply(gens ring ambient G,x -> (ij -> det(c | u_(ij_0) | u_(ij_1))) last baseName x);
+    );
+);
+
+surfaceInGrassmannianFromPlueckerForms = (p,R,G,L,ab,r,verb,fail) -> (
+    n := dim G#"ProjectiveSpace";
+    (D,g,h) := invariantsOfPlaneLinearSystem L;
+    if sub(gens ideal G,matrix{p}) != 0 then error "internal error encountered: the Pluecker relations are not satisfied";
+    phi := rationalMap {map(R,ring ambient G,matrix{p})};
+    S := image phi;
+    if not (dim S == 2 and degree S == D and sectionalGenus S == g and euler hilbertPolynomial S == 1) then return fail("the construction did not give an embedding of the surface "|(toString L)|" into G(1,"|(toString n)|"); try another class");
+    if eulerCharacteristic S != 3 + r then return fail("the linear system "|(toString L)|" contracts some curves of the blow-up of the plane at its base points");
+    if verb then <<"-- got surface of degree "|(toString D)|" and sectional genus "|(toString g)|" in G(1,"|(toString n)|") with linear span of dimension "|(toString dim linearSpan S)<<endl;
+    makeSubvariety(S,G,Verify=>true);
+    cS := cycleClass S;
+    if toSequence flatten entries lift(transpose last coefficients(cS,Monomials=>vars ring cS),ZZ) != ab then return fail("something went wrong: the surface has class "|(toString cS));
+    if verb then <<"-- class in G(1,"|(toString n)|") verified: "|(toString cS)<<endl;
+    S.cache#"rationalParametrization" = rationalMap(phi,S);
+    S.cache#"linear system on PP^2" = L;
+    if dim linearSpan S >= 5 then S.cache#"FiniteNumberOfNodes" = 0;
+    S
+);
+
+surfaceInGrassmannian = (L,G,ab,verb,raiseError) -> (
+    L = numbersOfBasePoints L;
+    if not (#L > 0 and all(L,i -> instance(i,ZZ) and i >= 0) and first L > 0) then error "expected a list of nonnegative integers with positive first entry";
+    if not instance(verb,Boolean) then error "option Verbose expects true or false";
+    if G#"dimLinearSpaces" != 1 then error "not implemented yet: surfaces in Grassmannians of linear subspaces of dimension at least 2";
+    n := dim G#"ProjectiveSpace";
+    if n < 3 then error "expected the Grassmannian of lines of a projective space of dimension at least 3";
+    K := coefficientRing G;
+    e := first L;
+    (D,g,h) := invariantsOfPlaneLinearSystem L;
+    if ab === null then ab = (D-g-1,g+1);
+    if not (instance(ab,VisibleList) and #ab == 2 and all(ab,i -> instance(i,ZZ) and i >= 0) and sum toList ab == D) then error("expected a class (a,b) given by two nonnegative integers with a + b = "|(toString D)|", the degree of the surface");
+    (a,b) := toSequence ab;
+    fail := msg -> if raiseError then error msg else msg;
+    if 0 < b and b == g and e < 4 then return fail("no surface of class "|(toString (a,b))|" is obtained in this way");
+    if h - b < 2 or (h - b == 2 and b != D) then return fail("expected b <= "|(toString(h-3))|(if h-2 == D then " or b = "|(toString D) else ""));
+    if verb then <<"-- surface "|(toString L)|" of degree "|(toString D)|" and sectional genus "|(toString g)|", with class "|(toString (a,b))|" in G(1,"|(toString n)|")"<<endl;
+    P := PP_K^2;
+    pts := flatten for i from 1 to #L-1 list for j from 1 to L_i list (i,point P);
+    if 0 < b and b < g then (
+        f := plueckerFormsFromCokernelBundle(G,P,L,pts,b,verb);
+        if f === null then return fail("unable to construct a surface of class "|(toString (a,b))|": for 0 < b < g a suitable cokernel of O(B_0) -> O(B_1)+O(B_2)+O(B_3) is needed, and none was found");
+        return surfaceInGrassmannianFromPlueckerForms(f,ring P,G,L,(a,b),#pts,verb,fail);
+    );
+    B := if #pts == 0 then 0_P else ⋃ apply(pts,p -> p_0 * p_1);
+    w := basisMem({e},B);
+    if #w != h then return fail("expected the linear system to have dimension "|(toString h)|", but it has dimension "|(toString(#w)));
+    local Z;
+    if b == 0 or b > g then (
+        Z = if b == 0 then 0_P else ⋃ apply(b,i -> point P);
+        if verb then <<(if b == 0 then "-- the surface is mapped to the lines joining a point to the points of a projection of the surface" else "-- "|(toString b)|" general points in the plane give the lines of the surface contained in a hyperplane")<<endl;
+    ) else (
+        pts2 := select(pts,p -> p_0 >= 2);
+        B' := if #pts2 == 0 then 0_P else ⋃ apply(pts2,p -> (p_0 - 1) * p_1);
+        Z' := if b == 1 then 0_P else ⋃ apply(b-1,i -> point P);
+        if not (#basisMem({e-3},B') == g and #basisMem({e-3},B' + Z') == 1) then return fail "unable to find the adjoint curve required for b = g";
+        Z = Z' + point random(e-3,B' + Z');
+        if verb then <<"-- "|(toString(b-1))|" general points in the plane and one point on the adjoint curve through them give the lines of the surface contained in a hyperplane"<<endl;
+    );
+    BZ := B + Z;
+    if #basisMem({e},BZ) != h - b then return fail "the points do not impose independent conditions on the linear system";
+    F := apply(n,i -> (ideal random(e,BZ))_0);
+    R := ring P;
+    mons := basis(2*e,R);
+    x0 := select(gens ring ambient G,x -> first last baseName x == 0);
+    y := select(gens ring ambient G,x -> first last baseName x != 0);
+    s := map(R,ring ambient G,apply(gens ring ambient G,x -> if member(x,x0) then F_(last last baseName x - 1) else 0_R));
+    rels := select(flatten entries gens ideal G,r -> sub(r,apply(x0,x -> x => 0)) == 0);
+    A := matrix apply(rels,r -> apply(y,u -> lift(last coefficients(matrix{apply(w,t -> (s diff(u,r)) * t)},Monomials=>mons),K)));
+    N := mingens ker A;
+    if verb then <<"-- the linear Pluecker relations have a "|(toString numColumns N)|"-dimensional space of solutions, containing the "|(toString n)|"-dimensional space of the trivial ones"<<endl;
+    if b > 0 and numColumns N <= n then return fail("unable to construct a surface of class "|(toString (a,b))|": only trivial solutions found");
+    v := N * random(K^(numColumns N),K^1);
+    p := apply(gens ring ambient G,x -> if member(x,x0) then s x else (i -> (matrix{w} * v^{h*i .. h*i+h-1})_(0,0)) position(y,u -> u == x));
+    surfaceInGrassmannianFromPlueckerForms(p,R,G,L,(a,b),#pts,verb,fail)
+);
+
+verboseOptionOfSurfaceInGrassmannian = opt -> (
+    o := toList opt;
+    if not (#o == 2 and first o === Verbose) then error "Verbose is the only available option for surface(VisibleList,GrassmannianVariety)";
+    last o
+);
+
+surface (VisibleList,GrassmannianVariety,VisibleList,Option) := (L,G,ab,opt) -> surfaceInGrassmannian(L,G,ab,verboseOptionOfSurfaceInGrassmannian opt,true);
+surface (VisibleList,GrassmannianVariety,Option) := (L,G,opt) -> surfaceInGrassmannian(L,G,null,verboseOptionOfSurfaceInGrassmannian opt,true);
+surface (VisibleList,GrassmannianVariety,VisibleList) := (L,G,ab) -> surfaceInGrassmannian(L,G,ab,false,true);
+surface (VisibleList,GrassmannianVariety) := (L,G) -> surfaceInGrassmannian(L,G,null,false,true);
+
+------------------------------------------------------------------------
+---------------------- Construction of GM examples ---------------------
+------------------------------------------------------------------------
+
+exampleGMFourfold = method(TypicalValue => GushelMukaiFourfold, Options => {InputCheck => 1, Verbose => true});
+exampleGMFourfold (ZZ,Ring) := o -> (i,K) -> (
+    if not (1 <= i and i <= 39) then error "GM example out of range: expected an integer between 1 and 39";
+    L := {null,
+({4,8},(5,3)),
+({3,4},(3,2)),
+({5,7,0,1},(5,4)),
+({1},(1,0)),
+({2,1},(2,1)),
+({4,5,1},(4,3)),
+({4,7},(6,3)),
+({1},(0,1)),
+({3,0,1},(2,3)),
+({5,6,0,1},(6,4)),
+({5,7,2},(6,4)),
+({3,3},(4,2)),
+({4,4,1},(4,4)),
+({4,4,1},(5,3)),
+({4,6},(5,5)),
+({5,9,1},(7,5)),
+({2},(3,1)),
+({3,3},(3,3)),
+({4,7},(5,4)),
+({5,6,2},(7,4)),
+({3,0,1},(3,2)),
+({3,2},(5,2)),
+({3,2},(3,4)),
+({4,3,1},(6,3)),
+({5,6,2},(6,5)),
+({4,0,0,1},(4,3)),
+({4,6},(6,4)),
+({6,2,6},(6,4)),
+({2},(2,2)),
+({6,4,5},(7,5)),
+({4,3,1},(5,4)),
+({6,1,6},(6,5)),
+({3,2},(4,3)),
+({3,1},(5,3)),
+({7,0,9},(9,4)),
+({7,0,7,1},(8,4)),
+({7,3,8},(9,5)),
+({8,0,8,2},(9,5)),
+({7,0,9},(8,5))};
+    if o.Verbose then << "-- constructing example n. " << i << ", specialFourfold surface(" << toString first L_i << ",GG(K,1,4)," << toString last L_i << ")" << endl;
+    gushelMukaiFourfold(surface(first L_i,GG(K,1,4),last L_i),InputCheck=>o.InputCheck,Verbose=>o.Verbose)
+);

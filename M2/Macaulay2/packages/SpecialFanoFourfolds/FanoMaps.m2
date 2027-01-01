@@ -16,11 +16,11 @@ fanoMap HodgeSpecialFourfold := o -> X -> (
         return mu
     );
     local e; sat := 1;
-    if member(recognize X,{"quinticDelPezzoSurface","quarticScrollSurface",1,6,"planeInPP7"})
+    if member(recognize X,{"quinticDelPezzoSurface","quarticScrollSurface","tau-quadric","GM-V1-4","planeInPP7"})
     then e = 1
-    else if member(recognize X,{"C38Coble","FarkasVerra","oneNodalSepticDelPezzoSurfaceC26",17,18,"october2021-26''"})
+    else if member(recognize X,{"C38Coble","FarkasVerra","oneNodalSepticDelPezzoSurfaceC26","GM-V1-24","GM-V1-26","GM-V1-31"})
     then e = 2
-    else if member(recognize X,{"C42","6NodalOcticSrollC38",3,"october2021-34'","mukai26''","october2021-20","surf-5-7-0-1"})
+    else if member(recognize X,{"C42","6NodalOcticSrollC38","K3 surface of genus 8 with class (9,5)","mukai26''","surf-5-7-0-1"})
     then e = 3
     else if member(recognize X,{"surf-5-10-1","surf-7-1-9"})
     then e = 4
@@ -30,13 +30,13 @@ fanoMap HodgeSpecialFourfold := o -> X -> (
     then e = 6
     else e = (detectCongruence(X,Verbose=>o.Verbose))#"degree";
     if o.Verbose then <<"-- detected degree of the curves of the congruence: "<<e<<endl;
-    if member(recognize X,{"october2021-34'","gushel26''","surf-7-1-9"}) then sat = 2;
+    if member(recognize X,{"gushel26''","surf-7-1-9"}) then sat = 2;
     fanoMap(X,e,sat,Singular=>o.Singular,RaiseError=>o.RaiseError,Verbose=>o.Verbose)
 );
 
 fanoMap (HodgeSpecialFourfold,ZZ) := o -> (X,e) -> (
     sat := 1;
-    if member(recognize X,{"october2021-34'","gushel26''","surf-7-1-9"}) then sat = 2;
+    if member(recognize X,{"gushel26''","surf-7-1-9"}) then sat = 2;
     fanoMap(X,e,sat,Singular=>o.Singular,RaiseError=>o.RaiseError,Verbose=>o.Verbose)
 );
 
@@ -47,11 +47,11 @@ imageOfFanoMap (HodgeSpecialFourfold,LegacyRationalMap) := o -> (X,mu) -> (
     if M <= 3 then error "Fano map not valid";
     if mu#"idealImage" =!= null then return image mu;
     if o.Verbose then <<"-- computing/forcing image of map to PP^"<<M<<endl;
-    if member(recognize X,{"quarticScrollSurface", 6})
+    if member(recognize X,{"quarticScrollSurface", "GM-V1-4"})
     then forceImage(mu,image(2,mu))
-    else if recognize X === "october2021-26''"
+    else if recognize X === "GM-V1-31"
     then interpolateImage(mu,{2},2,Verbose=>o.Verbose)
-    else if member(recognize X,{3, "internal-projection-K3-genus-8", "october2021-34'"})
+    else if member(recognize X,{"K3 surface of genus 8 with class (9,5)", "internal-projection-K3-genus-8"})
     then interpolateImage(mu,{3},3,Verbose=>o.Verbose)
     else if recognize X === "hyperplane section of a conic bundle over PP2"
     then interpolateImage(mu,{2,2,2},2,Verbose=>o.Verbose)
@@ -75,14 +75,7 @@ imageOfFanoMap (HodgeSpecialFourfold,LegacyRationalMap) := o -> (X,mu) -> (
 fanoMap (HodgeSpecialFourfold,ZZ,ZZ) := o -> (X,e,sat) -> (
     if (surface X).cache#?("fanoMap",ambientFivefold X) then return (surface X).cache#("fanoMap",ambientFivefold X);
     P := o.Singular;
-    if P === null then (
-        P = findProgram("Singular","Singular --help",RaiseError=>false) =!= null;
-        if o.Verbose then (
-            displayVar := getenv "DISPLAY";
-            hasX11 := displayVar =!= null and displayVar =!= "";
-            P = P and hasX11 and findProgram("xterm","xterm -version",RaiseError=>false) =!= null;
-        );
-    );
+    if P === null then P = findProgram("Singular","Singular --help",RaiseError=>false) =!= null;
     if not instance(P,Boolean) then error "option Singular expects true or false";
     if e == 1 then sat = 0;
     local mu;
@@ -116,7 +109,6 @@ fanoRationalMap HodgeSpecialFourfold := o -> X -> rationalMap fanoMap(X,Verbose=
 fanoMapUsingSingular = method(Options => {Verbose => false});
 fanoMapUsingSingular (HodgeSpecialFourfold,ZZ,ZZ) := o -> (X,e,sat) -> (
     Singular := findProgram("Singular", "Singular --help");
-    if o.Verbose then XTermSingular := findProgram("xterm", "xterm -version"); -- using xterm we see Singular messages instantly and not at the end of the calculation
     V := ambientFivefold X;
     S := surface X;
     x := local x;
@@ -157,9 +149,12 @@ fanoMapUsingSingular (HodgeSpecialFourfold,ZZ,ZZ) := o -> (X,e,sat) -> (
     F << "exit;" << endl;
     close F;
     if o.Verbose then <<"-- running Singular"<<endl;
-    if o.Verbose
-    then runProgram(XTermSingular,"-e Singular -qc 'execute(read(\"input.singular\"));'",RunDirectory=>dir,RaiseError=>true,Verbose=>o.Verbose,KeepFiles=>false)
-    else runProgram(Singular,"-qc 'execute(read(\"input.singular\"));'",RunDirectory=>dir,RaiseError=>true,Verbose=>o.Verbose,KeepFiles=>false);
+    if o.Verbose then (
+        f := openIn("!cd " | dir | " && " | Singular#"path" | "Singular -qc 'execute(read(\"input.singular\"));' 2>&1");
+        while not atEndOfFile f do << read f << flush;
+        close f;
+    ) else runProgram(Singular,"-qc 'execute(read(\"input.singular\"));'",RunDirectory=>dir,RaiseError=>true,KeepFiles=>false);
+    if not fileExists(dir|"output.singular") then error("Singular did not produce any output; input file: " | dir | "input.singular");
     Out := "x := local x; x = gens Grass(0,"|toString(dim ambient X)|","|(toExternalString K)|",Variable=>x);" | newline | get(dir|"output.singular") | newline | "OUTPUTVALUE" | newline;
     D := value Out;
     D = if ring D === ZZ then sub(D,ring V) else sub(D,vars ring V);

@@ -226,7 +226,7 @@ export LocalExamplesArchive := A -> (
     archivePath := currentDirectory() | archiveName | ".tar.gz";
     welcome := examplesDir() | "/welcome.m2";
     message := "-- " | concatenate(40:"-") | newline | "-- Hodge-special fourfold examples archive." | newline | "-- Created: " | (first lines get "!date +%Y-%m-%d") | newline | "-- " | concatenate(40:"-");
-    versionCheck := ///if SpecialFanoFourfolds.Options.Version < "2.8.2" then stderr << "error: the package SpecialFanoFourfolds is outdated for this examples archive (required version 2.8.2 or newer); see updatePackage" << endl;///;
+    versionCheck := ///if SpecialFanoFourfolds.Options.Version < "2.8.3" then (clean localExamplesArchive(); error "the package SpecialFanoFourfolds is outdated for this examples archive (required version 2.8.3 or newer); see updatePackage");///;
     welcome << "<< ///" << endl << message << endl << "///" << endl << versionCheck << endl << close;
     e := run("tar -czf '" | archivePath | "' -C '" | applicationDirectory() | "' SpecialFanoFourfoldsExamples");
     if not(e === 0 and fileExists archivePath) then error "failed to export archive";

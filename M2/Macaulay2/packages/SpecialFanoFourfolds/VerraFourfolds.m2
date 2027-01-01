@@ -307,13 +307,13 @@ describe VerraFourfold := X -> (
                 else if c == 1 then "The surface is a rational section of the first quadric fibration and " | meets(a,"second")
                 else if a == 1 then "The surface is a rational section of the second quadric fibration and " | meets(c,"first")
                 else "The surface meets the generic fibers of the two quadric fibrations in " | (toString c) | " and " | (toString a) | " points, respectively";
-    (symb,texSymb) := if sec then ("★ ","\\star\\ ") else ("☆ ","\\mathord{\\☆}\\ ");
+    (symb,texSymb) := if sec then ("★ ","\\star\\ ") else ("☆ ","\\text{☆}\\ ");
     netDescr = netDescr || (symb | secDescr);
     texDescr = texDescr | newline | "\\\\&" | texSymb | "\\text{" | secDescr | "}";
     if sec then (
-        idX := if fourfoldID X =!= null then "   {ID: " | (toString fourfoldID X) | "}" else "";
+        (idX,texIdX) := if fourfoldID X =!= null then ("   {ID: " | (toString fourfoldID X) | "}","\\quad\\{ID: " | (toString fourfoldID X) | "\\}") else ("","");
         netDescr = netDescr || ((computationStatusLog X) | idX);
-        texDescr = texDescr | newline | "\\\\&\\text{" | computationStatusLog X | idX | "}";
+        texDescr = texDescr | newline | "\\\\&\\text{" | computationStatusLog X | texIdX | "}";
     );
     if computationStatus X >= 1 then (
         (netMirror,texMirror) := describeMirrorFourfoldAndK3 X;
