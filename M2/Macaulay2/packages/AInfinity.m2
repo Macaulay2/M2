@@ -3,13 +3,13 @@ newPackage(
         Version => "0.3.1",
         Date => "December 28th, 2026",
         Authors => {{Name => "David Eisenbud", 
-                  Email => "de@msri.org", 
-                  HomePage => "http://www.msri.org/~de"},
+                  Email => "de@math.berkeley.edu", 
+                  HomePage => "https://eisenbud.github.io"},
 	          {Name => "Mike Stillman",
-                  Email => "mike@math.cornell.edu",
-                  HomePage => "http://pi.math.cornell.edu/~mike"},
+                  Email => "mikestillman1@gmail.com",
+                  HomePage => "https://mikestillman.github.io"},
         },
-	PackageExports => {"DGAlgebras","PushForward","PrimaryDecomposition"},
+	PackageExports => {"DGAlgebras","PushForward","PrimaryDecomposition","Complexes"},
         Headline => "A-infinity structures, duals, and dualizing complexes",
 	Keywords => {"Commutative Algebra"}
 	)
