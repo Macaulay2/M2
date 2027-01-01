@@ -21,12 +21,9 @@ jobs:
           - 8
           - 9
           - 10
-          - 43
           - 44
           - 45
         exclude:
-          - distribution: almalinux
-            release: 43
           - distribution: almalinux
             release: 44
           - distribution: almalinux
