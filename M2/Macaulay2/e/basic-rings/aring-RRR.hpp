@@ -38,7 +38,7 @@ class ARingRRR : public SimpleARing<ARingRRR>
   typedef __mpfr_struct elem;
   typedef elem ElementType;
 
-  ARingRRR(unsigned long precision) : mPrecision(checkPrecision(precision)) {}
+  ARingRRR(unsigned long precision = 53) : mPrecision(checkPrecision(precision)) {}
   // ring informational
   size_t characteristic() const { return 0; }
   unsigned long get_precision() const { return mPrecision; }

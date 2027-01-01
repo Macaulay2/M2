@@ -146,7 +146,7 @@ void locn(node n){
 	  curpos = p;
      }
 
-void printpos(){
+void printpos(void){
      if (curpos != NULL && !noline) {
 	  printf("# line %d \"%s\"",curpos->lineno,curpos->filename);
 	  put("\n");

@@ -204,8 +204,10 @@ texMath HashTable := H -> (
     texMath class H | texMath apply(sortByName pairs H, (k, v) -> k => v)
     )
 
+texMath RingFamily :=
+texMath Ring :=
 texMath MutableHashTable := H -> (
-    if H.?texMath then H.texMath -- used by some rings, e.g., ZZ, QQ, RR
+    if H.?texMath then H.texMath -- used by some rings and scripted functors, e.g., ZZ, RR, OO
     else if hasAttribute(H, ReverseDictionary)
     then texMath toString getAttribute(H, ReverseDictionary)
     else texMathMutable H)

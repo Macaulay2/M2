@@ -191,19 +191,19 @@ endforeach()
 foreach(LIB IN LISTS LIBRARIES_LIST)
   if(${LIB}_FOUND)
     target_link_libraries(M2-interpreter PUBLIC ${${LIB}_LIBRARIES})
-    target_include_directories(M2-interpreter PUBLIC
+    target_include_directories(M2-interpreter SYSTEM PUBLIC
         "$<BUILD_INTERFACE:${${LIB}_INCLUDE_DIR}>")
   endif()
 endforeach()
 
 if(TARGET Eigen3::Eigen)
-  target_include_directories(M2-interpreter PUBLIC $<BUILD_INTERFACE:$<TARGET_PROPERTY:Eigen3::Eigen,INTERFACE_INCLUDE_DIRECTORIES>>)
+  target_include_directories(M2-interpreter SYSTEM PUBLIC $<BUILD_INTERFACE:$<TARGET_PROPERTY:Eigen3::Eigen,INTERFACE_INCLUDE_DIRECTORIES>>)
 endif()
 
 foreach(LIB IN LISTS LIBRARY_LIST)
   if(${LIB}_FOUND)
     target_link_libraries(M2-interpreter PUBLIC ${${LIB}_LIBRARY})
-    target_include_directories(M2-interpreter PUBLIC
+    target_include_directories(M2-interpreter SYSTEM PUBLIC
         "$<BUILD_INTERFACE:${${LIB}_INCLUDE_DIR}>")
   endif()
 endforeach()

@@ -3,9 +3,9 @@
 bool debug = FALSE;
 int debugLevel = 0;
 
-void trap() {}			/* set a breakpoint here */
+void trap(void) {}			/* set a breakpoint here */
 
-int tty(){
+int tty(void){
      return NULL != freopen("/dev/tty","w",stdout);
      }
 

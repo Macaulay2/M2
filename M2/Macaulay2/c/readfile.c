@@ -222,7 +222,7 @@ node gettoken(){
 	leftOperator 5 \"!=\";      ","\n\
         " };
 
-void read_setup(){
+void read_setup(void){
      node e;
      unsigned int i;
      struct CURRENT save;

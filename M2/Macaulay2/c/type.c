@@ -272,7 +272,7 @@ struct DISTIN {
     **ttable,		/* numnewtypes by (numtypes+numnewtypes) */
     distinguished = {NULL,TRUE};
 
-void printtypelist(){
+void printtypelist(void){
      int i;
      pput("Type List\n");
      for (i=0; i<numtypes; i++) {

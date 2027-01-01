@@ -1,9 +1,6 @@
 /*		Copyright 1993 by Daniel R. Grayson		*/
 
-#ifndef __cplusplus
-#undef bool
-typedef char bool;
-#endif
+#include <stdbool.h>
 
 extern char posfmt[];
 extern char errfmt[];

@@ -7,7 +7,7 @@ struct CURRENT {
      } ;
 extern struct CURRENT cur;
 extern bool iswhite(int);
-extern void read_setup();
+extern void read_setup(void);
 extern node gettoken(void);
 extern bool validtoken(char *);
 extern void advance(void);

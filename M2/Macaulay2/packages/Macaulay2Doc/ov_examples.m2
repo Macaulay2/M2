@@ -107,6 +107,7 @@ Node
     isNormal
     isSmooth
     isVeryAmple
+    isProper
     randomKRationalPoint
     chi
     euler

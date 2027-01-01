@@ -39,7 +39,7 @@ node membertype(node structtype, node membername);
 node type(node e);
 node chktypelist(node e,scope v);
 node newtype(node value, node name, bool basic_type);
-void printtypelist();
+void printtypelist(void);
 node thetype(int i);
 bool isfunctiontype(node e);
 bool isarraytype(node e);

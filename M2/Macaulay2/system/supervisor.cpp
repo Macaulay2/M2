@@ -62,7 +62,7 @@ extern "C" {
     if(interpThread==pthread_self()) {
       return 0;
     } else {
-      pthread_kill(interpThread,SIGUSR1);
+      pthread_kill(interpThread,M2_TRACE_SIGNAL);
       return -1;
     }
   }

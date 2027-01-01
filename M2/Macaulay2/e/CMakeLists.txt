@@ -135,6 +135,8 @@ set(CPPONLYFILES
   interface/matrix.h
   interface/monoid.cpp
   interface/monoid.h
+  interface/monomial.cpp
+  interface/monomial.h
   interface/monomial-ideal.cpp
   interface/monomial-ideal.h
   interface/monomial-ordering.cpp
@@ -391,7 +393,7 @@ endforeach()
 foreach(LIB IN LISTS LIBRARIES_LIST)
   if(${LIB}_FOUND)
     target_link_libraries(M2-engine PUBLIC ${${LIB}_LIBRARIES})
-    target_include_directories(M2-engine PUBLIC
+    target_include_directories(M2-engine SYSTEM PUBLIC
         "$<BUILD_INTERFACE:${${LIB}_INCLUDE_DIR}>")
   endif()
 endforeach()
@@ -452,17 +454,28 @@ if(BUILD_TESTING)
     unit-tests/RingElem.hpp
     unit-tests/RingElem.cpp
     unit-tests/NewF4Test.cpp
+    unit-tests/ExponentVectorTest.cpp
+    unit-tests/ExponentListTest.cpp
+    unit-tests/EngineMonomialTest.cpp
+    unit-tests/MonomialTableTest.cpp
+    unit-tests/MonomialIdealTest.cpp
+    unit-tests/MonomialCollectionsTest.cpp
+    unit-tests/MonomialSortTest.cpp
+    unit-tests/MonomialOrderingTest.cpp
     unit-tests/MonoidTest.cpp
     unit-tests/PolyRingTest.cpp
 
     unit-tests/ARingTest.hpp
+    unit-tests/ARingQQTest.hpp
     unit-tests/ARingZZTest.cpp
+    unit-tests/ARingZZGmpTest.cpp
     unit-tests/ARingZZpTest.cpp
-#    unit-tests/ARingGFTest.cpp # TODO: needs rework - ARingGFFlint API has changed
+    unit-tests/ARingGFTest.cpp
     unit-tests/ARingQQFlintTest.cpp
     unit-tests/ARingQQGmpTest.cpp
     unit-tests/ARingRRTest.cpp
     unit-tests/ARingCCTest.cpp
+    unit-tests/ARingCCiTest.cpp
     unit-tests/ARingRRRTest.cpp
     unit-tests/ARingRRiTest.cpp
     unit-tests/ARingCCCTest.cpp
