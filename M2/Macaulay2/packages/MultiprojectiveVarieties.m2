@@ -677,7 +677,7 @@ skewMatrixOfLinearSectionOfG14 = (cacheValue "skewMatrixOfLinearSectionOfG14") (
     ));
     N := gens ker E;
     if numColumns N == 0 then error "expected a linear section of GG(1,4)";
-    C := matrix pack(5,flatten entries(N * random(K^(numColumns N),K^1)));
+    C := matrix pack(5,flatten entries(if numColumns N == 1 then N else N * random(K^(numColumns N),K^1)));
     if det C == 0 then error "internal error encountered: unable to find a skew-symmetric matrix of linear syzygies";
     A := sub(C,R) * S;
     if A + transpose A != 0 then error "internal error encountered: unable to find a skew-symmetric matrix of linear syzygies";
