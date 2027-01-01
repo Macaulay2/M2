@@ -10,7 +10,7 @@ FROM quay.io/fedora/fedora-minimal:$RELEASE
 #  kernel-devel rpm-build rpm-sign rpmdevtools
 RUN microdnf install -y autoconf bison ccache chrpath cmake curl diffutils \
     file gcc-c++ git gnupg libtool make ninja-build patch yasm rpm-build   \
-    rpmlint which flex gcc-gfortran environment-modules
+    rpmlint which flex environment-modules
 
 # Libraries we require
 RUN microdnf install -y openblas-devel libxml2-devel readline-devel gdbm-devel \

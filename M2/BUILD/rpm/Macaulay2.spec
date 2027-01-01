@@ -25,7 +25,6 @@ BuildRequires: chrpath
 BuildRequires: diffutils
 BuildRequires: flex
 BuildRequires: gcc-c++
-BuildRequires: gcc-gfortran
 BuildRequires: libtool
 BuildRequires: make
 BuildRequires: patch
@@ -158,6 +157,8 @@ rm -fv %{buildroot}%{_infodir}/dir
 %changelog
 * Fri Jan 15 2027 Doug Torrance <dtorrance9@gatech.edu> - 1.27.01-0.1.m2
 - New release.
+- Drop gcc-gfortran build dependency; Macaulay2 no longer needs a Fortran
+  compiler.
 
 * Wed Nov 25 2026 Doug Torrance <dtorrance9@gatech.edu> - 1.26.11-0.1.m2
 - New release.

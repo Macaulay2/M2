@@ -69,8 +69,6 @@ GFTABLES_STAGING := $(BUILDDIR)/usr-dist/common/$(GFTABLES_REL)
 # so that configure normalizes it to a ${prefix}-relative path.
 GFTABLESDIR      := $${datadir}/$(patsubst share/%,%,$(GFTABLES_REL))/
 
-F77          := gfortran-14
-FC           := gfortran-14
 DMG_STAGING      := $(RUNNER_TEMP)/dmg-root
 MOUNT_DIR        := $(RUNNER_TEMP)/M2-dmg
 INSTALL_DIR      := $(RUNNER_TEMP)/M2-installed
@@ -176,7 +174,7 @@ gftables:
 configure:
 	mkdir -p $(BUILDDIR)
 	cd $(BUILDDIR) && $(SRCDIR)/autogen.sh
-	cd $(BUILDDIR) && F77=$(F77) FC=$(FC) \
+	cd $(BUILDDIR) && \
 	    $(SRCDIR)/configure \
 	    --prefix=$(PKG) \
 	    $(LIB_OPTIONS) \
