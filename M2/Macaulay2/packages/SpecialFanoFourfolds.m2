@@ -1,6 +1,6 @@
 
 -*
-   Copyright 2020-2026, Giovanni Staglianò.
+   Copyright 2020-2027, Giovanni Staglianò.
 
    You may redistribute this file under the terms of the GNU General Public
    License as published by the Free Software Foundation, either version 2 of
@@ -9,8 +9,8 @@
 
 newPackage(
     "SpecialFanoFourfolds",
-    Version => "2.8.2",
-    Date => "December 22, 2026",
+    Version => "2.8.3",
+    Date => "January 1, 2027",
     Authors => {{Name => "Giovanni Staglianò", Email => "giovanni.stagliano@unict.it" }},
     Headline => "Hodge-special fourfolds",
     Keywords => {"Algebraic Geometry"},
@@ -44,7 +44,6 @@ export{
     "GushelMukaiFourfold",
     "gushelMukaiFourfold",
     "DoublySpecialCubicFourfold",
-    "IntersectionOfThreeQuadricsInP7",
     "VerraFourfold",
     "verraFourfold",
     "doubleCover",
@@ -65,6 +64,9 @@ export{
     "normalSheafVanishingAlong",
     "unirationalParametrization",
     "toGrass",
+    "toDualFourfold",
+    "LagrangianData",
+    "lagrangianData",
     "isAdmissible",
     "isAdmissibleGM",
     "mirrorFourfold",
@@ -76,7 +78,7 @@ export{
     "GMtables",
     "fanoFourfold",
     "parametrizeFanoFourfold",
-    "fromOrdinaryToGushel",
+    "gushelFourfold",
     "beauvilleMap",
     "polarizedK3surface",
     "latticePolarization",
@@ -100,6 +102,8 @@ load "./SpecialFanoFourfolds/HodgeSpecialFourfolds.m2";
 load "./SpecialFanoFourfolds/CubicFourfolds.m2";
 
 load "./SpecialFanoFourfolds/GushelMukai.m2";
+
+load "./SpecialFanoFourfolds/LagrangianData.m2";
 
 load "./SpecialFanoFourfolds/IntersectionOfThreeQuadrics.m2";
 

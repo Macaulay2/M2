@@ -1,6 +1,6 @@
 
 -*
-   Copyright 2020-2026, Giovanni Staglianò.
+   Copyright 2020-2027, Giovanni Staglianò.
 
    You may redistribute this file under the terms of the GNU General Public
    License as published by the Free Software Foundation, either version 2 of
@@ -12,7 +12,7 @@ if version#"VERSION" < "1.26.06" then error "this package requires Macaulay2 ver
 newPackage(
     "MultiprojectiveVarieties",
     Version => "2.7.3",
-    Date => "December 22, 2026",
+    Date => "January 1, 2027",
     Authors => {{Name => "Giovanni Staglianò", Email => "giovanni.stagliano@unict.it"}},
     Headline => "multi-projective varieties and multi-rational maps",
     Keywords => {"Projective Algebraic Geometry"},
@@ -327,7 +327,7 @@ codim MultiprojectiveVariety := {} >> o -> X -> sum(X#"dimAmbientSpaces") - (dim
 
 multidegree MultiprojectiveVariety := X -> (
     if X#"multidegree" =!= null then return X#"multidegree";
-    X#"multidegree" = multidegree ideal X
+    X#"multidegree" = if dim X == -1 then 0_(degreesRing ring ideal X) else multidegree ideal X
 );
 
 degree MultiprojectiveVariety := X -> getMultidegree(multidegree X, X#"dimAmbientSpaces");
@@ -660,35 +660,88 @@ SchubertCycle22 = X -> (
     makeSubvariety(SchubertCycle22(GG X),X,Verify=>true)
 );
 
+skewMatrixOfLinearSectionOfG14 = (cacheValue "skewMatrixOfLinearSectionOfG14") (X -> (
+    K := coefficientRing X;
+    R := ring ambient X;
+    q := mingens ideal X;
+    if not(numColumns q == 5 and all(flatten entries q,g -> degree g == {2})) then error "expected a linear section of GG(1,4)";
+    S := syz q;
+    S = S_(select(numColumns S,i -> (degrees source S)_i == {3}));
+    if numColumns S != 5 then error "expected a linear section of GG(1,4)";
+    co := (b,j,k) -> coefficient(R_k,S_(b,j));
+    local r;
+    E := matrix(K,flatten flatten for i to 4 list for j from i to 4 list for k to numgens R - 1 list (
+        r = new MutableList from (25:0_K);
+        for b to 4 do (r#(5*i+b) = r#(5*i+b) + co(b,j,k); r#(5*j+b) = r#(5*j+b) + co(b,i,k));
+        toList r
+    ));
+    N := gens ker E;
+    if numColumns N == 0 then error "expected a linear section of GG(1,4)";
+    C := matrix pack(5,flatten entries(N * random(K^(numColumns N),K^1)));
+    if det C == 0 then error "internal error encountered: unable to find a skew-symmetric matrix of linear syzygies";
+    A := sub(C,R) * S;
+    if A + transpose A != 0 then error "internal error encountered: unable to find a skew-symmetric matrix of linear syzygies";
+    A
+));
+
 SchubertCycle22OnLinearSectionOfG14 = X -> (
-    if dim X == 6 then (
-        J := parametrize random(1,0_X);
-        return J SchubertCycle22OnLinearSectionOfG14(J^^ X);
+    -- the rho-planes are formed by the lines in P(V_3), where V_3 is isotropic for the forms vanishing on the span of X in P(wedge^2 V_5);
+    -- for a quintic del Pezzo fourfold V_3 is spanned by the kernels of the pencil of these forms (Todd's result: there is exactly one rho-plane; Roth, "Algebraic varieties with canonical curve section", p. 95)
+    if not((dim X == 4 or dim X == 5 or dim X == 6) and codim X == 3 and degree X == 5) then error "expected dimension of quintic del Pezzo variety to be 4, 5, or 6";
+    K := coefficientRing X;
+    R := ring ambient X;
+    A := skewMatrixOfLinearSectionOfG14 X;
+    ind := flatten for j from 1 to 4 list for i from 0 to j-1 list (i,j);
+    W := lift(last coefficients(matrix{apply(ind,ij -> A_ij)},Monomials=>vars R),K);
+    if rank W != numgens R then error "expected a linear section of GG(1,4) that is not a cone";
+    F := gens ker W;
+    skewForm := w -> (Om := mutableMatrix(K,5,5); for t to 9 do (Om_(ind#t) = w_(t,0); Om_(reverse ind#t) = -w_(t,0)); matrix Om);
+    local V3;
+    if numColumns F == 0 then V3 = random(K^5,K^3);
+    if numColumns F == 1 then (
+        om := skewForm F;
+        u := random(K^5,K^1);
+        V3 = (gens ker om) | u | ((gens ker(transpose u * om)) * random(K^4,K^1));
     );
-    if dim X == 5 then (
-        p := pointOnLinearSectionOfG14 X;
-        V := coneOfLines(X,p);
-        j := parametrize linearSpan V;
-        h := (rationalMap(j^^ p))|(j^^ V);
-        return j h^* dual top singularLocus(projectiveVariety(dualVariety ideal image h,MinimalGenerators=>false,Saturate=>false),Saturate=>false);
-    );
-    if dim X == 4 then ( -- Todd's result: a quintic del Pezzo fourfold contains exactly one rho-plane (Roth, "Algebraic varieties with canonical curve section", p. 95)
-        planes := Fano(2,X); Y := null;
-        if not(dim planes == 1 and degree planes == 5 and genera ideal planes == {-1,4}) then (
-            <<"-- re-executing Fano(2,...,AffineChartGrass=>true)"<<endl;
-            f := rationalMap {for i to 7 list random(1,ring ambient X)};
-            Y = f^^ X;
-            planes = Fano(2,Y);
-            if not(dim planes == 1 and degree planes == 5 and genera ideal planes == {-1,4}) then error "error occurred trying to pick rho-plane in del Pezzo fourfold";
-        );
-        l := parametrize linearSpan planes;
-        P := Fano(l((l^^planes)\top(l^^ planes)) % ambientVariety planes);
-        if Y =!= null then P = (inverse f)^^ P;
-        if not (dim P == 2 and degree P == 1 and isSubset(P,X)) then error "error occurred trying to pick rho-plane in del Pezzo fourfold";
-        return P;
-    );
-    error "expected dimension of quintic del Pezzo variety to be 4, 5, or 6";
+    if numColumns F == 2 then V3 = (gens ker skewForm F_{0}) | (gens ker skewForm F_{1}) | (gens ker skewForm(F_{0}+F_{1}));
+    if rank V3 != 3 then error "error occurred trying to pick rho-plane in del Pezzo variety";
+    w2 := matrix apply(ind,ij -> apply({(0,1),(0,2),(1,2)},ab -> V3_(ij_0,ab_0)*V3_(ij_1,ab_1) - V3_(ij_1,ab_0)*V3_(ij_0,ab_1)));
+    Z := (gens ker(transpose W | w2))^(toList(0..numgens R - 1));
+    P := projectiveVariety(ideal((vars R) * gens ker transpose Z),MinimalGenerators=>true,Saturate=>false);
+    if not (dim P == 2 and degree P == 1 and isSubset(P,X)) then error "error occurred trying to pick rho-plane in del Pezzo variety";
+    P
 );
+
+-- Previous version of SchubertCycle22OnLinearSectionOfG14 (until December 2026), which computes the Fano scheme of planes of a del Pezzo fourfold:
+-- SchubertCycle22OnLinearSectionOfG14 = X -> (
+--     if dim X == 6 then (
+--         J := parametrize random(1,0_X);
+--         return J SchubertCycle22OnLinearSectionOfG14(J^^ X);
+--     );
+--     if dim X == 5 then (
+--         p := pointOnLinearSectionOfG14 X;
+--         V := coneOfLines(X,p);
+--         j := parametrize linearSpan V;
+--         h := (rationalMap(j^^ p))|(j^^ V);
+--         return j h^* dual top singularLocus(projectiveVariety(dualVariety ideal image h,MinimalGenerators=>false,Saturate=>false),Saturate=>false);
+--     );
+--     if dim X == 4 then ( -- Todd's result: a quintic del Pezzo fourfold contains exactly one rho-plane (Roth, "Algebraic varieties with canonical curve section", p. 95)
+--         planes := Fano(2,X); Y := null;
+--         if not(dim planes == 1 and degree planes == 5 and genera ideal planes == {-1,4}) then (
+--             <<"-- re-executing Fano(2,...,AffineChartGrass=>true)"<<endl;
+--             f := rationalMap {for i to 7 list random(1,ring ambient X)};
+--             Y = f^^ X;
+--             planes = Fano(2,Y);
+--             if not(dim planes == 1 and degree planes == 5 and genera ideal planes == {-1,4}) then error "error occurred trying to pick rho-plane in del Pezzo fourfold";
+--         );
+--         l := parametrize linearSpan planes;
+--         P := Fano(l((l^^planes)\top(l^^ planes)) % ambientVariety planes);
+--         if Y =!= null then P = (inverse f)^^ P;
+--         if not (dim P == 2 and degree P == 1 and isSubset(P,X)) then error "error occurred trying to pick rho-plane in del Pezzo fourfold";
+--         return P;
+--     );
+--     error "expected dimension of quintic del Pezzo variety to be 4, 5, or 6";
+-- );
 
 parametrize MultiprojectiveVariety := (cacheValue "rationalParametrization") (X -> (
     inv := if X#?InverseMethod then X#InverseMethod else inverse;
@@ -2722,7 +2775,8 @@ discriminant (QuadricFibration,Boolean) := o -> (h,verb) -> (
     if dim Y == 0 then return (h.cache#"discriminantLocusOfQuadricFibration" = Y);
     if verb then <<"-- verifying the computation of the discriminant locus"<<endl;
     local Fib;
-    h.cache#"discriminantLocusOfQuadricFibration" = sum select(decompose Y, Z -> (Fib = h^* point Z; if not (degree Fib == 2 and dim Fib == dim source h - dim target h) then error "internal error encountered: expected a quadric as fiber"; dim singularLocus Fib >= 0))
+    Ds := select(decompose Y, Z -> (Fib = h^* point Z; if not (degree Fib == 2 and dim Fib == dim source h - dim target h) then error "internal error encountered: expected a quadric as fiber"; dim singularLocus Fib >= 0));
+    h.cache#"discriminantLocusOfQuadricFibration" = if #Ds == 0 then 0_(target h) else sum Ds
 );
 discriminant QuadricFibration := o -> h -> discriminant(h,true);
 associatedSymmetricMatrix = method();
@@ -5330,7 +5384,6 @@ assert last(q0 := point P, q0 == h q0)
 ///
 
 TEST /// -- quadric fibrations
-exportFrom_MultiprojectiveVarieties {"quadricFibration"};
 L = linearSpan {point PP_(ZZ/2347)^4, point PP_(ZZ/2347)^4};
 X = random(3,L);
 f = quadricFibration rationalMap(L_X,1);
@@ -5340,6 +5393,8 @@ g = quadricFibration rationalMap((0_S)_S,1);
 assert(dim discriminant g == 1 and degree discriminant g == 8)
 h = quadricFibration rationalMap first projections random({{1,1},{1,1},{1,2}},0_(PP_(ZZ/3331)^{2,3}));
 assert(dim discriminant h == 1 and degree discriminant h == 6)
+q = quadricFibration first projectionMaps random({0,2},0_(PP_(ZZ/3331)^{1,3}));
+assert(instance(discriminant(q,false),EmbeddedProjectiveVariety) and dim discriminant q == -1)
 ///
 
 TEST /// -- projectionMaps
@@ -5685,4 +5740,13 @@ Z = random(2,0_P);
 Z.cache#"customNetTexDescription" = ("first line" || "second line","\\begin{aligned}&\\text{first line}\\\\&\\text{second line}\\end{aligned}");
 d = texMath describe rationalMap(Z,P);
 assert(#select("\\\\begin\\{aligned\\}",d) == 2 and #select("\\\\end\\{aligned\\}",d) == 2)
+///
+
+TEST /// -- 27 Dec 2026: degree and multidegree of an empty variety given by a non-saturated ideal
+P = PP_(ZZ/101)^2;
+p = point P;
+f = rationalMap(p,1);
+W = f p;
+assert(dim W == -1 and degree W == 0 and multidegree W == 0)
+assert(degree projectiveVariety(ideal vars ring P,Saturate=>false) == 0)
 ///
