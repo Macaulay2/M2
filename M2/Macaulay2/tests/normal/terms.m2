@@ -264,3 +264,16 @@ scan({ZZ, QQ, ZZ/101, RR_100, CC_100, RRi_53, CCi_53}, R -> (
 	assert Equation(fromListForm(R, {({0}, 3)}), 3_R)))
 assert Equation(fromListForm(QQ, {({}, 1/2)}), 1/2)
 assert Equation(fromListForm(RR, {({}, 1/2)}), 0.5)
+
+------------------
+-- standardForm --
+------------------
+R = ZZ/101[x,y,z]
+f = x^2 - 7 + x*y*z^11 + y
+tolist = sf -> sort apply(pairs sf, (m, c) -> (pairs m, c))
+assert Equation(tolist standardForm f,
+    {({}, -7), ({(0, 1), (1, 1), (2, 11)}, 1), ({(0, 2)}, 1), ({(1, 1)}, 1)})
+R = RR[x,y,z]
+f = x^2 - 7 + x*y*z^11 + y
+assert Equation(tolist standardForm f,
+    {({}, -7), ({(0, 1), (1, 1), (2, 11)}, 1), ({(0, 2)}, 1), ({(1, 1)}, 1)})

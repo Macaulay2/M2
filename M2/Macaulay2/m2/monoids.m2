@@ -134,8 +134,9 @@ listForm RingElement := f -> (
     R := ring f;
     n := numgens R;
     k := coefficientRing R;
+    kk := class 0_k; -- e.g., RR instead of RR_53
     (cc, mm) := rawPairs(raw k, raw f);
-    toList apply(cc, mm, (c, m) -> (exponents(n, m), promote(c, k))))
+    toList apply(cc, mm, (c, m) -> (exponents(n, m), new kk from c)))
 
 fromListForm = method()
 fromListForm(Ring, List) := RingElement => (R, v) -> (
@@ -160,8 +161,9 @@ standardForm MonoidElement := m -> new HashTable from rawSparseListFormMonomial 
 standardForm RingElement   := f -> (
     R := ring f;
     k := coefficientRing R;
+    kk := class 0_k; -- e.g., RR instead of RR_53
     (cc, mm) := rawPairs(raw k, raw f);
-    new HashTable from toList apply(cc, mm, (c, m) -> (standardForm m, new k from c)))
+    new HashTable from toList apply(cc, mm, (c, m) -> (standardForm m, new kk from c)))
 
 -- used to be in matrix2.m2
 coefficient = method (TypicalValue => RingElement)
