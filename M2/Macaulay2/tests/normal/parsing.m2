@@ -41,3 +41,6 @@ assertParseError "symbol"
 assertParseError "global"
 assertParseError "threadLocal"
 assertParseError "local"
+
+-- #4857
+assert( (parse "0b1010E67") === {{"Adjacent",{"Token","0b1010"},{"Token","E67"}}} );
