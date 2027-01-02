@@ -329,6 +329,17 @@ elapsedTime Hom(R^100, R^100); -- <0.005s
 elapsedTime Hom(R^{-100}, R^100, DegreeLimit => 0); -- <0.04s
 elapsedTime assert(numcols basis(0, oo) == 515100) -- <0.02s
 
+-- With a zero degree limit, the dual of R/(x) on the double point has
+-- one generator of degree one under Default, and none under Syzygies.
+checkBoundedHom = (R, strategies) -> (
+    M := R^1/ideal R_0; N := R^1;
+    scan(strategies, s -> (
+        H := Hom(M, N, DegreeLimit => 0, Strategy => s);
+        assert(numgens H == (if s === Default then 1 else 0)))))
+A = QQ[u,v]; B = QQ[a,b]
+checkBoundedHom(A/ideal u^2, {Default,Syzygies,Default})
+checkBoundedHom(B/ideal a^2, {Syzygies,Default,Syzygies})
+
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/packages/Macaulay2Doc/test hom.out"
 -- End:

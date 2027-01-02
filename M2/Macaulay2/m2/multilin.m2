@@ -81,16 +81,60 @@ symmetricAlgebra(Ring,    Nothing, Matrix) := RingMap => o -> (T, S, f) -> symme
 -----------------------------------------------------------------------------
 
 symmetricPower = method()
+
+-- The free generators have the engine's monomial order. For a presented
+-- module over a field, use the standard monomials of its symmetric algebra.
+symmetricPowerGenerators = (p, M) -> M.cache#(symbol symmetricPowerGenerators, p) ??= (
+    A := symmetricAlgebra M;
+    if isFreeModule M then symmetricPower(p, vars A)
+    else basis(p, A, SourceRing => ring M, Degree => {p, degreeLength ring M:0}))
+
+-- Over the integers a standard monomial calculation can discard torsion.
+-- Use all monomials of the free cover for such integral presentations.
+integralSymmetricPower = R -> isCommutative R and not isAffineRing R and ultimate(coefficientRing, R) === ZZ
+
 symmetricPower(ZZ, Module) := Module => (p, M) -> M.cache#(symmetricPower, p) ??= (
-	R := ring M;
-	if p   < 0 then R^0 else
-	if p === 0 then R^1 else
-	if p === 1 then M   else
-	if isFreeModule M   then new Module from (R, rawSymmetricPower(p, raw M))
-	else coimage basis(p, symmetricAlgebra M,
-	    SourceRing => ring M, Degree => {p, degreeLength R:0})
-    )
-symmetricPower(ZZ, Matrix) := Matrix => (i, m) -> map(ring m, rawSymmetricPower(i, raw m))
+    R := ring M;
+    if p < 0 then R^0 else
+    if p == 0 then R^1 else
+    if p == 1 then M else
+    if isFreeModule M then new Module from (R, rawSymmetricPower(p, raw M)) else
+    if not integralSymmetricPower R then coimage symmetricPowerGenerators(p, M) else (
+        -- Multiply each linear relation by every monomial of degree p-1.
+        r := presentation M;
+        F := target r;
+        A := symmetricAlgebra F;
+        products := (vars A * promote(r, A)) ** symmetricPowerGenerators(p-1, F);
+        c := last coefficients(products, Variables => generators A, Monomials => symmetricPowerGenerators(p, F));
+        cokernel map(symmetricPower(p, F), source r ** symmetricPower(p-1, F),
+            substitute(c, R), Degree => toList(degreeLength R:0))))
+
+symmetricPower(ZZ, Matrix) := Matrix => (p, m) -> (
+    R := ring m;
+    if p < 0 then return id_(R^0);
+    if p == 0 then return id_(R^1);
+    if p == 1 then return m;
+    M := source m;
+    N := target m;
+    if numRows m == 1 and isFreeModule M and isFreeModule N then
+        return map(R, rawSymmetricPower(p, raw m));
+    if not isCommutative R then error "symmetricPower: expected a commutative ring for a map of modules";
+    P := symmetricPower(p, M);
+    Q := symmetricPower(p, N);
+    k := apply(degree m, e -> p*e);
+    if numgens P == 0 or numgens Q == 0 or m == 0 then return map(Q, P, 0, Degree => k);
+    if M === N and m === id_M then return id_P;
+    -- Substitute the columns of m into the source monomials and express the
+    -- images in the same generators used for the target symmetric power.
+    useCovers := integralSymmetricPower R;
+    F := if useCovers then cover N else N;
+    A := symmetricAlgebra F;
+    images := if useCovers or isFreeModule M then symmetricPower(p, vars A * promote(cover m, A))
+    else (symmetricAlgebra(A, symmetricAlgebra M, m)) matrix entries symmetricPowerGenerators(p, M);
+    mons := symmetricPowerGenerators(p, F);
+    if not isFreeModule F then mons = matrix entries mons;
+    c := last coefficients(images, Variables => generators A, Monomials => mons);
+    map(Q, P, substitute(c, R), Degree => k))
 
 exteriorPower = method(Options => { Strategy => null })
 exteriorPower(ZZ, Module) := Module => opts -> (p, M) -> M.cache#(exteriorPower, p) ??= (
