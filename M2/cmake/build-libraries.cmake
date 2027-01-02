@@ -952,16 +952,14 @@ ExternalProject_Add(build-csdp
 _ADD_COMPONENT_DEPENDENCY(programs csdp "" CSDP)
 
 
-# nauty is used by the package Nauty
+# nauty is used by the packages Nauty and NautyGraphs
 # http://cs.anu.edu.au/~bdm/nauty
-set(nauty_BINARIES
-  dreadnaut NRswitchg addedgeg amtog biplabg catg complg converseg copyg countg cubhamg
-  deledgeg delptg directg dretodot dretog edgetransg genbg genbgL geng genquarticg genrang
-  genspecialg gentourng gentreeg hamheuristic labelg linegraphg listg multig newedgeg pickg
-  planarg ranlabg shortg showg subdivideg twohamg vcolg watercluster2)
+set(nauty_BINARIES # the programs used by those packages
+  NRswitchg addedgeg biplabg complg copyg countg deledgeg genbg geng
+  genrang labelg newedgeg pickg planarg shortg)
 ExternalProject_Add(build-nauty
-  URL               https://macaulay2.com/Downloads/OtherSourceCode/nauty2_9_3.tar.gz
-  URL_HASH          SHA256=9fc4edae04f88a0f5883985be3b39cf7f898fd6cc96e96b9ee25452743cc1b5b
+  URL               https://users.cecs.anu.edu.au/~bdm/nauty/nauty2_9_4.tar.gz
+  URL_HASH          SHA256=969b6bb29008eb04f6dcba50a54ab87e0e008d3ef5bf8037dfad90b1dec3bdfd
   PREFIX            libraries/nauty
   SOURCE_DIR        libraries/nauty/build
   DOWNLOAD_DIR      ${CMAKE_SOURCE_DIR}/BUILD/tarfiles
@@ -969,6 +967,7 @@ ExternalProject_Add(build-nauty
   CONFIGURE_COMMAND autoreconf -vif
             COMMAND ${CONFIGURE} --prefix=${M2_HOST_PREFIX}
                       #-C --cache-file=${CONFIGURE_CACHE}
+                      $<$<NOT:$<BOOL:${BUILD_NATIVE}>>:--enable-generic>
                       CPPFLAGS=${CPPFLAGS}
                       CFLAGS=${CFLAGS}
                       CXXFLAGS=${CXXFLAGS}
@@ -984,7 +983,7 @@ ExternalProject_Add(build-nauty
   INSTALL_COMMAND   ${MAKE} -j${PARALLEL_JOBS} install includedir=${M2_HOST_PREFIX}/include/nauty
           COMMAND   ${CMAKE_STRIP} ${nauty_BINARIES}
           COMMAND   ${CMAKE_COMMAND} -E make_directory ${M2_INSTALL_LICENSESDIR}/nauty
-          COMMAND   ${CMAKE_COMMAND} -E copy_if_different LICENSE-2.0.txt ${M2_INSTALL_LICENSESDIR}/nauty
+          COMMAND   ${CMAKE_COMMAND} -E copy_if_different COPYRIGHT LICENSE-2.0.txt ${M2_INSTALL_LICENSESDIR}/nauty
           COMMAND   ${CMAKE_COMMAND} -E copy_if_different ${nauty_BINARIES} ${M2_INSTALL_PROGRAMSDIR}/
   TEST_COMMAND      ${MAKE} -j${PARALLEL_JOBS} check
   EXCLUDE_FROM_ALL  ON
