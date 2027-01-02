@@ -813,6 +813,12 @@ assert(inducedSubcomplex(irrelevant, {}) === irrelevant);
 assert(try (inducedSubcomplex(D, {x_0, 1_S}); false) else true);
 ///
 
+TEST ///
+  R = QQ[a..d]
+  D = simplicialComplex {a*b*c,a*b*d,a*c*d,b*c*d}
+  C = complex D
+  assert ( rank HH_2 C == 1 )
+///
 
 -*
 -- For later use?

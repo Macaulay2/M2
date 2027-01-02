@@ -55,3 +55,12 @@ TEST ///
   N = S^1/ideal t
   assert(annihilator(M ++ N) == intersect(annihilator M, annihilator N))
 ///
+
+TEST ///
+  S = ZZ/101[a..j]
+  m = matrix {{d*g*i-a*g*j, c*h^2-e*h*i, a*b^2*g-a*b*d*h, b*d*f-d*e*j}}
+  E = Ext^3(cokernel m, S)
+  -- codim Ext^i(M,S) >= i
+  assert(annihilator E == ideal(d*h, d*g, a*g, c*h^2-e*h*i, b*d*f-d*e*j))
+  assert(codim annihilator E == 3)
+///

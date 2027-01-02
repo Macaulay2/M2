@@ -136,6 +136,33 @@ try lift(matrix(RR, 1), ZZ) -- #2509 (used to segfault)
 assert(lift(matrix(RR, 1), QQ) === matrix(QQ, 1))
 assert(lift(matrix(RR_100, 1), QQ) === matrix(QQ, 1))
 
+clearAll
+-- test of lift/promote of an ideal
+A = GF(5,2)[a..d]
+B = A/(a^2-d^2)
+use A
+I = ideal(a,b)
+assert(ring I === A)
+I1 = I*B
+I2 = lift(I1,A)
+assert(trim I2 == ideal(a,b,d^2))
+use B
+C = B/(b^3-c^3)
+I3 = I2*C
+I3a = I*C
+assert(I3 == I3a)
+I4 = lift(I3,B)
+I5 = trim lift(I3,A)
+use A
+assert(I5 == ideal(a,b,c^3,d^2))
+
+A = QQ[a..d]
+f = (a+1)^2-a^2-2*a
+assert(lift(f,ZZ) === 1)
+assert(lift(lift(f,QQ),ZZ) === 1)
+
+assert(lift(0.0 * ii + 3.0, RR) === 3.0)
+
 end
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/packages/Macaulay2Doc/test lift.out"

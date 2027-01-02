@@ -127,3 +127,8 @@ U_0 .. U_4
 *-
 assert( (T_0 .. T_4) === (new IndexedVariable from {symbol x,1},new IndexedVariable from {symbol x,2},new IndexedVariable from {symbol x,3}) )
 assert( (U_0 .. U_4) === (x_1,x_2,x_3) )
+
+assert (
+     (0,0)..(2,3) ==
+     ((0,0),(0,1),(0,2),(0,3),(1,0),(1,1),(1,2),(1,3),(2,0),(2,1),(2,2),(2,3))
+     )

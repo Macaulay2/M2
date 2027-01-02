@@ -26,3 +26,11 @@ assert isTable table(0, 0, identity)
 assert try (1,2,3) == {1,2,3} then false else true
 assert try {1,2,3} == (1,2,3) then false else true
 assert try {1,2,3} == [1,2,3] then false else true
+
+assert( 3 === position({a,b,c,d,e,f},i->i===d ) )
+
+assert(min{4,5,6} === 4)
+assert(min(4,5,6) === 4)
+
+assert(max{4,5,6} === 6)
+assert(max(4,5,6) === 6)

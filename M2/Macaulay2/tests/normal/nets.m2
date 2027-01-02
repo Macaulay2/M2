@@ -28,6 +28,9 @@ scan({SPAN,DIV,PRE}, h -> (
 	assert(net h null == stack());
 	))
 
+assert( net (2/1) === "2" )
+assert( net (1/1) === "1" )
+
 end
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/packages/Macaulay2Doc/test nets.out"

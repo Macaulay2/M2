@@ -50,6 +50,8 @@ assert( image ftrimmed == image f )
 --    G.dd#(lim+1) = inducedMap(G_lim,G_(lim+1))
     id_(F**S) ** id_G
 
+ZZ[t]
+assert (matrix {{t}} ** matrix {{t}} == matrix{{t^2}})
 
 end
 

@@ -20,3 +20,8 @@ assert isHomogeneous g
 assert (kernel g == 0)
 assert( coimage g == S^1 )
 
+R = ZZ/101[a]
+assert isInjective R^2_{0}
+assert not isInjective R^2_{0,0}
+assert isSurjective R^2_{0,0,1}
+assert not isSurjective R^2_{1}

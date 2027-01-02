@@ -43,6 +43,16 @@ assert( ker f == ideal matrix {{b^2-a*c, a^3-c^2}} )
 
 end--
 
+S = ZZ/101[x,y]
+R = ZZ/101[t,u]
+f = map(S,R,{x,0})
+assert( kernel f == ideal u )
+
+S = ZZ/101[x,y]
+R = ZZ/101[t,u]
+f = map(S,R,{x,1})
+assert( kernel f == ideal (u-1) )
+
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/packages/Macaulay2Doc/test ker.out"
 -- End:

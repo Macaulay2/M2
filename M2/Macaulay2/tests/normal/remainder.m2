@@ -24,3 +24,8 @@ assert(remquottest(x*y,a+1) == 0)
 
 B = GF(8,Variable=>w)[symbol x]/(x^3-w-1)
 assert(remquottest(x+w, x^23) == 0)
+
+clearAll
+R = ZZ/101[a .. r]
+f = symmetricPower(2,vars R)
+assert(f%a + a * (f//a) == f)

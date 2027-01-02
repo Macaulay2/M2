@@ -32,3 +32,18 @@ I2 = monomialIdeal(
  x1^245*x2^200*x3^59*x4^844*x5^674*x6^643*x7^80*x8^468*x9^477*x10^105
 );
 assert(time poincare res I2 == time poincare I2)
+
+R = ZZ/101[a .. d,Degrees=>{1,2,3,5}]
+f = vars R
+M = kernel f
+assert( numgens source M.generators === 6 )
+assert( kernel presentation kernel f === kernel presentation kernel f )
+
+g = map(cokernel f, target f, id_(target f))
+N = kernel g
+assert( numgens source N.generators === 4 )
+assert( kernel g == image f )
+W = kernel f ++ cokernel f
+P = poincare W
+assert( P == poincare kernel f + poincare cokernel f )
+assert( P == poincare prune W )

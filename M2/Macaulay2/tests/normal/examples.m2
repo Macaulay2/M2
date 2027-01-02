@@ -15,3 +15,5 @@ expected = "<table class=\"examples\">
 </table>\n"
 result = EXAMPLE PRE "M2"
 assert Equation(html result, expected)
+
+assert( class examples MutableList === Net )

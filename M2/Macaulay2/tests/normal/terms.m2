@@ -264,3 +264,9 @@ scan({ZZ, QQ, ZZ/101, RR_100, CC_100, RRi_53, CCi_53}, R -> (
 	assert Equation(fromListForm(R, {({0}, 3)}), 3_R)))
 assert Equation(fromListForm(QQ, {({}, 1/2)}), 1/2)
 assert Equation(fromListForm(RR, {({}, 1/2)}), 0.5)
+
+R = ZZ[a..d]
+f = (a+b+c)^3
+assert(someTerms(f,0,1) == leadTerm f)
+assert(someTerms(f,-1,1) == c^3)
+assert(someTerms(f,-2,2) == 3*b*c^2 + c^3)

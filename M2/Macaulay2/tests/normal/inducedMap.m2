@@ -38,3 +38,26 @@ assert isWellDefined g
 assert ( f' == g )
 f = inducedMap(M,N,id_(R^1))
 assert ( f == f' )
+
+R = ZZ/101[a..d]
+A = image matrix {{a}}
+B = image matrix {{b}}
+f = inducedMap((A+B)/A, B/intersect(A,B))
+assert isIsomorphism f
+g = f^-1
+assert( f^-1 === g )			  -- check caching of inverses
+assert( f*g == 1 )
+assert( g*f == 1 )
+assert isWellDefined f
+assert isWellDefined g
+assert not isWellDefined inducedMap(R^1,cokernel matrix {{a}},Verify => false)
+
+R = ZZ/101[a..d]
+F = R^3
+H = subquotient(F_{1,2}, F_{2})
+f = map(H,cover H,id_(cover H))
+assert( cokernel f == 0 )
+assert( kernel f == image R^2_{1} )
+assert( isWellDefined f )
+assert( isSurjective f )
+assert( not isInjective f )

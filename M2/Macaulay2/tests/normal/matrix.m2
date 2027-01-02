@@ -404,6 +404,27 @@ assert Equation(matrix(QQ, 1), matrix 1_QQ)
 assert Equation(matrix(RR, 1), matrix 1.0)
 assert Equation(matrix(R, 1), matrix 1_R)
 
+clearAll
+R=ZZ/101[a..d]
+f = matrix {{a}}
+assert( isHomogeneous f )
+g = reshape(R^1, R^{-1}, f)
+assert isHomogeneous g
+
+R=ZZ/101[a,b]
+f = matrix {{a}}
+g = matrix {{a^2}}
+assert( source f != target f)
+assert( target f == target f^2 )
+assert( source f != source g )
+assert( f^2 == g )
+assert( f^0 == 1 )
+
+clearAll
+R = ZZ/101[x,y,z]
+assert isHomogeneous map(R^2,2,(i,j)->R_j)
+assert isHomogeneous map(R^2,5,{{x,y,z,x^2,y^2},{x,0,z,z^2,0}})
+
 -- Local Variables:
 -- compile-command: "make -C $M2BUILDDIR/Macaulay2/packages/Macaulay2Doc/test matrix.out"
 -- End:
