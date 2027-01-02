@@ -29,7 +29,7 @@ ARGS := --silent -q --stop --no-core -e 'srcdir = "@srcdir@/"'
 
 %.okay : %.m2
 	@ echo testing $<
-	@ $(LIMIT) env @pre_exec_prefix@/bin/M2@EXE@ $(ARGS) $< -e 'exit 0'
+	@ $(LIMIT) env @pre_exec_prefix@/bin/M2 $(ARGS) $< -e 'exit 0'
 	@ touch $@
 
 clean::	; rm -f *.okay
@@ -42,7 +42,7 @@ clean::; rm -rf *.dSYM
 Makefile : Makefile.in ; cd $(DOTS)/.. && ./config.status Macaulay2/m2/basictests/Makefile
 distclean :clean; rm -f Makefile
 check: check-return-code
-check-return-code :; if echo 'error "foo"' | @pre_exec_prefix@/bin/M2@EXE@ $(ARGS) 2>/dev/null 1>&2 ; then false ; else true ; fi
+check-return-code :; if echo 'error "foo"' | @pre_exec_prefix@/bin/M2 $(ARGS) 2>/dev/null 1>&2 ; then false ; else true ; fi
 
 # Local Variables:
 # compile-command: "make -C $M2BUILDDIR/Macaulay2/m2/basictests "
