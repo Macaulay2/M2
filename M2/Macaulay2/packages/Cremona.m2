@@ -432,11 +432,23 @@ describe LegacyRationalMap := describe LegacyMultihomogeneousRationalMap := Phi 
 
 toString LegacyRationalMap := toString LegacyMultihomogeneousRationalMap := Phi -> "legacyRationalMap("|toExternalString(map Phi)|")";
 
+homogeneousRingMap = (f) -> ( -- f RingMap; returns f with a DegreeMap making it homogeneous, when this is possible
+   if not(degreeLength source f == 1 and degreeLength target f == 1) then return f;
+   F := flatten entries toMatrix f;
+   i := position(F,u -> u != 0);
+   if i === null then return f;
+   d := first degree F_i;
+   w := first degree (gens source f)_i;
+   if d <= 0 or w <= 0 or d % w != 0 then return f;
+   g := map(target f,source f,toMatrix f,DegreeMap => (a -> (d // w) * a));
+   if isHomogeneous g then g else f
+);
+
 image LegacyRationalMap := image LegacyMultihomogeneousRationalMap := Phi -> (
    if Phi#"idealImage" =!= null then return Phi#"idealImage";
    f := Phi#"map";
    if all(flatten apply(entries Phi,degree),o -> o <= 0) then f = map(target f,source f,(first gens target f) * toMatrix f);
-   setKeyValue(Phi,"idealImage",trim kernel f);
+   setKeyValue(Phi,"idealImage",trim kernel homogeneousRingMap f);
    return Phi#"idealImage";
 );
 

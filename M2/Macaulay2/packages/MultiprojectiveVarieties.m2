@@ -1,6 +1,6 @@
 
 -*
-   Copyright 2020-2026, Giovanni Staglianò.
+   Copyright 2020-2027, Giovanni Staglianò.
 
    You may redistribute this file under the terms of the GNU General Public
    License as published by the Free Software Foundation, either version 2 of
@@ -11,8 +11,8 @@ if version#"VERSION" < "1.26.06" then error "this package requires Macaulay2 ver
 
 newPackage(
     "MultiprojectiveVarieties",
-    Version => "2.7.2",
-    Date => "November 22, 2026",
+    Version => "2.7.3",
+    Date => "January 1, 2027",
     Authors => {{Name => "Giovanni Staglianò", Email => "giovanni.stagliano@unict.it"}},
     Headline => "multi-projective varieties and multi-rational maps",
     Keywords => {"Projective Algebraic Geometry"},
@@ -45,7 +45,7 @@ export{"MultiprojectiveVariety", "projectiveVariety", "Saturate", "projections",
        "ambientVariety",
        "GrassmannianVariety", "GG", "schubertCycle", "cycleClass",
        "segreEmbedding",
-       "quadricFibration",
+       "QuadricFibration", "quadricFibration",
        "WeightedProjectiveVariety","WeightedRationalMap",
        "RAT"}
 
@@ -83,6 +83,11 @@ projectiveVariety Ideal := o -> I -> (
     m := multigens R;
     if flatten m != gens R then error "the given grading on the polynomial ring is not allowed: the degree of each variable must be a standard basis vector of ZZ^r in the commonly used order";
     if not isHomogeneous I then error ("attempting to construct projective variety from a non-homogeneous ideal: numgens ring: "|(toString numgens R)|", degrees: "|(toString toSequence degrees R));
+    isAmbient := gens I == 0;
+    if isAmbient then (
+        if R#?GrassmannianVariety then return (I.cache#GrassmannianVariety = R#GrassmannianVariety);
+        if R#?"multiprojectiveVariety" then return (I.cache#"multiprojectiveVariety" = R#"multiprojectiveVariety");
+    );
     J := I;
     if o.Saturate then (
         if not(J.cache#?"isMultisaturated" and J.cache#"isMultisaturated") then (
@@ -96,13 +101,14 @@ projectiveVariety Ideal := o -> I -> (
         symbol cache => new CacheTable,
         "idealVariety" => J,
         "ringVariety" => null,
-        "dimVariety" => null,
+        "dimVariety" => if any(flatten entries gens J,isUnit) then -1 else null,
         "dimAmbientSpaces" => apply(m, n -> (#n)-1),
         "multigens" => m,
         "multidegree" => null,
         "projections" => null
     };
     if degreeLength R == 1 then (if max flatten degrees R >= 2 then X = new WeightedProjectiveVariety from X else X = new EmbeddedProjectiveVariety from X);
+    if isAmbient then (X#"ringVariety" = R; R#"multiprojectiveVariety" = X);
     J.cache#"multiprojectiveVariety" = X;
     I.cache#"multiprojectiveVariety" = J.cache#"multiprojectiveVariety"
 );
@@ -119,7 +125,7 @@ projectiveVariety Ring := o -> R -> (
         if X#"ringVariety" === R then return (R#"multiprojectiveVariety" = X);
     );
     Y := projectiveVariety(I,MinimalGenerators=>false,Saturate=>false);
-    if Y#"ringVariety" =!= null then error "internal error encountered: double assignment for ring of projective variety";
+    if Y#"ringVariety" =!= null and Y#"ringVariety" =!= R then error "internal error encountered: double assignment for ring of projective variety";
     Y#"ringVariety" = R;
     R#"multiprojectiveVariety" = Y
 );
@@ -191,7 +197,7 @@ setParametrizationOfWeightedProjectiveSpace = P -> (
     f#"isBirational" = true; g#"isBirational" = true;
     f#"isDominant" = true; g#"isDominant" = true;
     f#"inverse" = g; g#"inverse" = f;
-    if g * f != 1 then error "something went wrong :(";
+    if g * f != 1 then error "internal error encountered: wrong parametrization of the weighted projective space";
     P.cache#"rationalParametrization" = g;
     P
 );
@@ -321,7 +327,7 @@ codim MultiprojectiveVariety := {} >> o -> X -> sum(X#"dimAmbientSpaces") - (dim
 
 multidegree MultiprojectiveVariety := X -> (
     if X#"multidegree" =!= null then return X#"multidegree";
-    X#"multidegree" = multidegree ideal X
+    X#"multidegree" = if dim X == -1 then 0_(degreesRing ring ideal X) else multidegree ideal X
 );
 
 degree MultiprojectiveVariety := X -> getMultidegree(multidegree X, X#"dimAmbientSpaces");
@@ -654,35 +660,88 @@ SchubertCycle22 = X -> (
     makeSubvariety(SchubertCycle22(GG X),X,Verify=>true)
 );
 
+skewMatrixOfLinearSectionOfG14 = (cacheValue "skewMatrixOfLinearSectionOfG14") (X -> (
+    K := coefficientRing X;
+    R := ring ambient X;
+    q := mingens ideal X;
+    if not(numColumns q == 5 and all(flatten entries q,g -> degree g == {2})) then error "expected a linear section of GG(1,4)";
+    S := syz q;
+    S = S_(select(numColumns S,i -> (degrees source S)_i == {3}));
+    if numColumns S != 5 then error "expected a linear section of GG(1,4)";
+    co := (b,j,k) -> coefficient(R_k,S_(b,j));
+    local r;
+    E := matrix(K,flatten flatten for i to 4 list for j from i to 4 list for k to numgens R - 1 list (
+        r = new MutableList from (25:0_K);
+        for b to 4 do (r#(5*i+b) = r#(5*i+b) + co(b,j,k); r#(5*j+b) = r#(5*j+b) + co(b,i,k));
+        toList r
+    ));
+    N := gens ker E;
+    if numColumns N == 0 then error "expected a linear section of GG(1,4)";
+    C := matrix pack(5,flatten entries(if numColumns N == 1 then N else N * random(K^(numColumns N),K^1)));
+    if det C == 0 then error "internal error encountered: unable to find a skew-symmetric matrix of linear syzygies";
+    A := sub(C,R) * S;
+    if A + transpose A != 0 then error "internal error encountered: unable to find a skew-symmetric matrix of linear syzygies";
+    A
+));
+
 SchubertCycle22OnLinearSectionOfG14 = X -> (
-    if dim X == 6 then (
-        J := parametrize random(1,0_X);
-        return J SchubertCycle22OnLinearSectionOfG14(J^^ X);
+    -- the rho-planes are formed by the lines in P(V_3), where V_3 is isotropic for the forms vanishing on the span of X in P(wedge^2 V_5);
+    -- for a quintic del Pezzo fourfold V_3 is spanned by the kernels of the pencil of these forms (Todd's result: there is exactly one rho-plane; Roth, "Algebraic varieties with canonical curve section", p. 95)
+    if not((dim X == 4 or dim X == 5 or dim X == 6) and codim X == 3 and degree X == 5) then error "expected dimension of quintic del Pezzo variety to be 4, 5, or 6";
+    K := coefficientRing X;
+    R := ring ambient X;
+    A := skewMatrixOfLinearSectionOfG14 X;
+    ind := flatten for j from 1 to 4 list for i from 0 to j-1 list (i,j);
+    W := lift(last coefficients(matrix{apply(ind,ij -> A_ij)},Monomials=>vars R),K);
+    if rank W != numgens R then error "expected a linear section of GG(1,4) that is not a cone";
+    F := gens ker W;
+    skewForm := w -> (Om := mutableMatrix(K,5,5); for t to 9 do (Om_(ind#t) = w_(t,0); Om_(reverse ind#t) = -w_(t,0)); matrix Om);
+    local V3;
+    if numColumns F == 0 then V3 = random(K^5,K^3);
+    if numColumns F == 1 then (
+        om := skewForm F;
+        u := random(K^5,K^1);
+        V3 = (gens ker om) | u | ((gens ker(transpose u * om)) * random(K^4,K^1));
     );
-    if dim X == 5 then (
-        p := pointOnLinearSectionOfG14 X;
-        V := coneOfLines(X,p);
-        j := parametrize linearSpan V;
-        h := (rationalMap(j^^ p))|(j^^ V);
-        return j h^* dual top singularLocus(projectiveVariety(dualVariety ideal image h,MinimalGenerators=>false,Saturate=>false),Saturate=>false);
-    );
-    if dim X == 4 then ( -- Todd's result: a quintic del Pezzo fourfold contains exactly one rho-plane (Roth, "Algebraic varieties with canonical curve section", p. 95)
-        planes := Fano(2,X); Y := null;
-        if not(dim planes == 1 and degree planes == 5 and genera ideal planes == {-1,4}) then (
-            <<"-- re-executing Fano(2,...,AffineChartGrass=>true)"<<endl;
-            f := rationalMap {for i to 7 list random(1,ring ambient X)};
-            Y = f^^ X;
-            planes = Fano(2,Y);
-            if not(dim planes == 1 and degree planes == 5 and genera ideal planes == {-1,4}) then error "error occurred trying to pick rho-plane in del Pezzo fourfold";
-        );
-        l := parametrize linearSpan planes;
-        P := Fano(l((l^^planes)\top(l^^ planes)) % ambientVariety planes);
-        if Y =!= null then P = (inverse f)^^ P;
-        if not (dim P == 2 and degree P == 1 and isSubset(P,X)) then error "error occurred trying to pick rho-plane in del Pezzo fourfold";
-        return P;
-    );
-    error "expected dimension of quintic del Pezzo variety to be 4, 5, or 6";
+    if numColumns F == 2 then V3 = (gens ker skewForm F_{0}) | (gens ker skewForm F_{1}) | (gens ker skewForm(F_{0}+F_{1}));
+    if rank V3 != 3 then error "error occurred trying to pick rho-plane in del Pezzo variety";
+    w2 := matrix apply(ind,ij -> apply({(0,1),(0,2),(1,2)},ab -> V3_(ij_0,ab_0)*V3_(ij_1,ab_1) - V3_(ij_1,ab_0)*V3_(ij_0,ab_1)));
+    Z := (gens ker(transpose W | w2))^(toList(0..numgens R - 1));
+    P := projectiveVariety(ideal((vars R) * gens ker transpose Z),MinimalGenerators=>true,Saturate=>false);
+    if not (dim P == 2 and degree P == 1 and isSubset(P,X)) then error "error occurred trying to pick rho-plane in del Pezzo variety";
+    P
 );
+
+-- Previous version of SchubertCycle22OnLinearSectionOfG14 (until December 2026), which computes the Fano scheme of planes of a del Pezzo fourfold:
+-- SchubertCycle22OnLinearSectionOfG14 = X -> (
+--     if dim X == 6 then (
+--         J := parametrize random(1,0_X);
+--         return J SchubertCycle22OnLinearSectionOfG14(J^^ X);
+--     );
+--     if dim X == 5 then (
+--         p := pointOnLinearSectionOfG14 X;
+--         V := coneOfLines(X,p);
+--         j := parametrize linearSpan V;
+--         h := (rationalMap(j^^ p))|(j^^ V);
+--         return j h^* dual top singularLocus(projectiveVariety(dualVariety ideal image h,MinimalGenerators=>false,Saturate=>false),Saturate=>false);
+--     );
+--     if dim X == 4 then ( -- Todd's result: a quintic del Pezzo fourfold contains exactly one rho-plane (Roth, "Algebraic varieties with canonical curve section", p. 95)
+--         planes := Fano(2,X); Y := null;
+--         if not(dim planes == 1 and degree planes == 5 and genera ideal planes == {-1,4}) then (
+--             <<"-- re-executing Fano(2,...,AffineChartGrass=>true)"<<endl;
+--             f := rationalMap {for i to 7 list random(1,ring ambient X)};
+--             Y = f^^ X;
+--             planes = Fano(2,Y);
+--             if not(dim planes == 1 and degree planes == 5 and genera ideal planes == {-1,4}) then error "error occurred trying to pick rho-plane in del Pezzo fourfold";
+--         );
+--         l := parametrize linearSpan planes;
+--         P := Fano(l((l^^planes)\top(l^^ planes)) % ambientVariety planes);
+--         if Y =!= null then P = (inverse f)^^ P;
+--         if not (dim P == 2 and degree P == 1 and isSubset(P,X)) then error "error occurred trying to pick rho-plane in del Pezzo fourfold";
+--         return P;
+--     );
+--     error "expected dimension of quintic del Pezzo variety to be 4, 5, or 6";
+-- );
 
 parametrize MultiprojectiveVariety := (cacheValue "rationalParametrization") (X -> (
     inv := if X#?InverseMethod then X#InverseMethod else inverse;
@@ -820,7 +879,7 @@ point WeightedProjectiveVariety := X -> (
     p := apply(n+1,i -> random coefficientRing X);
     x := gens ring X;
     P := projectiveVariety ideal flatten for k to n list for i to n list ((p_i)^(a_k) * (x_k)^(a_i) - (p_k)^(a_i) * (x_i)^(a_k));
-    assert(dim P == 0);
+    if dim P != 0 then error "internal error encountered: expected a point";
     P.cache#"isPoint" = true;
     P.cache#"coordinates" = new Array from p;
     P
@@ -852,9 +911,9 @@ coordinates = (cacheValue "coordinates") (p -> (
     if not isPoint p then error "expected a point";
     if instance(p,WeightedProjectiveVariety) then (
         h := parametrize p;
-        if not (codim source h == 0 and dim source h == 0 and numgens ring source h == 1) then error "something went wrong";
+        if not (codim source h == 0 and dim source h == 0 and numgens ring source h == 1) then error "internal error encountered: unable to get the coordinates of the point";
         c := new Array from flatten entries sub(sub(matrix h,first gens ring source h => 1),coefficientRing h);
-        if point(ambient p,c) != p then error "something went wrong"; -- provisory test
+        if point(ambient p,c) != p then error "internal error encountered: wrong coordinates of the point"; -- provisory test
         return c;
     );
     unsequence toSequence apply(projections p,h -> new Array from flatten entries coefficients parametrize image h)
@@ -1207,6 +1266,20 @@ coneOfLines (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety) := (X,p) -> (
     projectiveVariety(V,MinimalGenerators=>true,Saturate=>false)
 );
 
+cone EmbeddedProjectiveVariety := (cacheValue "cone") (X -> (
+    K := coefficientRing X;
+    n := dim ambient X;
+    P := projectiveVariety(n+1,K);
+    x := take(gens ring P,n+1);
+    CX := projectiveVariety((map(ring P,ring ambient X,x)) ideal X,Saturate=>false);
+    CX.cache#"VertexOfCone" = projectiveVariety ideal x;
+    f := (Hom(CX,X)) x;
+    f#"baseLocus" = CX.cache#"VertexOfCone";
+    f#"isDominant" = true;
+    f#"isBirational" = false;
+    f
+));
+
 line = method();
 line (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety) := (X,p) -> (
     V := coneOfLines(X,p);
@@ -1246,7 +1319,7 @@ linearlyNormalEmbedding EmbeddedProjectiveVariety := X -> (
 sendFewPoints = (X,Y) -> (
     n := X#"dimAmbientSpaces";
     K := coefficientRing X;
-    assert(dim X == 0 and dim Y == 0 and degree X == degree Y and #n == 1 and n == Y#"dimAmbientSpaces" and K === coefficientRing Y);
+    if not (dim X == 0 and dim Y == 0 and degree X == degree Y and #n == 1 and n == Y#"dimAmbientSpaces" and K === coefficientRing Y) then error "internal error encountered: expected two zero-dimensional schemes of the same degree in the same projective space";
     dX := decompose X;
     dY := decompose Y;
     if not (all(dX|dY,p -> isPoint p) and #dX == degree X and #dY == degree Y) then error("cannot decompose zero-dimensional subscheme of PP^"|toString(n_0)|" into the union of rational points");
@@ -1263,6 +1336,65 @@ sendFewPoints = (X,Y) -> (
     multirationalMap legacyRationalMap(ring ambient X,ring ambient Y,(vars ring ambient X) * transpose(MY * MX^-1))
 );
 
+determinantalMatrixOfSegreCone = W -> (
+    -- If W in PP^n has the numerical invariants of a cone with vertex PP^e, e = n-(a+1)(b+1), over
+    -- PP^a x PP^b in PP^((a+1)(b+1)-1), 1 <= a <= b, this returns an (a+1)x(b+1) matrix M of linear
+    -- forms with W = V(minors(2,M)) (or an error if M is not found); otherwise it returns null.
+    n := dim ambient W;
+    c := codim W;
+    AB := select(flatten table(c,c,(i,j) -> (i+1,j+1)), (a,b) -> a <= b and a*b == c and n - (a+1)*(b+1) >= -1 and degree W == binomial(a+b,a) and degrees W == {({2},binomial(a+1,2)*binomial(b+1,2))});
+    if #AB == 0 then return null;
+    (a,b) := first AB;
+    e := n - (a+1)*(b+1);
+    err := "expected a variety projectively equivalent to a Segre product PP^a x PP^b or to a cone over it";
+    -- for a general point p of W, W ∩ T_pW = A ∪ B with A = PP^a x {v}, B = {u} x PP^b (cones over them if e >= 0)
+    pairThrough := p -> (
+        D := decompose(W * tangentSpace(W,p));
+        if not (#D == 2 and all(D,P -> degree P == 1)) then error err;
+        D = sort(D,P -> dim P);
+        if not (dim D_0 == a+e+1 and dim D_1 == b+e+1) then error err;
+        toSequence D
+    );
+    P := apply(b,i -> pairThrough point W);
+    -- if a = b, the families are distinguished by: A ∩ A' = vertex, A ∩ B' = cone over a point
+    A1 := first first P;
+    if a == b then P = {first P} | apply(drop(P,1),AB -> if dim(A1 * first AB) == e then AB else (last AB,first AB));
+    As := apply(b,k -> first P_k);
+    Bs := apply(a,k -> last P_k);
+    if a == b and not all(drop(As,1),A -> dim(A1 * A) == e) then error err;
+    -- in suitable coordinates: the linear forms vanishing on As (resp. Bs, As|Bs) are
+    -- the last column (resp. the last row, the last entry h) of M
+    L1 := flatten entries gens ideal linearSpan As;
+    L2 := flatten entries gens ideal linearSpan Bs;
+    H := flatten entries gens ideal linearSpan(As|Bs);
+    if not (#L1 == a+1 and #L2 == b+1 and #H == 1) then error err;
+    h := first H;
+    K := coefficientRing W;
+    completeBasis := L -> ( -- basis of <L> ending with h
+        local E;
+        for i to #L-1 do (
+            E = drop(L,{i,i}) | {h};
+            if rank sub(last coefficients matrix{E},K) == #L then return E;
+        );
+        error "internal error encountered: unable to complete a basis"
+    );
+    (l,m) := (completeBasis L1,completeBasis L2);
+    -- the other entries are the unique linear forms y_ij with l_i*m_j - h*y_ij in the ideal of W (generated by quadrics)
+    S := ring ambient W;
+    Q := gens ideal W;
+    mons := basis(2,S);
+    coeffs := F -> sub(last coefficients(F,Monomials=>mons),K);
+    A := coeffs(matrix{apply(gens S,x -> h*x)} | Q);
+    C := coeffs matrix{flatten table(a+1,b+1,(i,j) -> l_i * m_j)};
+    Sol := C // A;
+    if A * Sol != C then error "internal error encountered: unable to divide by the hyperplane";
+    M := matrix pack(b+1,flatten entries((vars S) * Sol^{0..n}));
+    (QW,QM) := (coeffs Q,coeffs gens minors(2,M));
+    r := rank QW;
+    if not (rank sub(last coefficients(matrix{flatten entries M},Monomials=>gens S),K) == (a+1)*(b+1) and rank QM == r and rank(QW | QM) == r) then error "internal error encountered: wrong determinantal representation";
+    M
+);
+
 findIsomorphism = method(Options => {Verify => true});
 findIsomorphism (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety) := o -> (X,Y) -> (
     verify := f -> (
@@ -1273,7 +1405,7 @@ findIsomorphism (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety) := o -> (X
         );
         f.cache#("directImage",X) = Y;
         f.cache#("inverseImage",Y) = X;
-        return f;
+        f
     );
     K := coefficientRing X;
     if K =!= coefficientRing Y then error "expected varieties over the same coefficient ring";
@@ -1298,11 +1430,25 @@ findIsomorphism (EmbeddedProjectiveVariety,EmbeddedProjectiveVariety) := o -> (X
                e -> e + sum(L,w -> (random K)*w)));
         return verify multirationalMap Phi;
     );
+    -- cones over Segre products PP^a x PP^b, via their determinantal representations
+    -- (if this fails, e.g. for twisted forms over non-closed fields, the general method below is used)
+    MX := null; MY := null;
+    MX = try determinantalMatrixOfSegreCone X;
+    MY = if MX =!= null then try determinantalMatrixOfSegreCone Y;
+    if MX =!= null and MY =!= null then (
+        n := dim ambient X;
+        -- invertible matrices whose first columns are the coefficients of the entries of MX and MY
+        coordMatrix := (Z,MZ) -> (C := sub(last coefficients(matrix{flatten entries MZ},Monomials=>gens ring ambient Z),K); C | random(K^(n+1),K^(n+1-(numColumns C))));
+        (CX,CY) := (coordMatrix(X,MX),coordMatrix(Y,MY));
+        if rank CX != n+1 or rank CY != n+1 then error "internal error encountered: unable to complete the coordinates";
+        -- the isomorphism x -> z with MY(z) = MX(x), that is z * CY = x * CX
+        return verify multirationalMap legacyRationalMap(ring ambient X,ring ambient Y,(vars ring ambient X) * CX * inverse CY);
+    );
     pX := parametrize X;
     pY := parametrize Y;
     I := findIsomorphism(baseLocus pX,baseLocus pY,Verify=>false);
     M := solve(transpose coefficients first factor pX,transpose coefficients first factor (I*pY));
-    return verify multirationalMap legacyRationalMap(ring ambient X,ring ambient Y,(vars ring ambient X) * M);
+    verify multirationalMap legacyRationalMap(ring ambient X,ring ambient Y,(vars ring ambient X) * M)
 );
 
 EmbeddedProjectiveVariety ===> EmbeddedProjectiveVariety := (X,Y) -> findIsomorphism(X,Y,Verify=>true);
@@ -1480,7 +1626,7 @@ describe RationalMap := Phi -> (
     );
     (n,t) := netTexDescription Phi;
     netDescr := net n;
-    texDescr := replace(///\\end\{aligned\}$///,"",t);
+    texDescr := replace(///\\end\{aligned\}\z///,"",t);
     if not instance(Phi,WeightedRationalMap) then (
         N := # factor Phi;
         for i to N-1 do (
@@ -1655,11 +1801,11 @@ check RationalMap := o -> Phi -> if isWellDefined Phi then return Phi else error
 
 checkRepresentatives = method();
 checkRepresentatives RationalMap := Phi -> (
-   local F;
-   for phi in factor Phi do (
-       F := phi#"maps";
-       if F =!= null then for i from 1 to #F -1 do assert(minors(2,(toMatrix F_i)||(toMatrix F_0)) == 0);
-   );
+    local F;
+    for phi in factor Phi do (
+        F = phi#"maps";
+        if F =!= null then for i from 1 to #F - 1 do if minors(2,(toMatrix F_i)||(toMatrix F_0)) != 0 then error "found two representatives that do not define the same map";
+    );
 );
 
 checkAndCompare = method();
@@ -1742,7 +1888,7 @@ RationalMap == RationalMap := (Phi,Psi) -> (
     if ring ideal target Phi =!= ring ideal target Psi or target Phi != target Psi then error "expected multi-rational maps with the same target";
     F := factor Phi;
     G := factor Psi;
-    assert(#F == #G);
+    if #F != #G then error "internal error encountered: different numbers of factors";
     if instance(target Phi,WeightedProjectiveVariety) then error "not implemented yet: equality of (multi-)rational maps with target a weighted-projective variety";
     for i to #F-1 do if minors(2,(matrix F_i)||(matrix G_i)) != 0 then return false;
     return true;
@@ -1792,13 +1938,13 @@ rationalMap (MultiprojectiveVariety,MultiprojectiveVariety) := o -> (X,Y) -> mul
 
 RationalMap == ZZ := (Phi,n) -> (
     if n =!= 1 then error "encountered integer other than 1 in comparison with a multi-rational map";
-    if source Phi =!= target Phi then error "source and target are different";
+    if ring ideal source Phi =!= ring ideal target Phi or source Phi != target Phi then error "source and target are different";
     Phi == 1_(source Phi)
 );
 ZZ == RationalMap := (n,Phi) -> Phi == n;
 
 RationalMap ^ ZZ := (Phi,j) -> (
-   if j == 0 then if source Phi === target Phi then return 1_(source Phi) else error "expected non-zero integer";
+   if j == 0 then if ring ideal source Phi === ring ideal target Phi and source Phi == target Phi then return 1_(source Phi) else error "expected non-zero integer";
    if j < 0 then (Psi := inverse Phi; return (Psi^(-j)));
    Psi2 := Phi; for i from 1 to j-1 do Psi2 = Psi2 * Phi;
    return Psi2;
@@ -1830,11 +1976,21 @@ RationalMap MultiprojectiveVariety := (Phi,Z) -> (
     Phi.cache#("directImage",Z) = projectiveVariety(suby' ideal selectInSubring(1,gens gb I),MinimalGenerators=>true,Saturate=>false)
 );
 
+imageViaGradedKernel = Phi -> (
+    if not(# factor Phi == 1 and degreeLength ring ambient source Phi == 1 and degreeLength ring ambient target Phi == 1) then return;
+    d := degreeOfDefiningForms Phi;
+    if not(instance(d,ZZ) and d > 0) then return;
+    g := map(ring source Phi,ring ambient target Phi,matrix Phi,DegreeMap => (a -> d * a));
+    if not isHomogeneous g then return;
+    projectiveVariety(kernel g,MinimalGenerators=>true,Saturate=>false)
+);
+
 image RationalMap := Phi -> (
     if Phi#"image" =!= null then return Phi#"image";
     if Phi#"isDominant" === true then return target Phi;
-    Phi#"image" = Phi (source Phi);
-    Phi#"isDominant" = Phi#"image" == target Phi;
+    Y := imageViaGradedKernel Phi;
+    Phi#"image" = if Y =!= null then Y else Phi (source Phi);
+    Phi#"isDominant" = isSubset(target Phi,Phi#"image");
     if Phi#"isDominant" then Phi#"image" = target Phi;
     return Phi#"image";
 );
@@ -1843,7 +1999,7 @@ LegacyRationalMap MultiprojectiveVariety := (Phi,X) -> (multirationalMap Phi) X;
 LegacyMultihomogeneousRationalMap MultiprojectiveVariety := (Phi,X) -> (multirationalMap Phi) X;
 
 directImageStrongInt (MutableHashTable,MultiprojectiveVariety) := (Phi,X) -> (
-    assert(instance(Phi,LegacyRationalMap) or instance(Phi,LegacyMultihomogeneousRationalMap));
+    if not (instance(Phi,LegacyRationalMap) or instance(Phi,LegacyMultihomogeneousRationalMap)) then error "internal error encountered: expected a legacy rational map";
     if ambient source Phi =!= ring ideal X then error "expected a multi-projective variety in the same ambient multi-projective space of the source of the map";
     makeSubvariety directImageStrongInt(Phi,ideal X)
 );
@@ -1856,7 +2012,7 @@ image (RationalMap,String) := (Phi,alg) -> (
     if Phi#"isDominant" === true then return target Phi;
     Y := projectiveVariety(image(toLegacyRationalMap super Phi,alg),MinimalGenerators=>false,Saturate=>false);
     if Phi#"image" === null then Phi#"image" = Y;
-    Phi#"isDominant" = Phi#"image" == target Phi;
+    Phi#"isDominant" = isSubset(target Phi,Phi#"image");
     if Phi#"isDominant" then Phi#"image" = target Phi;
     return Phi#"image";
 );
@@ -1880,7 +2036,7 @@ image (WeightedRationalMap,String) := (Phi,alg) -> (
     G := groebnerBasis(V,Strategy=>alg);
     G' := ideal sub(selectInSubring(1,G),K[x_0..x_m]);
     Phi#"image" = projectiveVariety(sub(G',vars ring ambient target Phi),MinimalGenerators=>true,Saturate=>false);
-    Phi#"isDominant" = Phi#"image" == target Phi;
+    Phi#"isDominant" = isSubset(target Phi,Phi#"image");
     if Phi#"isDominant" then Phi#"image" = target Phi;
     Phi#"image"
 );
@@ -1888,7 +2044,9 @@ image (WeightedRationalMap,String) := (Phi,alg) -> (
 forceImage (RationalMap,MultiprojectiveVariety) := (Phi,X) -> (
     if ring ideal X =!= ring ideal target Phi then error "expected a subvariety of the target of the map";
     if Phi#"image" =!= null then error "not permitted to reassign image of rational map";
-    if X === target Phi then (
+    J := if X === target Phi then null else sub(ideal X,ring target Phi);
+    isWholeTarget := J === null or gens J == 0;
+    if isWholeTarget then (
         if Phi#"isDominant" === false then error "cannot force a nondominant map to be dominant";
         Phi#"isDominant" = true;
         if # shape X > 1 then return;
@@ -1896,8 +2054,9 @@ forceImage (RationalMap,MultiprojectiveVariety) := (Phi,X) -> (
     if # shape X > 1 then error "not implemented yet: forceImage for rational maps with target a multi-projective variety";
     f := toLegacyRationalMap Phi;
     if multirationalMap f =!= Phi then error "internal error: inconsistent LegacyRationalMap-to-RationalMap cache";
-    if X === target Phi then return;
-    if f#"idealImage" === null then forceImage(f,sub(ideal X,target f));
+    if isWholeTarget then return;
+    if target f =!= ring target Phi then error "internal error encountered: unexpected target of the legacy rational map";
+    if f#"idealImage" === null then forceImage(f,J);
     multirationalMap f;
     if Phi#"image" === null then error "internal error: image not propagated from LegacyRationalMap to RationalMap";
     if Phi#"image" != X then error "internal error: propagated image does not match the assigned image";
@@ -1937,13 +2096,13 @@ RationalMap ^** MultiprojectiveVariety := (Phi,Z) -> (
 );
 
 inverseImageWeakInt (MutableHashTable,EmbeddedProjectiveVariety) := (Phi,X) -> (
-    assert(instance(Phi,LegacyRationalMap) or instance(Phi,LegacyMultihomogeneousRationalMap));
+    if not (instance(Phi,LegacyRationalMap) or instance(Phi,LegacyMultihomogeneousRationalMap)) then error "internal error encountered: expected a legacy rational map";
     if ambient target Phi =!= ring ideal X then error "expected a variety in the same ambient space of the target of the map";
     makeSubvariety inverseImageWeakInt(Phi,ideal X)
 );
 
 inverseImageStrongInt (MutableHashTable,EmbeddedProjectiveVariety) := (Phi,X) -> (
-    assert(instance(Phi,LegacyRationalMap) or instance(Phi,LegacyMultihomogeneousRationalMap));
+    if not (instance(Phi,LegacyRationalMap) or instance(Phi,LegacyMultihomogeneousRationalMap)) then error "internal error encountered: expected a legacy rational map";
     if ambient target Phi =!= ring ideal X then error "expected a variety in the same ambient space of the target of the map";
     makeSubvariety inverseImageStrongInt(Phi,ideal X)
 );
@@ -2616,7 +2775,8 @@ discriminant (QuadricFibration,Boolean) := o -> (h,verb) -> (
     if dim Y == 0 then return (h.cache#"discriminantLocusOfQuadricFibration" = Y);
     if verb then <<"-- verifying the computation of the discriminant locus"<<endl;
     local Fib;
-    h.cache#"discriminantLocusOfQuadricFibration" = sum select(decompose Y, Z -> (Fib = h^* point Z; assert(degree Fib == 2 and dim Fib == dim source h - dim target h); dim singularLocus Fib >= 0))
+    Ds := select(decompose Y, Z -> (Fib = h^* point Z; if not (degree Fib == 2 and dim Fib == dim source h - dim target h) then error "internal error encountered: expected a quadric as fiber"; dim singularLocus Fib >= 0));
+    h.cache#"discriminantLocusOfQuadricFibration" = if #Ds == 0 then 0_(target h) else sum Ds
 );
 discriminant QuadricFibration := o -> h -> discriminant(h,true);
 associatedSymmetricMatrix = method();
@@ -2625,7 +2785,7 @@ associatedSymmetricMatrix RingElement := Q -> (
     x := gens ring Q;
     M := matrix apply(x,u->apply(x,t-> 2^(-1) * coefficient(u*t,Q)));
     M = M + 2^(-1) * diagonalMatrix(apply(x,u->coefficient(u^2,Q)));
-    assert((matrix{x} * M * transpose(matrix{x}))_(0,0) == Q);
+    if (matrix{x} * M * transpose(matrix{x}))_(0,0) != Q then error "internal error encountered: wrong symmetric matrix";
     return M
 );
 
@@ -3639,7 +3799,7 @@ Headline => "try to get a parametrization of a multi-projective variety",
 Usage => "parametrize X",
 Inputs => {"X" => MultiprojectiveVariety => {"a rational ",TEX///$k$///,"-dimensional subvariety of ",TEX///$\mathbb{P}^{r_1}\times\cdots\times\mathbb{P}^{r_n}$///}},
 Outputs => {RationalMap => {"a birational map from ",TEX///$\mathbb{P}^k$///," to ",TEX///$X$///," (or an error if it fails)"}},
-PARA{"Currently, this function works in particular for linear varieties, quadrics, varieties of minimal degree, Grassmannians, Severi varieties, del Pezzo fivefolds, and some types of Fano fourfolds."},
+PARA{"Currently, this function works in particular for linear varieties, quadrics, varieties of minimal degree, Grassmannians, Severi varieties, del Pezzo varieties of degree 5 and dimension 4, 5, or 6, complete intersections of two quadrics, and some types of Fano fourfolds."},
 EXAMPLE {"K = ZZ/65521;",
 "X = PP_K^{2,4,1,3};",
 "f = parametrize X;",
@@ -4362,6 +4522,22 @@ PARA{"In the example below we compute the cone of lines passing through the gene
 EXAMPLE {"K := frac(QQ[a,b,c,d,e]); t = gens ring PP_K^4; phi = rationalMap {minors(2,matrix{{t_0,t_1,t_2},{t_1,t_2,t_3}}) + t_4};", "X = image phi;", "ideal X", "p := projectiveVariety minors(2,(vars K)||(vars ring PP_K^4))", "coneOfLines(X,phi p)", "ideal oo"},
 SeeAlso => (tangentCone,EmbeddedProjectiveVariety,EmbeddedProjectiveVariety)}
 
+document {Key => {(cone,EmbeddedProjectiveVariety)},
+Headline => "cone over an embedded projective variety",
+Usage => "cone X",
+Inputs => {"X" => EmbeddedProjectiveVariety => {"a subvariety of ",TEX///$\mathbb{P}^n$///}},
+Outputs => {RationalMap => {"the projection ",TEX///$C(X)\dashrightarrow X$///," from the vertex of the cone ",TEX///$C(X)\subset\mathbb{P}^{n+1}$///," over ",TEX///$X$///}},
+PARA{"The cone is the source of the returned map and its vertex is the base locus of the map."},
+PARA{"In the example below, we take the cone over the Veronese surface in ",TEX///$\mathbb{P}^5$///,"."},
+EXAMPLE {"X = PP_(ZZ/1009)^(2,2);",
+"f = cone X;",
+"? f",
+"C = source f;",
+"describe C",
+"p = baseLocus f",
+"assert(dim C == dim X + 1 and dim tangentSpace(C,p) == 6)"},
+SeeAlso => {(baseLocus,RationalMap),(tangentCone,EmbeddedProjectiveVariety,EmbeddedProjectiveVariety)}}
+
 document {Key => {sectionalGenus,(sectionalGenus,EmbeddedProjectiveVariety)},
 Headline => "the sectional genus of an embedded projective variety",
 Usage => "sectionalGenus X",
@@ -4398,7 +4574,7 @@ Usage => "X ===> Y
 Y <=== X",
 Inputs => {"X" => EmbeddedProjectiveVariety,"Y" => EmbeddedProjectiveVariety => {"projectively equivalent to ",TT "X"}},
 Outputs => {RationalMap => {"an isomorphism of the ambient spaces that sends ",TT"X"," to ",TT"Y"," (or an error if it fails)"}},
-PARA{"This recursively tries to find an isomorphism between the base loci of the ",TO2{(parametrize,MultiprojectiveVariety),"parameterizations"},"."},
+PARA{"This recursively tries to find an isomorphism between the base loci of the ",TO2{(parametrize,MultiprojectiveVariety),"parametrizations"},". For varieties projectively equivalent to Segre products ",TEX///$\mathbb{P}^a\times\mathbb{P}^b$///," or to cones over them, the isomorphism is instead obtained from their determinantal representations."},
 PARA{"In the following example, ",TEX///$X$///," and ",TEX///$Y$///," are two random rational normal curves of degree 6 in ",TEX///$\mathbb{P}^6\subset\mathbb{P}^8$///,", and ",TEX///$V$///," (resp., ",TEX///$W$///,") is a random complete intersection of type (2,1) containing ",TEX///$X$///," (resp., ",TEX///$Y$///,")."},
 EXAMPLE lines ///K = ZZ/10000019;
 (M,N) = (apply(9,i -> random(1,ring PP_K^8)), apply(9,i -> random(1,ring PP_K^8)));
@@ -4705,6 +4881,18 @@ EXAMPLE {
 "inverse(f @@ 1)"},
 SeeAlso => {(symbol *,RationalMap,RationalMap)}}
 
+document {Key => {quadricFibration, (quadricFibration,RationalMap), [quadricFibration,Verify], QuadricFibration, (discriminant,QuadricFibration), (discriminant,QuadricFibration,Boolean)},
+Headline => "quadric fibrations and their discriminant loci",
+Usage => "q = quadricFibration h"|newline|"discriminant q",
+Inputs => {"h" => RationalMap => {"a rational map to a projective space whose general fiber is a quadric, that is, a variety of degree 2 (for instance, a pair of points, a conic, or a quadric surface)"}},
+Outputs => {"q" => QuadricFibration => {"the map ",TT"h"," regarded as a quadric fibration"}},
+PARA{"An object of the class ",TO QuadricFibration," is a ",TO2{RationalMap,"rational map"}," whose general fiber is a quadric, so that all the functions for rational maps apply to it. In addition, ",TT"discriminant q"," returns the discriminant locus of ",TT"q",", that is, the closure of the set of points of the target over which the fiber is a singular quadric; ",TT"discriminant(q,false)"," does the same without printing any message."},
+PARA{"The discriminant locus is computed from the generic fiber of ",TT"q",", that is, the fiber over the generic point of the target, which is defined over the field of rational functions of the target. In its linear span, this fiber is a quadric hypersurface, and the determinant of the symmetric matrix of its equation defines a hypersurface of the target. Unless this hypersurface is finite, each of its components is kept only if the fiber over a random point of it is singular. The result is stored in the cache of ",TT"q","."},
+PARA{"With the option ",TT"Verify=>true"," (the default), it is checked that the target of ",TT"h"," is a projective space and that the fiber over a random point has degree 2."},
+PARA{"In the example below, ",TT"q"," is the conic bundle structure of a cubic threefold containing a line, given by the projection from the line; its discriminant locus is a plane quintic curve. Similarly, the projection from a plane contained in a cubic fourfold is a quadric surface fibration over ",TEX///$\mathbb{P}^2$///," whose discriminant locus is a plane sextic curve."},
+EXAMPLE {"L = linearSpan {point PP_(ZZ/65521)^4, point PP_(ZZ/65521)^4}; -- a line in PP^4", "X = random(3,L); -- a cubic threefold containing L", "q = quadricFibration rationalMap(L%X,1)", "q^* point target q", "D = discriminant q", "assert(dim D == 1 and degree D == 5)"},
+SeeAlso => {(rationalMap,MultiprojectiveVariety,ZZ), (symbol ^**,RationalMap,MultiprojectiveVariety), projectionMaps}}
+
 undocumented {
 (expression,MultiprojectiveVariety),
 (net,MultiprojectiveVariety),
@@ -4740,7 +4928,6 @@ undocumented {
 (image,RationalMap,String),
 (matrix,RationalMap),
 (random,RationalMap),
-quadricFibration, (quadricFibration,RationalMap), -- to be documented
 (forceInverseMap,RationalMap,RationalMap), -- to be improved
 (expression,RAT),
 (net,RAT),
@@ -5197,7 +5384,6 @@ assert last(q0 := point P, q0 == h q0)
 ///
 
 TEST /// -- quadric fibrations
-exportFrom_MultiprojectiveVarieties {"quadricFibration"};
 L = linearSpan {point PP_(ZZ/2347)^4, point PP_(ZZ/2347)^4};
 X = random(3,L);
 f = quadricFibration rationalMap(L_X,1);
@@ -5207,6 +5393,8 @@ g = quadricFibration rationalMap((0_S)_S,1);
 assert(dim discriminant g == 1 and degree discriminant g == 8)
 h = quadricFibration rationalMap first projections random({{1,1},{1,1},{1,2}},0_(PP_(ZZ/3331)^{2,3}));
 assert(dim discriminant h == 1 and degree discriminant h == 6)
+q = quadricFibration first projectionMaps random({0,2},0_(PP_(ZZ/3331)^{1,3}));
+assert(instance(discriminant(q,false),EmbeddedProjectiveVariety) and dim discriminant q == -1)
 ///
 
 TEST /// -- projectionMaps
@@ -5302,10 +5490,12 @@ assert(instance(f,RationalMap) and f == (Hom(source f,target f)) entries f);
 TEST /// -- image(WeightedRationalMap,String)
 K = ZZ/65521;
 X = random({{3},{3}},0_(PP_K(1,1,2,2,3)));
-f = (rationalMap point X)|X;
+p = point X;
+f = (rationalMap p)|X;
 Y = image(f,"F4");
 assert(dim Y == 2 and degree Y == 4 and degrees Y === {({1}, 2), ({2}, 6)})
 assert(image f === Y)
+assert(image((rationalMap p)|X) == Y)
 ///
 
 TEST (/// -- texMath
@@ -5493,4 +5683,70 @@ X = projectiveVariety ideal F;
 assert(rationalMap X <==> rationalMap {legacyRationalMap ideal X})
 assert(rationalMap(X,X) == 1_X)
 assert(toString class Phi == "RationalMap")
+///
+
+TEST /// -- 2 Dec 2026: ===> for (cones over) Segre products PP^a x PP^b
+X = image segreEmbedding PP_(ZZ/65521)^{2,2}
+f = X ===> X;
+assert(f == 1)
+Y = random X;
+assert(dim Y == 4 and X != Y)
+g = X ===> Y;
+assert(g X === Y and g^* Y === X)
+cX = cone X;
+CX = source cX;
+assert(dim CX == 5 and codim CX == 4 and degrees CX == {({2},9)} and target cX === X);
+cY = cone Y;
+CY = source cY;
+assert(dim CY == 5 and codim CY == 4 and degrees CY == {({2},9)} and target cY === Y)
+h = CX ===> CY;
+assert(h CX === CY and h^* CY === CX)
+(vCX,vCY) = (baseLocus cX,baseLocus cY);
+assert(dim vCX == 0 and isSubset(vCX,CX) and dim vCY == 0 and isSubset(vCY,CY))
+assert(h vCX == vCY and h^* vCY == vCX)
+Z = image segreEmbedding PP_(ZZ/65521)^{1,2};
+W = random Z;
+k = Z ===> W;
+assert(k Z === W and k^* W === Z)
+///
+
+TEST /// -- 2 Dec 2026: the ambient space is a unique object; forceImage with a variety equal to the target; TeX of describe
+K = ZZ/65521; P = PP_K^3; R = ring P; t = gens R;
+S = random(3,0_P); p = point P;
+J = p ++ S;
+assert(J === P and ambient J === P and S + P === P and P * P === P and P \ S === P and projectiveVariety ideal 0_R === P)
+assert(tangentSpace(projectiveVariety ideal(t_1*t_2-t_3^2),point(P,{1,0,0,0})) === P)
+assert(J * p == p and J + p === P and rationalMap(J,P) == 1)
+f = rationalMap point P;
+assert(f S === target f and f^* target f === P)
+forceImage(f,image(f,1));
+assert(image f === target f)
+g = rationalMap point P;
+V = g @@ 1;
+forceImage(V,g S);
+assert(image V === target g)
+Q = random(2,0_(PP_K^4));
+h = rationalMap(clean super parametrize Q,Q);
+Y = image(h,2);
+assert(Y == Q and Y =!= Q)
+forceImage(h,Y);
+assert(image h === Q and h#"isDominant" === true)
+C = random(2,0_(PP_K^2));
+C' = projectiveVariety ideal((gens ideal C)_(0,0));
+assert(C' == C and C' =!= C)
+i = rationalMap(C,C');
+assert(i == 1 and i^0 == 1_C)
+Z = random(2,0_P);
+Z.cache#"customNetTexDescription" = ("first line" || "second line","\\begin{aligned}&\\text{first line}\\\\&\\text{second line}\\end{aligned}");
+d = texMath describe rationalMap(Z,P);
+assert(#select("\\\\begin\\{aligned\\}",d) == 2 and #select("\\\\end\\{aligned\\}",d) == 2)
+///
+
+TEST /// -- 27 Dec 2026: degree and multidegree of an empty variety given by a non-saturated ideal
+P = PP_(ZZ/101)^2;
+p = point P;
+f = rationalMap(p,1);
+W = f p;
+assert(dim W == -1 and degree W == 0 and multidegree W == 0)
+assert(degree projectiveVariety(ideal vars ring P,Saturate=>false) == 0)
 ///
