@@ -5,6 +5,7 @@ SHA256SUM = 969b6bb29008eb04f6dcba50a54ab87e0e008d3ef5bf8037dfad90b1dec3bdfd
 PRECONFIGURE = autoreconf -vif
 TARFILE = nauty$(VERSION).tar.gz
 TARDIR = nauty$(VERSION)
+PARALLEL = yes
 
 # --enable-generic disallows -march=native, otherwise it is tested for
 CONFIGOPTIONS = --enable-generic
