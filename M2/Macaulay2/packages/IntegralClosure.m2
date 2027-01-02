@@ -1,7 +1,7 @@
 newPackage(
     "IntegralClosure",
-    Version => "1.11", 
-    Date => "5 Jun 2026",
+    Version => "1.12",
+    Date => "29 Nov 2026",
     Authors => {
         {Name => "David Eisenbud", Email => "de@math.berkeley.edu", HomePage => "https://eisenbud.github.io"},
         {Name => "Mike Stillman", Email => "mikestillman1@gmail.com", HomePage => "https://mikestillman.github.io"},

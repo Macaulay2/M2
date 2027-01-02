@@ -2,7 +2,7 @@
 # https://src.fedoraproject.org/rpms/Macaulay2/blob/rawhide/f/Macaulay2.spec
 
 Name:    Macaulay2
-Version: 1.26.06
+Version: 1.27.01
 
 # release convention: 0.x.m2 (so official fedora package will take precedence)
 # increment x as needed, reset to 1 with each new m2 release
@@ -25,7 +25,6 @@ BuildRequires: chrpath
 BuildRequires: diffutils
 BuildRequires: flex
 BuildRequires: gcc-c++
-BuildRequires: gcc-gfortran
 BuildRequires: libtool
 BuildRequires: make
 BuildRequires: patch
@@ -156,6 +155,11 @@ rm -fv %{buildroot}%{_infodir}/dir
 %{_mandir}/man1/*
 
 %changelog
+* Fri Jan 15 2027 Doug Torrance <dtorrance9@gatech.edu> - 1.27.01-0.1.m2
+- New release.
+- Drop gcc-gfortran build dependency; Macaulay2 no longer needs a Fortran
+  compiler.
+
 * Wed Nov 25 2026 Doug Torrance <dtorrance9@gatech.edu> - 1.26.11-0.1.m2
 - New release.
 - Use OpenBLAS in RHEL 8 rather than building the reference BLAS/LAPACK.

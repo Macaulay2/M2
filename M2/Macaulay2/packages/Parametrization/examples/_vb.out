@@ -1,4 +1,4 @@
--- -*- M2-comint -*- {* hash: 2358433208211069889
+-- -*- M2-comint -*- hash: 2358433208211069889
 
 i1 : R=QQ[y_0..y_2];
 
@@ -28,7 +28,7 @@ i3 : p=rationalPointOnConic(I,vb=>1)
 
 o3 = | 502 50 -13 |
 
-              1        3
-o3 : Matrix QQ  <--- QQ
+              1       3
+o3 : Matrix QQ  <-- QQ
 
 i4 : 

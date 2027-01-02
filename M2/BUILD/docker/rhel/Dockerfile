@@ -13,7 +13,7 @@ RUN if [ "$RELEASE" = "8" ]; then \
         dnf config-manager --set-enabled crb; \
     fi
 RUN dnf -y install autoconf automake bison boost-devel bzip2 chrpath \
-    cmake diffutils flex gcc-c++ gcc-gfortran git gmp-devel info     \
+    cmake diffutils flex gcc-c++ git gmp-devel info                  \
     jansson-devel libffi-devel libtool libxml2-devel make mpfr-devel \
     ncurses-devel patch python3-devel readline-devel rpm-build       \
     tbb-devel which xz-devel zlib-devel

@@ -70,10 +70,10 @@ o8 = yxyxyxyxyxyxyxyxz+xyxyxyxyxyxyxyxyz+8x yxyxyxyxyxyxy z+8x yxyxyxyxyxy z+28x
 o8 : A
 
 i9 : normalFormBergman(z^17,Igb)
---Calling Bergman for NF calculation for 1 elements.
-Complete!
 Writing bergman input file.
 Writing bergman init file.
+--Calling Bergman for NF calculation for 1 elements.
+Complete!
 
                                            2             2    3           3     4         4     5       5     6     6     7   7     8 8
 o9 = yxyxyxyxyxyxyxyxz+xyxyxyxyxyxyxyxyz+8x yxyxyxyxyxyxy z+8x yxyxyxyxyxy z+28x yxyxyxyxy z+28x yxyxyxy z+56x yxyxy z+56x yxy z+70x y z

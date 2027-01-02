@@ -67,17 +67,55 @@ doc ///
       
       We find that there is exactly one more singular point, and that it is of multiplicity 2.
     CannedExample
-      needsPackage "FastMinors" -- "FastLinAlg" in versions of M2 before 1.19
-      setRandomSeed 500
-      elapsedTime chooseGoodMinors(200, 4, J);
-      J1 = cy + oo;
-      elapsedTime gbJ1 = groebnerBasis(J1, Strategy => "F4");
-      inJ1 = monomialIdeal leadTerm gbJ1;
-      codim inJ1 == 7 -- so singular locus is finite
-      degree inJ1 == 2
-      (L1, d) = divideByVariable(gbJ1, U_7);
-      L1 = ideal L1;
-      pt2 = trim L1
+      i34 : needsPackage "FastMinors" -- "FastLinAlg" in versions of M2 before 1.19
+
+      o34 = FastMinors
+
+      o34 : Package
+
+      i35 : setRandomSeed 1
+       -- setting random seed to 1
+
+      o35 = 1
+
+      i36 : elapsedTime chooseGoodMinors(200, 4, J);
+       -- 243.207s elapsed
+
+      o36 : Ideal of U
+
+      i37 : J1 = cy + oo;
+
+      o37 : Ideal of U
+
+      i38 : elapsedTime gbJ1 = groebnerBasis(J1, Strategy => "F4");
+       -- 19.5754s elapsed
+
+                    1      2147
+      o38 : Matrix U  <-- U
+
+      i39 : inJ1 = monomialIdeal leadTerm gbJ1;
+
+      o39 : MonomialIdeal of U
+
+      i40 : codim inJ1 == 7 -- so singular locus is finite
+
+      o40 = true
+
+      i41 : degree inJ1 == 2
+
+      o41 = true
+
+      i42 : (L1, d) = divideByVariable(gbJ1, U_7);
+
+      i43 : L1 = ideal L1;
+
+      o43 : Ideal of U
+
+      i44 : pt2 = trim L1
+
+      o44 = ideal (y6 + y7, y5 + y7, y4 + 2y7, y3 + 7y7, y2 + 12y7, y1 - 4y7, y0 - 2y7)
+
+      o44 : Ideal of U
     Text
       This implies that the singular locus is a finite set of points, and is at most 2
       points, and we know one of the points, and the other pointis off of the hyperplane $x_7 = 0$.
@@ -85,8 +123,13 @@ doc ///
       However, we must check that this point is singular on $X$, as our ideal
       is only a subset of the ideal of the singular locus.
     CannedExample
-      isSubset(cy, pt2)
-      minors(4, J % pt2) == 0
+      i45 : isSubset(cy, pt2)
+
+      o45 = true
+
+      i46 : minors(4, J % pt2) == 0
+
+      o46 = true
     Text
       We now know that the singular locus consists of these 2 points, as the degree of $J_1$ is 2,
       so there can be no other components of dimension 0.

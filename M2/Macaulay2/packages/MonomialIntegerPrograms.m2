@@ -17,7 +17,8 @@
 
 newPackage (
   "MonomialIntegerPrograms",
-  Version=>"1.0",
+  Version=>"1.1",
+  Date => "December 31, 2026",
   Authors => {
       {Name => "Lily Silverstein", Email => "lsilverstein@cpp.edu"},
       {Name => "Jay White"}
@@ -613,6 +614,14 @@ doc ///
    {\bf 5} all the above, plus print any other information sent by 
    SCIP to stdout during the solve, if any
 
+   For example, to print the location of the temporary directory, set
+   @M2CODE "ScipPrintLevel"@ to 1.
+  Example
+   R = QQ[x,y,z,w,v];
+   I = monomialIdeal(x*y*w, x*z*v, y*x, y*z*v);
+   ScipPrintLevel = 1;
+   codimensionIP(I)
+  Text
    The default value of ScipPrintLevel is 0. To load the package with a different
    default value for ScipPrintLevel, imitate the following example.
   Example
@@ -721,10 +730,9 @@ doc ///
    I = monomialIdeal(x*y*w, x*z*v, y*x, y*z*v);
    dimensionIP(I)
   Text   
-   The location of input/output files for SCIP solving is printed
+   The location of input/output files for SCIP solving is not printed
    to the screen by default. To change this, see @TO symbol ScipPrintLevel@.
   Example
-   ScipPrintLevel = 0;
    J = monomialIdeal(x*y^3*z^7, y^4*w*v, z^2*v^8, x*w^3*v^3, y^10, z^10)
    dimensionIP(J) 
   Text
@@ -755,19 +763,12 @@ doc ///
   Text
    The integer programming input and output files created are named
    "codim.zpl", "codim.errors", etc., and saved to a temporary directory.
-   By default the location of the temporary directory is printed to the
-   screen.
+   By default the location of the temporary directory is not printed to the
+   screen. To change this, see @TO symbol ScipPrintLevel@.
   Example
    R = QQ[x,y,z,w,v];
    I = monomialIdeal(x*y*w, x*z*v, y*x, y*z*v);
    codimensionIP(I)
-  Text
-   The verbosity of every function in the MonomialIntegerPrograms package is controlled with
-   @TO symbol ScipPrintLevel@. For example, to suppress printing the name of
-   the directory or any other information and simply return the answer, set
-   @TT"ScipPrintLevel"@ to 0.
-  Example
-   ScipPrintLevel = 0;
    J = monomialIdeal(x*y^3*z^7, y^4*w*v, z^2*v^8, x*w^3*v^3, y^10, z^10)
    codimensionIP(J) 
   Text
@@ -835,7 +836,7 @@ doc ///
    
    I = monomialIdealsWithHilbertFunction({1, 6, 19, 45, 84}, S, SquareFree => true); #I
 
-   first random I
+   randomElement I
   Text
    To specify the total number of minimal generators, use FirstBetti.
   Example
@@ -986,12 +987,11 @@ doc ///
    except that rather than count the number of solutions, SCIP
    uses a sparse data structure to enumerate all feasible solutions.
    
-   The location of input/output files for SCIP solving is printed
+   The location of input/output files for SCIP solving is not printed
    to the screen by default. To change this, see @TO symbol ScipPrintLevel@.
   Example
    R = QQ[x,y,z,w,v];
    I = monomialIdeal(y^12, x*y^3, z*w^3, z*v*y^10, z*x^10, v*z^10, w*v^10, y*v*x*z*w);
-   ScipPrintLevel = 0;
    minimalPrimes(I)
    apply(oo, p -> dim p)
    topMinimalPrimesIP(I)
@@ -1025,7 +1025,6 @@ doc ///
   Example
    R = QQ[x,y,z,w,v];
    I = monomialIdeal(y^12, x*y^3, z*w^3, z*v*y^10, z*x^10, v*z^10, w*v^10, y*v*x*z*w);
-   ScipPrintLevel = 0;
    L1 = topMinimalPrimesIP I
    L2 = topMinimalPrimesIP(I, IgnorePrimes=>L1)
    minimalPrimes I
@@ -1113,7 +1112,6 @@ doc ///
         Example
             R = QQ[x,y,z,w,v];
             I = monomialIdeal(y^12, x*y^3, z*w^3, z*v*y^10, z*x^10, v*z^10, w*v^10, y*v*x*z*w);
-            ScipPrintLevel = 0;
             minimalPrimesIP(I, 1)
             minimalPrimesIP I
             minimalPrimes I

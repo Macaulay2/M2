@@ -1,6 +1,4 @@
--- -*- M2-comint -*- {* hash: 1330514098055
---loading configuration for package "ConvexInterface" from file /home/member/dgrayson/.Macaulay2/init-ConvexInterface.m2
---loading configuration for package "MapleInterface" from file /home/member/dgrayson/.Macaulay2/init-MapleInterface.m2
+-- -*- M2-comint -*- hash: 1330514098055
 
 i1 : callConvex("returnvalue:=convert(fvector(convhull([1,0],[0,1],[-1,0],[0,-1])),list);")
 

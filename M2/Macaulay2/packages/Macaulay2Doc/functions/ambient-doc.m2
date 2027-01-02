@@ -50,13 +50,15 @@ doc ///
       F = frac A
       ambient F
     Text
-      If @VAR "R"@ is not a polynomial ring, quotient ring, fraction field, or
-      Galois field, then an error is given.
+      If @VAR "R"@ is not a polynomial ring, quotient ring, fraction field,
+      local ring, or Galois field, then an error is given.
     Example
       trap ambient ZZ
   Caveat
     If the ring is a @TO GaloisField@, then the meaning is different.  See
     @TO (ambient, GaloisField)@.
+  SeeAlso
+    "LocalRings::ambient(LocalRing)"
 ///
 
 document { 

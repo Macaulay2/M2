@@ -2,8 +2,8 @@
 newPackage(
     "SubalgebraBases",
     AuxiliaryFiles => true,
-    Version => "1.4",
-    Date => "January 2024",
+    Version => "1.5",
+    Date => "July 7, 2026",
     Authors => {{
         Name => "Michael Burr",
         Email => "burr2@clemson.edu",

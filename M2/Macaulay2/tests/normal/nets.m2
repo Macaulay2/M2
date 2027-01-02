@@ -27,6 +27,10 @@ scan({SPAN,DIV,PRE}, h -> (
 	assert(net h {"a",BR{},"b"} == "a"||"b");
 	assert(net h null == stack());
 	))
+scan({net,info}, f -> (
+	assert(f OL {LI {"a","b"}} == "  0. ab");
+	assert(f OL {LI {"a","b"}, LI {"c","d"}} == "  0. ab"||"  1. cd");
+	))
 
 end
 -- Local Variables:

@@ -1,4 +1,4 @@
--- -*- M2-comint -*- {* hash: 12084017657065752972
+-- -*- M2-comint -*- hash: 12084017657065752972
 
 i1 : K=QQ;
 
@@ -10,8 +10,8 @@ o3 : Ideal of R
 
 i4 : linsys=matrix {{u^6+4*u^5*z+6*u^4*z^2+4*u^3*z^3+u^2*z^4,v*u^5+3*v*u^4*z+3*v*u^3*z^2+v*u^2*z^3,v^2*u^4+3*v^2*u^3*z+3*v^2*u^2*z^2+v^2*u*z^3,v^3*u^3+2*v^3*u^2*z+v^3*u*z^2,v^4*u^2+v^4*u*z,v^5*u+v^5*z,v^6}};
 
-             1       7
-o4 : Matrix R  <--- R
+             1      7
+o4 : Matrix R  <-- R
 
 i5 : invertBirationalMap(I,linsys)
 

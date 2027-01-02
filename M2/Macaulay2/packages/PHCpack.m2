@@ -5,8 +5,8 @@ phcPresentAndModern := phcPresent and match("^[0-9.]+$",phcVersion) and phcVersi
 
 newPackage(
   "PHCpack",
-  Version => "1.8", 
-  Date => "25 May 2016",
+  Version => "1.9",
+  Date => "31 December 2026",
   Authors => {
     {Name => "Elizabeth Gross",
      Email => "egross@hawaii.edu",
@@ -426,19 +426,19 @@ systemFromFile (String) := (name) -> (
         if (L_j_(#L_j-1) != ";") then (
           -- we have to bite off the first "+" sign of the term
           -- but check if the first character is a plus!
-          if (L_j_0 == "+") or (L_j_0 == "-") then
+          if (L_j_0 == "+") then
              term = value substring(1,#L_j, L_j)  -- substring(1,#L_j-1,L_j)
           else
              term = value substring(0,#L_j, L_j); -- substring(0,#L_j-1,L_j);
-          if (L_j_0 == "+") then p = p + term else p = p - term;
+          p = p + term;
         ) else ( -- in this case (L_j_(#L_j-1) == ";") holds
-          if (L_j_0 == "+") or (L_j_0 == "-") then
+          if (L_j_0 == "+") then
              term = value substring(1,#L_j-1,L_j)  -- substring(1,#L_j-2,L_j)
           else
              term = value substring(0,#L_j-1,L_j); -- substring(0,#L_j-2,L_j)
           if (#L_j > 1) then -- take care of a lonely ";"
           (
-             if (L_j_0 == "+") then p = p + term else p = p - term;
+             p = p + term;
           );
           stop = true; result = result | {p}
         );
@@ -2029,6 +2029,20 @@ TEST///
      assert(  sort {zeroSols_0#Coordinates,zeroSols_1#Coordinates} == {{-1, 0}, {1, 0}}
 	      )
 ///;
+
+-----------------------------------
+-- test 15: systemFromFile
+-----------------------------------
+TEST///
+     debug PHCpack
+     R = CC[x,y,z]
+     fn = temporaryFileName()
+     fn << "3" << endl
+     fn << "x*y-z+2*x" << endl << "+3*y" << endl << "-4*z+5;" << endl
+     fn << "-x*y+z-2*x" << endl << "+3*y;" << endl
+     fn << "z;" << endl << close
+     assert(systemFromFile fn == {x*y+2*x+3*y-5*z+5, -x*y-2*x+3*y+z, z})
+///
 
 --##########################################################################--
 end   -- terminate reading ... 

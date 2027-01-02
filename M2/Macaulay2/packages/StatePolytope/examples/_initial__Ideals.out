@@ -8,8 +8,8 @@ o2 : Ideal of R
 
 i3 : initialIdeals(I)  
 
-             2   3     3        2
-o3 = {{a*b, a , b }, {a , a*b, b }}
+             2   3          2   3
+o3 = {{a*b, a , b }, {a*b, b , a }}
 
 o3 : List
 

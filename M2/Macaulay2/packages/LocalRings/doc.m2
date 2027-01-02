@@ -366,8 +366,30 @@ SeeAlso
   "Macaulay2Doc :: length(Module)"
 ///
 
+doc ///
+Key
+  (ambient, LocalRing)
+Headline
+  ambient ring of a local ring
+Usage
+  ambient RP
+Inputs
+  RP:LocalRing
+Outputs
+  :Ring
+Description
+  Text
+    The ambient ring of a local ring is the ring that was localized.
+  Example
+    R = QQ[x,y,z];
+    RP = localRing(R, ideal gens R);
+    ambient RP
+SeeAlso
+  (ambient, Ring)
+///
+
 importFrom_Core { "headline" }
-scan({ ambient, baseRing, char, coefficientRing, degreeLength, degrees, dim, frac, generators, isCommutative, numgens },
+scan({ baseRing, char, coefficientRing, degreeLength, degrees, dim, frac, generators, isCommutative, numgens },
     m -> document { Key => (m, LocalRing), Headline => headline makeDocumentTag (m, Ring), PARA {"See ", TO (m, Ring)} })
 
 undocumented apply({describe, expression, precision, presentation}, m -> (m, LocalRing))

@@ -1,7 +1,7 @@
 -- -*- coding: utf-8 -*-
 newPackage("Elimination",
-     Version => "1.0.1",
-     Date => "November 23, 2026",
+     Version => "1.0.2",
+     Date => "November 26, 2026",
      Authors => {{Name => "Michael E. Stillman", Email => "mikestillman1@gmail.com"}},
      Keywords => {"Commutative Algebra"},
      Headline => "elimination of variables"

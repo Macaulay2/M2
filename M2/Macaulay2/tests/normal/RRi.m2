@@ -167,5 +167,12 @@ FF[x]
 -- start with... rawToRRi in d/interface.dd 
 *-
 
-
-
+-- intervals containing zero are not units
+assert isUnit interval(1, 2)
+assert isUnit interval(-2, -1)
+assert not isUnit interval(-1, 1)
+assert not isUnit interval(0, 1)
+assert not isUnit interval(0, 0)
+assert isUnit toCCi(interval(1, 2), interval(-1, 1))
+assert isUnit toCCi(interval(-1, 1), interval(1, 2))
+assert not isUnit toCCi(interval(-1, 1), interval(-1, 1))

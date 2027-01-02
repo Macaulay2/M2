@@ -1,13 +1,11 @@
--- -*- M2-comint -*- {* hash: 18192687104950882382
---loading configuration for package "ConvexInterface" from file /home/member/dgrayson/.Macaulay2/init-ConvexInterface.m2
---loading configuration for package "MapleInterface" from file /home/member/dgrayson/.Macaulay2/init-MapleInterface.m2
+-- -*- M2-comint -*- hash: 18192687104950882382
 
 i1 : L= {{0,1,1,0,0},{0,1,0,1,0},{0,1,0,0,0},{1,0,0,0,1},{1,0,-1,-1,-1},{1,0,0,0,0}};
 
 i2 : L=apply(L,vector)
 
-o2 = {| 0 |, | 0 |, | 0 |, | 1 |, | 1  |, | 1 |}
-      | 1 |  | 1 |  | 1 |  | 0 |  | 0  |  | 0 |
+o2 = {| 0 |, | 0 |, | 0 |, | 1 |, |  1 |, | 1 |}
+      | 1 |  | 1 |  | 1 |  | 0 |  |  0 |  | 0 |
       | 1 |  | 0 |  | 0 |  | 0 |  | -1 |  | 0 |
       | 0 |  | 1 |  | 0 |  | 0 |  | -1 |  | 0 |
       | 0 |  | 0 |  | 0 |  | 1 |  | -1 |  | 0 |
