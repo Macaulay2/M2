@@ -13,8 +13,6 @@ CONFIGOPTIONS = --enable-generic
 # the programs used by the packages Nauty and NautyGraphs
 PROGRAMS = NRswitchg addedgeg biplabg complg copyg countg deledgeg genbg geng \
 	   genrang labelg newedgeg pickg planarg shortg
-CHECKERS = dreadtest dreadtestS dreadtestS1 dreadtest4K dreadtest1 dreadtestW1 dreadtestL1 dreadtestL
-CHECKCMD = rm -f $(CHECKERS) && $(MAKE) BIGTEST=0 checks
 STRIPFILES = $(PROGRAMS)
 LICENSEFILES = COPYRIGHT LICENSE-2.0.txt
 INSTALLCMD = true
