@@ -2,7 +2,7 @@
 newPackage(
     "HolonomicSystems",
     Version => "1.0",
-    Date => "May 2023",
+    Date => "May 2026",
     Headline => "Holonomic Systems",
     Authors => {
 	{ Name => "Mahrud Sayrafi",     Email  =>  "msayrafi2@unl.edu",  HomePage => "https://mahrud.github.io"   },
