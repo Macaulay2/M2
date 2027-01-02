@@ -90,7 +90,6 @@ set(DLIST
   monoid.dd
   monomial_ordering.dd
   texmacs.d
-  boostmath.dd
   atomic2.d
   json.d
   ffi.d		# removed unless WITH_FFI
@@ -161,6 +160,8 @@ endif()
 
 target_include_directories(M2-interpreter
   PUBLIC
+    # Prefer the selected FLINT to older headers in other dependencies' prefixes.
+    $<BUILD_INTERFACE:${FLINT_INCLUDE_DIR}>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
     $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/Macaulay2/e> # need newdelete.hpp
     $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/Macaulay2/c> # need scc-core.h

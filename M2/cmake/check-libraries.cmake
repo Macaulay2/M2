@@ -64,10 +64,6 @@ elseif(ADDR2LINE)
     BOOST_STACKTRACE_ADDR2LINE_LOCATION=${ADDR2LINE})
 endif()
 
-set(CMAKE_REQUIRED_INCLUDES "${Boost_INCLUDE_DIRS}")
-check_include_files(boost/math/tools/atomic.hpp
-  HAVE_BOOST_MATH_TOOLS_ATOMIC_HPP LANGUAGE CXX) # C++ only header
-
 # TODO: replace gdbm, see https://github.com/Macaulay2/M2/issues/594
 find_package(GDBM	REQUIRED QUIET) # See FindGDBM.cmake
 
@@ -299,6 +295,22 @@ foreach(_library IN LISTS LIBRARY_OPTIONS)
     # was not found
   endif()
 endforeach()
+
+# Factory must use the same FLINT as M2.  Also discard rejected locations so
+# the next configure finds the copies installed by build-libraries.
+if(NOT FLINT_FOUND)
+  if(FACTORY_FOUND)
+    message(STATUS "Building Factory together with FLINT")
+  endif()
+  unset(Factory_FOUND)
+  unset(FACTORY_FOUND)
+  foreach(_variable IN ITEMS
+      Flint_DIR FLINT_INCLUDE_DIR FLINT_LIBRARIES FLINT_LIBRARY_DIR FLINT_ROOT
+      Factory_DIR FACTORYCONF_INCLUDE_DIR FACTORY_INCLUDE_DIR FACTORY_LIBRARIES GFTABLESDIR)
+    unset(${_variable})
+    unset(${_variable} CACHE)
+  endforeach()
+endif()
 
 # Detect which programs are installed, which we want to build, and which we have yet to build
 foreach(_program IN LISTS PROGRAM_OPTIONS)

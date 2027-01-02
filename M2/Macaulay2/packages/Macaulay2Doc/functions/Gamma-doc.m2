@@ -71,7 +71,12 @@ doc ///
   Description
     Text
       This is the inverse of @TO regularizedGamma@ with respect to the second
-      argument.
+      argument.  The shape parameter @TT "s"@ must be finite and positive,
+      and @TT "q"@ must lie in the interval from zero to one.
+      At @TT "q = 0"@ the result is positive infinity, and at @TT "q = 1"@
+      it is zero.  The result has the minimum precision of the arguments.
+      FLINT computes an enclosure and an error is reported if it cannot
+      determine the result at that precision.
     Example
       regularizedGamma(3, 7)
       inverseRegularizedGamma(3, oo)

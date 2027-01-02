@@ -939,43 +939,31 @@ dnl factory needs to know:
 AC_SUBST(BUILD_flint)
 if test $BUILD_flint = no
 then AC_LANG(C)
-     AC_MSG_CHECKING([for flint >= 2.6.3])
-     AC_COMPILE_IFELSE(
-        [AC_LANG_PROGRAM(
-	  [#include <flint/flint.h>
-	  ],
-	  [
-	  /* version == __FLINT_VERSION . __FLINT_VERSION_MINOR . __FLINT_VERSION_PATCHLEVEL */
-	  #if    (__FLINT_VERSION < 2) \
-	      || (__FLINT_VERSION == 2 && __FLINT_VERSION_MINOR < 6) \
-	      || (__FLINT_VERSION == 2 && __FLINT_VERSION_MINOR == 6 && __FLINT_VERSION_PATCHLEVEL < 3)
-	  #error old flint
-	  #endif
-	  ])],
-	  [AC_MSG_RESULT([yes])
-	  if test $SHARED = no -a $TRY_STATIC = yes
-	  then SEARCH_LIBRARIES(_fmpz_mod_mul1,/usr/lib/libflint.a /usr/local/lib/libflint.a,,
-					       [AC_MSG_ERROR([libflint.a not found])])
-	  else AC_SEARCH_LIBS(_fmpz_mod_mul1,"flint",,[AC_MSG_ERROR([libflint not found])])
-	       AC_SEARCH_LIBS([arb_init], [arb flint-arb],,
-	                      [AC_MSG_ERROR([Arb not found])])
-	       AC_SEARCH_LIBS([arb_hypgeom_erfinv],,,
-	                      [AC_MSG_ERROR([Arb found but too old])])
-	       dnl Arb headers were moved to flint subdir w/ FLINT 3.0
-	       AC_CHECK_HEADERS([arb.h],,
-		   [AC_CHECK_HEADERS([flint/arb.h],,
-		       [AC_MSG_ERROR([Arb headers not found])])])
-	       AC_CHECK_FUNCS([flint_rand_init])
-	  fi],
-	  [AC_MSG_RESULT([no])
-	  BUILD_flint=yes])
-      AC_CHECK_HEADERS([flint/nmod.h]) dnl only present in flint >= 2.9.0
+     AC_MSG_CHECKING([for FLINT with inverse incomplete gamma and beta functions])
+     SAVE_FLINT_LIBS=$LIBS
+     LIBS="-lflint $LIBS -lm"
+     AC_LINK_IFELSE(
+         [AC_LANG_PROGRAM([[#include <flint/arb.h>
+             #include <flint/arb_hypgeom.h>]], [[
+             void (*gamma_inv)(arb_t, const arb_t, const arb_t, slong) = arb_hypgeom_gamma_upper_inv;
+             void (*beta_inv)(arb_t, const arb_t, const arb_t, const arb_t, slong) = arb_hypgeom_beta_lower_inv;
+             arb_t x;
+             arb_init(x);
+             arb_one(x);
+             gamma_inv(x, x, x, 32);
+             beta_inv(x, x, x, x, 32);
+             arb_clear(x);
+         ]])],
+         [AC_MSG_RESULT([yes])],
+         [AC_MSG_RESULT([no; will build FLINT])
+          LIBS=$SAVE_FLINT_LIBS
+          BUILD_flint=yes])
 fi
+AC_DEFINE([HAVE_FLINT_NMOD_H], [1], [Define to 1 if you have the <flint/nmod.h> header file.])
+AC_DEFINE([HAVE_FLINT_ARB_H], [1], [Define to 1 if you have the <flint/arb.h> header file.])
+AC_DEFINE([HAVE_FLINT_RAND_INIT], [1], [Define to 1 if you have the flint_rand_init function.])
 if test $BUILD_flint = yes
 then BUILTLIBS="-lflint $BUILTLIBS -lm"
-     AC_DEFINE([HAVE_FLINT_NMOD_H])
-     AC_DEFINE([HAVE_FLINT_ARB_H])
-     AC_DEFINE([HAVE_FLINT_RAND_INIT])
      AS_IF([test $BUILD_gmp = no],
          [AC_LANG([C])
           AC_MSG_CHECKING([if gmp >= 6.2.1 (needed to build flint)])
@@ -1498,9 +1486,6 @@ AC_LINK_IFELSE(
 AX_BOOST_REGEX
 LIBS="$LIBS $BOOST_REGEX_LIB"
 
-AC_CHECK_HEADERS([boost/math/special_functions.hpp],
-    [AC_CHECK_HEADERS([boost/math/tools/atomic.hpp])],
-    [AC_MSG_ERROR([Boost Math Toolkit not available])])
 AC_SEARCH_LIBS([ldexpq], [quadmath])
 
 dnl Whether the shell can set the limits we use when testing; see

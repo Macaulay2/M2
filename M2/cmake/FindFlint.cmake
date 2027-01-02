@@ -7,7 +7,7 @@
 #
 # Once done this will define
 #
-#  FLINT_FOUND		- system has the FLINT library with correct version
+#  FLINT_FOUND		- system has a suitable FLINT library, including inverse gamma/beta
 #  FLINT_ROOT		- the FLINT install prefix
 #  FLINT_INCLUDE_DIR	- the FLINT include directory
 #  FLINT_LIBRARY_DIR	- the directory containing the FLINT library
@@ -94,8 +94,38 @@ if(NOT FLINT_FOUND)
     get_filename_component(FLINT_LIBRARY_DIR "${FLINT_LIBRARIES}" DIRECTORY)
   endif()
 
+  # These functions first appeared after FLINT 3.6.0.  Check the headers and
+  # library together: a development version number does not identify the API.
+  include(CMakePushCheckState)
+  include(CheckCSourceCompiles)
+  unset(FLINT_HAS_INVERSE_FUNCTIONS CACHE)
+  if(FLINT_INCLUDE_DIR AND FLINT_LIBRARIES)
+    cmake_push_check_state(RESET)
+    set(CMAKE_REQUIRED_INCLUDES ${FLINT_INCLUDE_DIR} ${MPFR_INCLUDE_DIRS} ${GMP_INCLUDE_DIRS})
+    set(CMAKE_REQUIRED_LIBRARIES ${FLINT_LIBRARIES} ${MPFR_LIBRARIES} ${GMP_LIBRARIES} m)
+    if(TARGET Threads::Threads)
+      list(APPEND CMAKE_REQUIRED_LIBRARIES Threads::Threads)
+    else()
+      list(APPEND CMAKE_REQUIRED_LIBRARIES ${CMAKE_THREAD_LIBS_INIT})
+    endif()
+    check_c_source_compiles([[#include <flint/arb.h>
+      #include <flint/arb_hypgeom.h>
+      int main(void) {
+        void (*gamma_inv)(arb_t, const arb_t, const arb_t, slong) = arb_hypgeom_gamma_upper_inv;
+        void (*beta_inv)(arb_t, const arb_t, const arb_t, const arb_t, slong) = arb_hypgeom_beta_lower_inv;
+        arb_t x;
+        arb_init(x);
+        arb_one(x);
+        gamma_inv(x, x, x, 32);
+        beta_inv(x, x, x, x, 32);
+        arb_clear(x);
+        return 0;
+      }]] FLINT_HAS_INVERSE_FUNCTIONS)
+    cmake_pop_check_state()
+  endif()
+
   include(FindPackageHandleStandardArgs)
-  find_package_handle_standard_args(Flint DEFAULT_MSG FLINT_ROOT FLINT_INCLUDE_DIR FLINT_LIBRARY_DIR FLINT_LIBRARIES FLINT_VERSION_OK)
+  find_package_handle_standard_args(Flint DEFAULT_MSG FLINT_ROOT FLINT_INCLUDE_DIR FLINT_LIBRARY_DIR FLINT_LIBRARIES FLINT_VERSION_OK FLINT_HAS_INVERSE_FUNCTIONS)
 
   mark_as_advanced(FLINT_ROOT FLINT_INCLUDE_DIR FLINT_LIBRARIES)
 

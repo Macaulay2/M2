@@ -982,6 +982,21 @@ regularizedGamma(e:Expr):Expr := (
 	    else WrongArgRRorCC(2)))
     else WrongNumArgs(2));
 setupfun("regularizedGamma",regularizedGamma).Protected=false;
+
+-- # typical value: inverseRegularizedGamma, InexactNumber, InexactNumber, InexactNumber
+inverseRegularizedGamma(e:Expr):Expr :=
+    when e is s:Sequence do (
+        if length(s) != 2 then return WrongNumArgs(2);
+        when s.0 is a:RRcell do
+            when s.1 is q:RRcell do (
+                when inverseRegularizedGamma(a.v, q.v)
+                is null do buildErrorPacket("FLINT inverse regularized gamma: invalid argument or insufficient accuracy")
+                is y:RR do toExpr(y))
+            else WrongArgRR(2)
+        else WrongArgRR(1))
+    else WrongNumArgs(2);
+setupfun("inverseRegularizedGamma",inverseRegularizedGamma).Protected=false;
+
 Digamma(e:Expr):Expr := (
      when e
      -- # typical value: Digamma, InexactNumber, InexactNumber
@@ -1353,6 +1368,22 @@ regularizedBeta(e:Expr):Expr := (
      else WrongNumArgs(3)
      else WrongNumArgs(3));
 setupfun("regularizedBeta",regularizedBeta).Protected=false;
+
+-- # typical value: inverseRegularizedBeta, InexactNumber, InexactNumber, InexactNumber, InexactNumber
+inverseRegularizedBeta(e:Expr):Expr :=
+    when e is s:Sequence do (
+        if length(s) != 3 then return WrongNumArgs(3);
+        when s.0 is p:RRcell do
+            when s.1 is a:RRcell do
+                when s.2 is b:RRcell do (
+                    when inverseRegularizedBeta(p.v, a.v, b.v)
+                    is null do buildErrorPacket("FLINT inverse regularized beta: invalid argument or insufficient accuracy")
+                    is y:RR do toExpr(y))
+                else WrongArgRR(3)
+            else WrongArgRR(2)
+        else WrongArgRR(1))
+    else WrongNumArgs(3);
+setupfun("inverseRegularizedBeta",inverseRegularizedBeta).Protected=false;
 
 polylog(e:Expr):Expr := (
     when e
