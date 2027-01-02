@@ -181,7 +181,11 @@ inducedBasisMap = (G, F, f) -> (
     -- matrices or a chain complex, when target f is the source of a matrix which
     -- we previously computed basis for.
     psi := f * F.cache.Monomials; -- equivalent to f * inducedMap(source f, , gens F)
-    phi := last coefficients(ambient psi, Monomials => generators G);
+    -- Multiplying by the target generators can change coefficients
+    -- or give distinct basis elements the same leading monomial.
+    phi := if psi.target.?generators
+        then last coefficients(cover psi, Monomials => cover G.cache.Monomials)
+        else last coefficients(ambient psi, Monomials => generators G);
     map(G, F, phi, Degree => degree f))
     -- TODO: benchmark against inducedTruncationMap in Truncations.m2
     -- f' := f * inducedMap(source f, F)       * inducedMap(F, source generators F, generators F);
