@@ -952,13 +952,11 @@ ExternalProject_Add(build-csdp
 _ADD_COMPONENT_DEPENDENCY(programs csdp "" CSDP)
 
 
-# nauty is used by the package Nauty
+# nauty is used by the packages Nauty and NautyGraphs
 # http://cs.anu.edu.au/~bdm/nauty
-set(nauty_BINARIES
-  dreadnaut NRswitchg addedgeg amtog biplabg catg complg converseg copyg countg cubhamg
-  deledgeg delptg directg dretodot dretog edgetransg genbg genbgL geng genquarticg genrang
-  genspecialg gentourng gentreeg hamheuristic labelg linegraphg listg multig newedgeg pickg
-  planarg ranlabg shortg showg subdivideg twohamg vcolg watercluster2)
+set(nauty_BINARIES # the programs used by those packages
+  NRswitchg addedgeg biplabg complg copyg countg deledgeg genbg geng
+  genrang labelg newedgeg pickg planarg shortg)
 ExternalProject_Add(build-nauty
   URL               https://users.cecs.anu.edu.au/~bdm/nauty/nauty2_9_4.tar.gz
   URL_HASH          SHA256=969b6bb29008eb04f6dcba50a54ab87e0e008d3ef5bf8037dfad90b1dec3bdfd
