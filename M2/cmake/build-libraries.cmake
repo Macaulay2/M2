@@ -969,6 +969,7 @@ ExternalProject_Add(build-nauty
   CONFIGURE_COMMAND autoreconf -vif
             COMMAND ${CONFIGURE} --prefix=${M2_HOST_PREFIX}
                       #-C --cache-file=${CONFIGURE_CACHE}
+                      $<$<NOT:$<BOOL:${BUILD_NATIVE}>>:--enable-generic>
                       CPPFLAGS=${CPPFLAGS}
                       CFLAGS=${CFLAGS}
                       CXXFLAGS=${CXXFLAGS}
