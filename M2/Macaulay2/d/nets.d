@@ -275,40 +275,16 @@ export wrap(wid:int, sep:char, t:Net):Net := (
 		    ));
 	  while rightbkpt>leftbkpt && blankcolumn(rightbkpt-1,tt) do rightbkpt = rightbkpt-1;
 	  if !found then (
-	       -- find a good break point where we don't split any identifiers or any operators
-	       nextleftbkpt2 := n;
-	       rightbkpt2 := n;
-	       found2 := false;
-	       if n >= t.width then (
-		    found2 = true;
-		    rightbkpt2 = t.width;
-		    nextleftbkpt2 = t.width;
-		    )
-	       else if splitcolumn(n,tt)
-	       then (
-		    found2 = true;
-		    rightbkpt2 = n;
-		    nextleftbkpt2 = n;
-		    )
-	       else for i from n to leftbkpt + minwid by -1 do (
+	       -- find a good break point where we don't split any identifiers or any operators;
+	       -- here n < t.width, and the search above found no blank column at
+	       -- leftbkpt+minwid-1 .. n-1, so no trailing blank columns need trimming
+	       for i from n to leftbkpt + minwid by -1 do (
 		    if splitcolumn(i,tt) then (
-			 found2 = true;
-			 rightbkpt2 = i;
-			 nextleftbkpt2 = i;
+			 rightbkpt = i;
 			 break;
-		     )
+			 ));
+	       nextleftbkpt = rightbkpt;
 	       );
-	       while rightbkpt2>leftbkpt && blankcolumn(rightbkpt2-1,tt) do rightbkpt2 = rightbkpt2-1;
-	       if found2 then (
-	       	    rightbkpt = rightbkpt2;
-	       	    nextleftbkpt = nextleftbkpt2;
-		    )
-	       else (
-		    rightbkpt = n;
-		    nextleftbkpt = n;
-		    while rightbkpt>leftbkpt && blankcolumn(rightbkpt-1,tt) do rightbkpt = rightbkpt-1;
-		);
-	  );
 	  -- record the break point for future use
 	  breaks << rightbkpt;
 	  leftbkpt = nextleftbkpt;
