@@ -16,7 +16,7 @@ PROGRAMS = NRswitchg addedgeg biplabg complg copyg countg deledgeg genbg geng \
 CHECKERS = dreadtest dreadtestS dreadtestS1 dreadtest4K dreadtest1 dreadtestW1 dreadtestL1 dreadtestL
 CHECKCMD = rm -f $(CHECKERS) && $(MAKE) BIGTEST=0 checks
 STRIPFILES = $(PROGRAMS)
-LICENSEFILES = nauty.h
+LICENSEFILES = COPYRIGHT LICENSE-2.0.txt
 INSTALLCMD = true
 
 # gcc 8.3 needs more memory
