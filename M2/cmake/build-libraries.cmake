@@ -960,8 +960,8 @@ set(nauty_BINARIES
   genspecialg gentourng gentreeg hamheuristic labelg linegraphg listg multig newedgeg pickg
   planarg ranlabg shortg showg subdivideg twohamg vcolg watercluster2)
 ExternalProject_Add(build-nauty
-  URL               https://macaulay2.com/Downloads/OtherSourceCode/nauty2_9_3.tar.gz
-  URL_HASH          SHA256=9fc4edae04f88a0f5883985be3b39cf7f898fd6cc96e96b9ee25452743cc1b5b
+  URL               https://users.cecs.anu.edu.au/~bdm/nauty/nauty2_9_4.tar.gz
+  URL_HASH          SHA256=969b6bb29008eb04f6dcba50a54ab87e0e008d3ef5bf8037dfad90b1dec3bdfd
   PREFIX            libraries/nauty
   SOURCE_DIR        libraries/nauty/build
   DOWNLOAD_DIR      ${CMAKE_SOURCE_DIR}/BUILD/tarfiles
